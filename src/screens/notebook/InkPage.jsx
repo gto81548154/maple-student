@@ -1,0 +1,156 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { createPenFilter, pointerSamples } from "./penStroke.mjs";
+import { segmentsTouch, drawSmoothStroke } from "./geometry.mjs";
+import { wordAt, wordBoxesFromTextItems } from "./wordSpeech.mjs";
+
+function paint(ctx, item, w, h) {
+  ctx.globalCompositeOperation = item.kind === "mask" ? "destination-out" : "source-over";
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.fillStyle = ctx.strokeStyle = "#185196";
+  ctx.lineWidth = w * (item.kind === "mask" ? .023 : .0028);
+  drawSmoothStroke(ctx, item.points.map(p => ({x:p.x*w, y:p.y*h})));
+}
+
+export function InkPage({ doc, page, ink, tool, finger, append, zoom, setZoom, scrollRef, onError, onWord, selectedBox }) {
+  const paper = useRef(null), layer = useRef(null), pdf = useRef(null);
+  const session = useRef(null), touches = useRef(new Map()), frame = useRef(0);
+  const [size, setSize] = useState(null);
+  const [ready, setReady] = useState(false);
+  const redrawRef = useRef(null);
+  const boxes = useRef(null), tap = useRef(null);
+  useLayoutEffect(() => {
+    let active = true, task;
+    const observer = new ResizeObserver(() => {
+      const width = paper.current?.clientWidth;
+      if (width) setSize(prev => prev?.width === width ? prev : {width});
+    });
+    observer.observe(paper.current);
+    doc.getPage(page).then(async pg => {
+      if (!active) return;
+      const viewport = pg.getViewport({scale:1});
+      pg.getTextContent().then(content => {
+        if (!active) return;
+        const ctx = document.createElement("canvas").getContext("2d");
+        boxes.current = wordBoxesFromTextItems(content.items,{
+          viewW:viewport.width, viewH:viewport.height, toView:(x,y)=>viewport.convertToViewportPoint(x,y),
+          measure:(text,item)=>{
+            ctx.font = "16px " + (content.styles[item.fontName]?.fontFamily || "sans-serif");
+            return ctx.measureText(text).width;
+          },
+        });
+      }).catch(()=>{ if (active) boxes.current=[]; });
+      paper.current.style.aspectRatio = viewport.width + "/" + viewport.height;
+      // Fixed page raster also stays under the iPad canvas memory limit while zooming.
+      const view = pg.getViewport({scale: Math.min(2350 / viewport.width, 3100 / viewport.height)});
+      const canvas = pdf.current;
+      canvas.width = Math.ceil(view.width); canvas.height = Math.ceil(view.height);
+      task = pg.render({canvasContext:canvas.getContext("2d"), viewport:view});
+      await task.promise;
+      if (active) setReady(true);
+    }).catch(() => { if (active) onError("이 쪽을 읽지 못했어요. 자료를 다시 열어 주세요."); });
+    return () => { active = false; task?.cancel(); observer.disconnect(); cancelAnimationFrame(frame.current); };
+  }, [doc,page]);
+  function redraw() {
+    const el = layer.current;
+    if (!el || !ready) return;
+    const box = el.getBoundingClientRect(), w = box.width, h = box.height;
+    const density = Math.min(devicePixelRatio || 1, 2350 / w, 3100 / h);
+    const width = Math.max(1, Math.round(w * density)), height = Math.max(1,Math.round(h * density));
+    if (el.width !== width || el.height !== height) { el.width = width; el.height = height; }
+    const ctx = el.getContext("2d");
+    ctx.setTransform(width/w,0,0,height/h,0,0); ctx.clearRect(0,0,w,h);
+    const active = session.current;
+    for (const item of ink) if (!active?.removed.has(item.id)) paint(ctx,item,w,h);
+    if (active?.filter && active.tool !== "remove") paint(ctx,{kind:active.tool, points:active.filter.points},w,h);
+  }
+  redrawRef.current = redraw;
+  useLayoutEffect(redraw, [ready,size,ink,zoom]);
+  function later() {
+    if (!frame.current) frame.current = requestAnimationFrame(() => {frame.current = 0; redrawRef.current();});
+  }
+  function sample(active, e) {
+    const box = layer.current.getBoundingClientRect();
+    const x = Math.min(1,Math.max(0,(e.clientX-box.left)/box.width));
+    const y = Math.min(1,Math.max(0,(e.clientY-box.top)/box.height));
+    if (!active.filter) active.filter = createPenFilter({x,y},box.width,e.pointerType);
+    else active.filter.add({x,y});
+    if (active.tool === "remove") {
+      for (const item of ink) {
+        if (item.kind !== "pen" || active.removed.has(item.id)) continue;
+        const hit = item.points.some((p,i) => {
+          const q = item.points[Math.max(0,i-1)];
+          return segmentsTouch(active.previous || {x,y}, {x,y}, p,q,box.width,box.height,.012);
+        });
+        if (hit) active.removed.add(item.id);
+      }
+      active.previous = {x,y};
+    }
+  }
+  function down(e) {
+    if (!ready || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (e.pointerType === "touch") {
+      if (session.current?.type === "pen") return;
+      touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if (touches.current.size > 1) {
+        tap.current=null;
+        session.current = null; later(); return;
+      }
+    } else if (e.pointerType === "pen") {
+      touches.current.clear(); session.current = null; tap.current=null;
+    }
+    if (tool==="word" || (e.pointerType==="touch" && !finger && tool==="pen")) {
+      tap.current={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp}; return;
+    }
+    if (e.pointerType==="touch" && !finger) return;
+    if (session.current) return;
+    const active = {id:e.pointerId,type:e.pointerType,tool,removed:new Set()};
+    session.current = active;
+    sample(active,e); later();
+  }
+  function move(e) {
+    if (tap.current?.id === e.pointerId && Math.hypot(e.clientX-tap.current.x,e.clientY-tap.current.y)>7) tap.current=null;
+    const active = session.current;
+    if (active?.id === e.pointerId) {
+      for (const event of pointerSamples(e)) sample(active,event);
+      later(); return;
+    }
+    const prev = touches.current.get(e.pointerId);
+    if (!prev || active?.type === "pen") return;
+    const next = {x:e.clientX, y:e.clientY}, sc = scrollRef.current;
+    const other = [...touches.current].find(([id]) => id !== e.pointerId)?.[1];
+    touches.current.set(e.pointerId,next);
+    if (other) {
+      const distance = p => Math.hypot(p.x-other.x,p.y-other.y);
+      if (distance(prev) > 1) setZoom(distance(next)/distance(prev), (other.x+next.x)/2,(other.y+next.y)/2);
+    } else { sc.scrollLeft += prev.x-next.x; sc.scrollTop += prev.y-next.y; }
+  }
+  function end(e, cancelled) {
+    touches.current.delete(e.pointerId);
+    if (tap.current?.id === e.pointerId) {
+      const start=tap.current; tap.current=null;
+      if (!cancelled && e.timeStamp-start.time<650 && Math.hypot(e.clientX-start.x,e.clientY-start.y)<=7) {
+        const box=layer.current.getBoundingClientRect();
+        const hit=wordAt(boxes.current,(e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height,1/box.width,1/box.height);
+        if (hit) onWord(hit);
+        else if (tool==="word" && !boxes.current?.length) onWord(null, boxes.current ? "이 쪽에 읽을 영어 글자가 없어요." : "낱말 위치를 읽고 있어요. 잠시 후 다시 눌러 주세요.");
+      }
+    }
+    const active = session.current;
+    if (active?.id !== e.pointerId) return;
+    session.current = null;
+    if (!cancelled) {
+      sample(active,e);
+      if (active.tool === "remove") {
+        if (active.removed.size) append({kind:"remove",page,targets:[...active.removed]});
+      } else append({kind:active.tool,page,points:active.filter.finish()});
+    }
+    later();
+  }
+  return <div ref={paper} className="nb-paper" style={{width:zoom+"%"}} aria-busy={!ready}>
+    <canvas ref={pdf} aria-label={page+"쪽 본문"} />
+    {selectedBox && <span aria-hidden="true" className="nb-word-mark" style={{left:selectedBox.x*100+"%",top:selectedBox.y*100+"%",width:selectedBox.w*100+"%",height:selectedBox.h*100+"%"}}/>}
+    <canvas className="nb-ink" ref={layer} aria-label={page+"쪽 필기"} onPointerDown={down} onPointerMove={move}
+      onPointerUp={e=>end(e,false)} onPointerCancel={e=>end(e,true)} onLostPointerCapture={e=>end(e,true)}/>
+  </div>;
+}

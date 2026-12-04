@@ -20,7 +20,7 @@ export function computeTodoView(D) {
       const hw = stripLabels(t.homework || "").trim();
       const ac = stripLabels(t.academy || "").trim();
       const hasSteps5 = t.steps5 && Object.values(t.steps5).some(v => (v || "").trim());
-      return hw || ac || hasSteps5;
+      return hw || ac || hasSteps5 || (Array.isArray(t.studentNotebooks) && t.studentNotebooks.length > 0);
     })
     .sort((a, b) => b.localeCompare(a));
   // [0824 2차수] 밤 10시 숙제 공개(원장 확정 08-21) — 수업날에는 수업 중에 쓴 다음 투두가

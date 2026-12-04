@@ -57,6 +57,7 @@ export function renderTasksTab(C) {
                 <StepSection
                   key={`${step.key}:${activeDate}`}
                   step={step}
+                  notebookAuth={C.notebookAuth}
                   displayNum={idx + 1}
                   stampDate={(() => { const q = String(activeDate || "").split("-"); return q.length === 3 ? `${Number(q[1])}/${Number(q[2])}` : ""; })()}
                   isChecked={isCheckedView}

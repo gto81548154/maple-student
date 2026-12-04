@@ -256,6 +256,12 @@ export const buildStepGroups = (todo) => {
         };
       })
       .filter(Boolean);
+    // Bundle projection of server-authorized student notebooks for this lesson.
+    // A text label or a checklist position is never a file identifier.
+    if (def.key === "step5" && Array.isArray(todo.studentNotebooks)) {
+      const notebooks = todo.studentNotebooks.filter(b => b && typeof b.id === "string" && b.id && typeof b.title === "string" && b.title);
+      return { ...def, items, notebooks };
+    }
     return { ...def, items };
   });
 };
