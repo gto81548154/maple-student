@@ -11,13 +11,14 @@ function paint(ctx, item, w, h) {
   drawSmoothStroke(ctx, item.points.map(p => ({x:p.x*w, y:p.y*h})));
 }
 
-export function InkPage({ doc, page, ink, tool, finger, append, zoom, setZoom, scrollRef, onError, onWord, selectedBox }) {
+export function InkPage({ doc, page, ink, tool, finger, append, zoom, setZoom, scrollRef, onTurn, onError, onWord, selectedBox }) {
   const paper = useRef(null), layer = useRef(null), pdf = useRef(null);
   const session = useRef(null), touches = useRef(new Map()), frame = useRef(0);
   const [size, setSize] = useState(null);
   const [ready, setReady] = useState(false);
   const redrawRef = useRef(null);
   const boxes = useRef(null), tap = useRef(null);
+  const swipe = useRef(null);
   useLayoutEffect(() => {
     let active = true, task;
     const observer = new ResizeObserver(() => {
@@ -93,11 +94,14 @@ export function InkPage({ doc, page, ink, tool, finger, append, zoom, setZoom, s
       if (session.current?.type === "pen") return;
       touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if (touches.current.size > 1) {
-        tap.current=null;
+        tap.current=null; swipe.current=null;
         session.current = null; later(); return;
       }
+      if (!finger && zoom === 100 && (tool === "pen" || tool === "word")) {
+        swipe.current = {id:e.pointerId, x:e.clientX, y:e.clientY};
+      }
     } else if (e.pointerType === "pen") {
-      touches.current.clear(); session.current = null; tap.current=null;
+      touches.current.clear(); session.current = null; tap.current=null; swipe.current=null;
     }
     if (tool==="word" || (e.pointerType==="touch" && !finger && tool==="pen")) {
       tap.current={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp}; return;
@@ -109,6 +113,7 @@ export function InkPage({ doc, page, ink, tool, finger, append, zoom, setZoom, s
     sample(active,e); later();
   }
   function move(e) {
+    if (swipe.current?.id === e.pointerId && Math.abs(e.clientY-swipe.current.y)>32) swipe.current=null;
     if (tap.current?.id === e.pointerId && Math.hypot(e.clientX-tap.current.x,e.clientY-tap.current.y)>7) tap.current=null;
     const active = session.current;
     if (active?.id === e.pointerId) {
@@ -127,6 +132,15 @@ export function InkPage({ doc, page, ink, tool, finger, append, zoom, setZoom, s
   }
   function end(e, cancelled) {
     touches.current.delete(e.pointerId);
+    if (swipe.current?.id === e.pointerId) {
+      const dx=e.clientX-swipe.current.x, dy=e.clientY-swipe.current.y;
+      swipe.current=null;
+      if (!cancelled && zoom===100 && Math.abs(dx)>=60 && Math.abs(dx)>3*Math.abs(dy)) {
+        tap.current=null;
+        onTurn(page+(dx<0?1:-1));
+        return;
+      }
+    }
     if (tap.current?.id === e.pointerId) {
       const start=tap.current; tap.current=null;
       if (!cancelled && e.timeStamp-start.time<650 && Math.hypot(e.clientX-start.x,e.clientY-start.y)<=7) {
