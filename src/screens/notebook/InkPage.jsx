@@ -11,7 +11,7 @@ function paint(ctx, item, w, h) {
   drawSmoothStroke(ctx, item.points.map(p => ({x:p.x*w, y:p.y*h})));
 }
 
-export function InkPage({ doc, page, ink, tool, finger, append, zoom, setZoom, scrollRef, onTurn, onError, onWord, selectedBox }) {
+export function InkPage({ doc, page, ink, tool, locked, append, zoom, setZoom, scrollRef, onTurn, onError, onWord, selectedBox }) {
   const paper = useRef(null), layer = useRef(null), pdf = useRef(null);
   const session = useRef(null), touches = useRef(new Map()), frame = useRef(0);
   const [size, setSize] = useState(null);
@@ -19,6 +19,16 @@ export function InkPage({ doc, page, ink, tool, finger, append, zoom, setZoom, s
   const redrawRef = useRef(null);
   const boxes = useRef(null), tap = useRef(null);
   const swipe = useRef(null);
+  useLayoutEffect(() => {
+    // A gesture started before changing tools must not finish as a tap or drag.
+    touches.current.clear();
+    tap.current = null;
+    swipe.current = null;
+    if (session.current?.type === "touch") {
+      session.current = null;
+      redrawRef.current?.();
+    }
+  }, [tool,locked]);
   useLayoutEffect(() => {
     let active = true, task;
     const observer = new ResizeObserver(() => {
@@ -89,24 +99,25 @@ export function InkPage({ doc, page, ink, tool, finger, append, zoom, setZoom, s
   }
   function down(e) {
     if (!ready || e.button !== 0) return;
+    // Reject touch before collecting gesture points, including between pen strokes.
+    if (e.pointerType === "touch" && (locked || session.current?.type === "pen")) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (e.pointerType === "touch") {
-      if (session.current?.type === "pen") return;
+    if (e.pointerType === "touch" || tool === "move") {
       touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if (touches.current.size > 1) {
         tap.current=null; swipe.current=null;
         session.current = null; later(); return;
       }
-      if (!finger && zoom === 100 && (tool === "pen" || tool === "word")) {
+      if (zoom === 100 && (tool === "move" || tool === "word")) {
         swipe.current = {id:e.pointerId, x:e.clientX, y:e.clientY};
       }
+      if (tool === "move") return;
     } else if (e.pointerType === "pen") {
       touches.current.clear(); session.current = null; tap.current=null; swipe.current=null;
     }
-    if (tool==="word" || (e.pointerType==="touch" && !finger && tool==="pen")) {
+    if (tool==="word") {
       tap.current={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp}; return;
     }
-    if (e.pointerType==="touch" && !finger) return;
     if (session.current) return;
     const active = {id:e.pointerId,type:e.pointerType,tool,removed:new Set()};
     session.current = active;
