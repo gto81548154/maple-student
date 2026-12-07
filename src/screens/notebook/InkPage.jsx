@@ -11,7 +11,11 @@ function paint(ctx, item, w, h) {
   drawSmoothStroke(ctx, item.points.map(p => ({x:p.x*w, y:p.y*h})));
 }
 
-export function InkPage({ doc, page, ink, tool, locked, append, zoom, setZoom, scrollRef, onTurn, onError, onWord, selectedBox }) {
+// [194차수] 손바닥처럼 넓게 닿은 터치는 두 손가락 이동으로 치지 않는다.
+const PALM_SIZE = 60, PAIR_GAP_MS = 350, PEN_QUIET_MS = 500;
+function isPalm(e) { return Math.max(e.width || 0, e.height || 0) > PALM_SIZE; }
+
+export function InkPage({ doc, page, ink, tool, locked, append, zoom, setZoom, scrollRef, onTurn, onError, onWord, selectedBox, penAt }) {
   const paper = useRef(null), layer = useRef(null), pdf = useRef(null);
   const session = useRef(null), touches = useRef(new Map()), frame = useRef(0);
   const [size, setSize] = useState(null);
@@ -19,9 +23,12 @@ export function InkPage({ doc, page, ink, tool, locked, append, zoom, setZoom, s
   const redrawRef = useRef(null);
   const boxes = useRef(null), tap = useRef(null);
   const swipe = useRef(null);
+  // [194차수] 펜 잠금 중 두 손가락 이동·확대용. 한 손가락(손바닥)은 계속 무시한다.
+  const pair = useRef({touches:new Map(), on:false});
   useLayoutEffect(() => {
     // A gesture started before changing tools must not finish as a tap or drag.
     touches.current.clear();
+    pair.current = {touches:new Map(), on:false};
     tap.current = null;
     swipe.current = null;
     if (session.current?.type === "touch") {
@@ -100,7 +107,17 @@ export function InkPage({ doc, page, ink, tool, locked, append, zoom, setZoom, s
   function down(e) {
     if (!ready || e.button !== 0) return;
     // Reject touch before collecting gesture points, including between pen strokes.
-    if (e.pointerType === "touch" && (locked || session.current?.type === "pen")) return;
+    if (e.pointerType === "touch" && session.current?.type === "pen") return;
+    if (e.pointerType === "touch" && locked) {
+      // [194차수] 펜 잠금 중: 손가락 두 개가 거의 동시에 닿았을 때만 화면 이동·확대를 연다.
+      const pr = pair.current;
+      if (isPalm(e) || e.timeStamp - (penAt?.current || -1e9) < PEN_QUIET_MS) { pr.on = false; return; }
+      e.currentTarget.setPointerCapture(e.pointerId);
+      pr.touches.set(e.pointerId,{x:e.clientX,y:e.clientY,time:e.timeStamp});
+      const times = [...pr.touches.values()].map(t => t.time);
+      pr.on = pr.touches.size === 2 && Math.abs(times[0]-times[1]) <= PAIR_GAP_MS;
+      return;
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     if (e.pointerType === "touch" || tool === "move") {
       touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -114,6 +131,7 @@ export function InkPage({ doc, page, ink, tool, locked, append, zoom, setZoom, s
       if (tool === "move") return;
     } else if (e.pointerType === "pen") {
       touches.current.clear(); session.current = null; tap.current=null; swipe.current=null;
+      pair.current = {touches:new Map(), on:false};
     }
     if (tool==="word") {
       tap.current={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp}; return;
@@ -131,6 +149,20 @@ export function InkPage({ doc, page, ink, tool, locked, append, zoom, setZoom, s
       for (const event of pointerSamples(e)) sample(active,event);
       later(); return;
     }
+    const pr = pair.current, held = pr.touches.get(e.pointerId);
+    if (held) {
+      const next = {x:e.clientX, y:e.clientY, time:held.time};
+      pr.touches.set(e.pointerId,next);
+      if (isPalm(e)) pr.on = false;
+      if (!pr.on || active) return;
+      const other = [...pr.touches].find(([id]) => id !== e.pointerId)?.[1], sc = scrollRef.current;
+      if (!other) return;
+      // 두 손가락 가운데 점이 움직인 만큼 밀고, 벌어진 만큼 확대한다.
+      sc.scrollLeft += (held.x-next.x)/2; sc.scrollTop += (held.y-next.y)/2;
+      const distance = p => Math.hypot(p.x-other.x,p.y-other.y);
+      if (distance(held) > 1) setZoom(distance(next)/distance(held), (other.x+next.x)/2,(other.y+next.y)/2);
+      return;
+    }
     const prev = touches.current.get(e.pointerId);
     if (!prev || active?.type === "pen") return;
     const next = {x:e.clientX, y:e.clientY}, sc = scrollRef.current;
@@ -142,6 +174,7 @@ export function InkPage({ doc, page, ink, tool, locked, append, zoom, setZoom, s
     } else { sc.scrollLeft += prev.x-next.x; sc.scrollTop += prev.y-next.y; }
   }
   function end(e, cancelled) {
+    if (pair.current.touches.delete(e.pointerId)) { pair.current.on = false; return; }
     touches.current.delete(e.pointerId);
     if (swipe.current?.id === e.pointerId) {
       const dx=e.clientX-swipe.current.x, dy=e.clientY-swipe.current.y;

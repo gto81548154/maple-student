@@ -20,6 +20,27 @@ const iconPaths = {
   book: "M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14",
 };
 const toolNames = {pen:"펜", move:"화면 이동", word:"낱말 듣기", remove:"획 지우기", mask:"부분 지우기"};
+// [194차수] 쪽 넘김 버튼 — 글씨 쓰는 손바닥이 닿아도 안 넘어가게 한다.
+//   펜·마우스·키보드는 그대로 넘기고, 손 터치는 "작게 닿아 짧게 톡 누른 것"만 받는다. 펜을 쓴 직후의 손 터치도 버린다.
+export function TurnButton({className,label,icon,disabled,onTurn,penAt}) {
+  const press = useRef(null);
+  function down(e) {
+    press.current = e.pointerType !== "touch" ? {ok:true} : {
+      ok: Math.max(e.width||0,e.height||0) <= 60 && e.timeStamp-(penAt.current||-1e9) >= 700,
+      x:e.clientX, y:e.clientY, time:e.timeStamp,
+    };
+  }
+  function up(e) {
+    const p = press.current;
+    if (p && e.pointerType === "touch" && (e.timeStamp-p.time > 450 || Math.hypot(e.clientX-p.x,e.clientY-p.y) > 12)) p.ok = false;
+  }
+  function click(e) {
+    const p = press.current; press.current = null;
+    if (e.detail === 0 || p?.ok) onTurn();
+  }
+  return <button className={className} disabled={disabled} aria-label={label} onPointerDown={down} onPointerUp={up}
+    onPointerCancel={()=>{press.current=null;}} onClick={click}><ReaderIcon name={icon}/></button>;
+}
 function ReaderIcon({name}) {
   return <svg className="nb-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <path d={iconPaths[name]}/>
@@ -35,6 +56,8 @@ export default function Notebook({ assignment, auth, close }) {
   const scroll = useRef(null), journal = useRef(null), opener = useRef(document.activeElement), back = useRef(null);
   const [meta,setMeta]=useState(null), [word,setWord]=useState(null), [list,setList]=useState(false), [speechNote,setSpeechNote]=useState("");
   const utterance=useRef(null);
+  const penAt=useRef(-1e9);   // [194차수] 펜이 화면에 마지막으로 닿아 있던 때
+  function notePen(e) { if (e.pointerType === "pen" && (e.type !== "pointermove" || e.buttons)) penAt.current = e.timeStamp; }
   function stopVoice() {
     const current=utterance.current; utterance.current=null;
     if (current) window.speechSynthesis?.cancel();
@@ -113,9 +136,9 @@ export default function Notebook({ assignment, auth, close }) {
   }
   const target = undoTarget(events,page,journal.current?.device);
   const locked = !finger && tool !== "word" && tool !== "move";
-  const touchHint = locked ? "본문 손 터치 잠금" : finger ? "손가락 사용 중" :
+  const touchHint = locked ? "한 손가락 잠금 · 두 손가락 이동·확대" : finger ? "손가락 사용 중" :
     tool === "word" ? "영어 단어를 톡 누르세요" : "밀어서 이동 · 두 손가락 확대";
-  return createPortal(<dialog className="nb-room" aria-label="본문노트 수업실" onCancel={e=>{e.preventDefault();close();}}>
+  return createPortal(<dialog className="nb-room" aria-label="본문노트 수업실" onPointerDownCapture={notePen} onPointerMoveCapture={notePen} onPointerUpCapture={notePen} onCancel={e=>{e.preventDefault();close();}}>
     <header className="nb-head"><button ref={back} onClick={close} aria-label="수업 목록"><ReaderIcon name="back"/><span>수업 목록</span></button>
       <div><h1>{assignment.title}</h1>
         {doc && !error && !list && <div className="nb-mode" role="status" data-locked={locked}>
@@ -139,12 +162,12 @@ export default function Notebook({ assignment, auth, close }) {
         <button className="nb-more" aria-expanded={moreTools} onClick={()=>setMoreTools(!moreTools)}>{moreTools?"도구 접기":"도구 더보기"}</button>
       </nav>
       <div className="nb-reader">
-      <button className="nb-turn nb-prev" disabled={page===1} onClick={()=>turn(page-1)} aria-label="이전 쪽"><ReaderIcon name="back"/></button>
+      <TurnButton className="nb-turn nb-prev" disabled={page===1} onTurn={()=>turn(page-1)} label="이전 쪽" icon="back" penAt={penAt}/>
       <div className="nb-scroll" ref={scroll} data-locked={locked}>
         <InkPage key={page} doc={doc} page={page} ink={visibleInk(events,page)} tool={tool} locked={locked}
-          append={journal.current.append} zoom={zoom} setZoom={scale} scrollRef={scroll} onTurn={turn} onError={setError} onWord={pickWord} selectedBox={word}/>
+          append={journal.current.append} zoom={zoom} setZoom={scale} scrollRef={scroll} onTurn={turn} onError={setError} onWord={pickWord} selectedBox={word} penAt={penAt}/>
       </div>
-      <button className="nb-turn nb-next" disabled={page===doc.numPages} onClick={()=>turn(page+1)} aria-label="다음 쪽"><ReaderIcon name="next"/></button>
+      <TurnButton className="nb-turn nb-next" disabled={page===doc.numPages} onTurn={()=>turn(page+1)} label="다음 쪽" icon="next" penAt={penAt}/>
       {word ? <WordCard key={page+":"+word.x+":"+word.y} box={word} page={page} meta={meta} events={events} append={journal.current.append}
         replay={()=>speak(word.text)} speechNote={speechNote} close={clearWord}/> : speechNote && <p className="nb-speech" role="status">{speechNote}</p>}
       <footer className="nb-foot"><strong className="nb-position" style={{"--read":(100*page/doc.numPages)+"%"}} aria-live="polite">{page} / {doc.numPages}쪽</strong>
