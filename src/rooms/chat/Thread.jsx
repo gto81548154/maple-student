@@ -44,7 +44,7 @@ export default function Thread({side, title, subtitle, onBack, request, onChange
     let timer;
     function visible() {
       clearInterval(timer);
-      if (!document.hidden) { void load(); timer = setInterval(load,10000); }
+      if (!document.hidden) { void load(); timer = setInterval(load,5000); }
     }
     refresh.current = load;
     visible();

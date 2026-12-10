@@ -46,6 +46,9 @@ try {
   await page.getByText(msg.text,{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.clock.install();
+  await Promise.all([page.waitForResponse(r=>r.url().endsWith("/chat/list")),page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")))]);
+  const nextList=page.waitForRequest(r=>r.url().endsWith("/chat/list"));
+  await page.clock.runFor(5100);await nextList;
   await page.evaluate(()=>{
     Object.defineProperty(document,"hidden",{configurable:true,value:true});
     document.dispatchEvent(new Event("visibilitychange"));
@@ -53,5 +56,37 @@ try {
   const hiddenLists=lists;
   await page.clock.runFor(20000);
   assert.equal(lists,hiddenLists);
+  // 선생님 홈의 실제 단추를 누르되 브라우저 구독 장치와 워커만 흉내 낸다.
+  const teacher=await browser.newPage({serviceWorkers:"block"});
+  await teacher.addInitScript(()=>{
+    let sub=null;
+    const scope=location.origin+"/staff-chat-push/teacher/";
+    const reg={scope,active:{},pushManager:{
+      getSubscription:async()=>sub,
+      subscribe:async()=>sub={endpoint:"https://fcm.googleapis.com/test-phone",unsubscribe:async()=>{sub=null;return true;}}
+    }};
+    Object.defineProperty(navigator,"serviceWorker",{value:{
+      register:async(_,opts)=>opts?.scope===scope?reg:{},
+      getRegistration:async()=>reg,addEventListener(){},removeEventListener(){}
+    }});
+    Object.defineProperty(window,"Notification",{value:{permission:"granted",requestPermission:async()=>"granted"}});
+  });
+  const actions=[];
+  await teacher.route("**/*",async route=>{
+    const u=new URL(route.request().url());
+    if(u.hostname!=="127.0.0.1")return route.abort();
+    if(u.pathname==="/push/staff-subscribe"){
+      const d=route.request().postDataJSON();assert.equal(d.tid,"teacher");assert.equal(d.tk,"test-link");
+      actions.push(d.action);return route.fulfill({json:{success:true,enabled:d.action==="enable"}});
+    }
+    if(u.pathname.startsWith("/teacher/"))return route.fulfill({json:{success:true,teacher:{id:"teacher",name:"연습"},students:[]}});
+    return route.continue();
+  });
+  await teacher.goto("http://127.0.0.1:43181/?tid=teacher&tk=test-link");
+  await teacher.getByRole("button",{name:"대화 알림 켜기"}).click({timeout:7000});
+  await teacher.getByRole("button",{name:"대화 알림 끄기"}).click();
+  await teacher.getByRole("button",{name:"대화 알림 켜기"}).waitFor();
+  assert.deepEqual(actions,["enable","disable"]);
+  console.log("선생님 홈 알림 켜기·끄기 통과");
   console.log("학생앱 홈·더보기·받기·읽음·전송 실패 뒤 재시도 통과");
 } finally {await browser.close();await server.close();}

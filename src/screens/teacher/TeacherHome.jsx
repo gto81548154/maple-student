@@ -8,6 +8,7 @@ import { useTeacherVideoWatch } from "./useTeacherVideoWatch.jsx";
 import { useTeacherData } from "./useTeacherData.jsx";
 import { useTeacherActions } from "./useTeacherActions.jsx";
 import { renderTeacherBrief } from "./TeacherBrief.jsx";
+import StaffAlert from "../../rooms/chat/StaffAlert.jsx";
 import { renderTeacherHomeTab } from "./TeacherHomeTab.jsx";
 import { renderTeacherCalTab } from "./TeacherCalTab.jsx";
 import { renderTeacherStudentsTab } from "./TeacherStudentsTab.jsx";
@@ -171,6 +172,7 @@ export function TeacherHome({ auth }) {
             사람 수(명)는 원장 지시대로 어디에도 안 띄운다. 이름을 누르면 그 학생 화면이 새 창으로 열린다. */}
         {tab === "home" && !loading && briefDay && !nsOpen && renderTeacherBrief(C)}
 
+        {tab === "home" && !briefDay && !nsOpen && !loading && <StaffAlert auth={auth}/>}
         {tab === "home" && !briefDay && !nsOpen && (loading ? busyBox : renderTeacherHomeTab(C))}
 
         {/* ── [127차수] 내신 단어 올리기 — 홈의 5번 칸에서 들어온다 ── */}

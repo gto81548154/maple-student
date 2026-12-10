@@ -91,11 +91,12 @@ export const registerMaplSw = async () => {
   try { return await navigator.serviceWorker.register("/sw.js"); }
   catch (e) { console.warn("서비스 워커 등록 실패:", e?.message || e); return null; }
 };
+export const maplePushOptions = () => ({userVisibleOnly:true,applicationServerKey:pushB64urlToUint8(PUSH_VAPID_PUBLIC_KEY)});
 // 구독 생성 + 워커 저장. 권한이 granted인 상태에서 호출해야 한다.
 export const subscribeMaplPush = async (student) => {
   if (!WORKER_ORIGIN) throw new Error("동기화 서버 주소가 없습니다");
   const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushB64urlToUint8(PUSH_VAPID_PUBLIC_KEY) });
+  const sub = await reg.pushManager.subscribe(maplePushOptions());
   const t = new URLSearchParams(window.location.search).get("t") || "";
   const r = await fetch(WORKER_ORIGIN + "/push/subscribe", {
     method: "POST", headers: { "Content-Type": "application/json" },
