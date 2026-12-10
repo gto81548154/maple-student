@@ -1,0 +1,157 @@
+"""VITE_STUDENT_SYNC_API_URL=http://127.0.0.1:5188/student-bundle 로 빌드한 앱의 화면 검사.
+vite preview --host 127.0.0.1 --port 5188 실행 뒤 python tests/browser/listen.browser.py
+"""
+import io
+import os
+import re
+import wave
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright, expect
+
+BASE = "http://127.0.0.1:5188"
+EXAM = "2024-03-g1"
+MISSING = "2024-04-g1"
+
+
+def sentence(no, word):
+    return {"id": no, "speaker": "M (남자)", "text": "Please bring ____.",
+            "answers": [word], "start": 1, "end": 2.3, "start2": 4, "end2": 5}
+
+
+DATA = {"title": "연습 회차", "page": "딕테이션 2쪽", "examId": EXAM, "items": [
+    {"no": "03", "sentences": [sentence("3a", "chalk"), sentence("3b", "paper")]},
+    {"no": "07", "sentences": [sentence("7a", "tape")]},
+    {"no": "16~17", "sentences": [sentence("16a", "glue")]},
+]}
+
+
+def silent_audio():
+    data = io.BytesIO()
+    with wave.open(data, "wb") as out:
+        out.setparams((1, 2, 8000, 0, "NONE", ""))
+        out.writeframes(bytes(8000 * 2 * 6))
+    return data.getvalue()
+
+
+def run(browser):
+    context = browser.new_context(viewport={"width": 390, "height": 844}, service_workers="block")
+    page = context.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    audio = silent_audio()
+    failed_audio = False
+    probed = []
+
+    def serve(route):
+        url = urlparse(route.request.url)
+        path = url.path
+        if url.netloc != "127.0.0.1:5188":
+            return route.abort()
+        if path == "/student-bundle":
+            return route.fulfill(json={"student": {"id": "practice", "name": "연습 학생"},
+                                       "todos": {}, "records": {}, "checklistData": {}, "videos": [], "vocabWrongWords": {}})
+        if path == "/mock/rounds":
+            return route.fulfill(json={"success": True, "rounds": [
+                {"id": key, "year": 2024, "month": month, "grade": 1, "hasAudio": True}
+                for key, month in [(EXAM, 3), (MISSING, 4)]]})
+        if path.endswith(".dictation.json"):
+            if route.request.method == "HEAD":
+                probed.append(path)
+            if MISSING in path:
+                return route.fulfill(status=404)
+            if route.request.method == "HEAD":
+                return route.fulfill(status=200)
+            return route.fulfill(json=DATA)
+        if path.endswith(".mp3"):
+            if failed_audio:
+                return route.fulfill(status=503)
+            start = int(route.request.headers.get("range", "bytes=0-").split("=")[1].split("-")[0])
+            return route.fulfill(status=206, content_type="audio/wav", body=audio[start:],
+                                 headers={"Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{len(audio)-1}/{len(audio)}"})
+        return route.continue_()
+
+    context.route("**/*", serve)
+    button = lambda name: page.get_by_role("button", name=name, exact=True)
+    def open_hash(fragment):
+        page.goto(BASE + "/?id=practice#" + fragment)
+
+    open_hash("mock")
+    with page.expect_response(lambda r: MISSING + ".dictation.json" in r.url and r.status == 404):
+        page.get_by_role("button", name=re.compile("2024년 4월")).click()
+    expect(button("듣기 빈칸 받아쓰기")).to_have_count(0)
+    assert any(MISSING in path for path in probed)
+    button("← 회차 목록").click()
+    page.get_by_role("button", name=re.compile("2024년 3월")).click()
+    button("듣기 빈칸 받아쓰기").click()
+    expect(page).to_have_url(re.compile("#listen\\?e=" + EXAM + "$"))
+    expect(button("16~17번 0 / 1문장 끝")).to_be_visible()
+    button("처음부터 하기").click()
+    expect(page.get_by_text("chalk", exact=True)).to_have_count(0)
+    page.evaluate("window.practiceAudio = document.querySelector('audio')")
+    button("▶ 듣기 (남은 2번)").click()
+    expect(button("■ 멈춤")).to_be_visible()
+    expect(button("▶ 듣기 (남은 1번)")).to_be_visible()
+    stopped_at = page.locator("audio").evaluate("a => a.currentTime")
+    assert 2.3 <= stopped_at < 2.55, stopped_at
+    button("▶ 듣기 (남은 1번)").click()
+    expect(button("▶ 듣기 (다 들었어요)")).to_be_disabled()
+    button("정답 보기").click()
+    expect(page.get_by_text("chalk", exact=True)).to_be_visible()
+    button("정답 숨기기").click()
+    expect(page.get_by_text("chalk", exact=True)).to_have_count(0)
+    button("다음 ›").click()
+    button("▶ 듣기 (남은 2번)").click()
+    expect(button("처음부터 다시 듣기 (남은 1번)")).to_be_visible()
+    page.wait_for_timeout(360)
+    button("처음부터 다시 듣기 (남은 1번)").click()
+    expect(button("처음부터 다시 듣기 (남은 1번)")).to_have_count(0)
+    button("‹ 이전").click()
+    assert page.locator("audio").evaluate("a => a === window.practiceAudio && a.paused")
+    expect(button("▶ 듣기 (다 들었어요)")).to_be_disabled()
+    page.reload()
+    expect(button("03번 1 / 2문장 끝")).to_be_visible()
+    button("처음부터 하기").click()
+    expect(button("▶ 듣기 (다 들었어요)")).to_be_disabled()
+    button("닫기").click()
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    button("처음부터 다시").click()
+    expect(button("03번 1 / 2문장 끝")).to_be_visible()
+    page.once("dialog", lambda dialog: dialog.accept())
+    button("처음부터 다시").click()
+    expect(button("03번 0 / 2문장 끝")).to_be_visible()
+
+    open_hash("listen?e=" + EXAM + "&q=3,7")
+    page.reload()
+    expect(button("07번 0 / 1문장 끝")).to_be_visible()
+    expect(button("16~17번 0 / 1문장 끝")).to_have_count(0)
+    open_hash("listen?e=" + EXAM + "&q=17")
+    expect(button("16~17번 0 / 1문장 끝")).to_be_visible()
+    expect(button("03번 0 / 2문장 끝")).to_have_count(0)
+    button("처음부터 하기").click()
+    button("▶ 듣기 (남은 2번)").click()
+    expect(button("처음부터 다시 듣기 (남은 1번)")).to_be_visible()
+    page.evaluate("""Object.defineProperty(document, 'hidden', {configurable:true, value:true});
+                     document.dispatchEvent(new Event('visibilitychange'));""")
+    assert page.locator("audio").evaluate("a => a.paused")
+    open_hash("listen?e=" + MISSING)
+    expect(page.get_by_text("이 회차는 빈칸 받아쓰기 자료가 아직 없어요")).to_be_visible()
+    failed_audio = True
+    open_hash("listen?e=" + EXAM + "&q=7")
+    button("처음부터 하기").click()
+    button("▶ 듣기 (남은 2번)").click()
+    expect(page.get_by_text("소리를 재생할 수 없어요.", exact=False)).to_be_visible()
+    expect(button("▶ 듣기 (남은 2번)")).to_be_enabled()
+    failed_audio = False
+    button("▶ 듣기 (남은 2번)").click()
+    expect(button("▶ 듣기 (남은 1번)")).to_be_visible()
+    assert not errors, errors
+    context.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=os.getenv("LISTEN_BROWSER") or None)
+        run(browser)
+        browser.close()
+    print("듣기 빈칸 받아쓰기 화면 검사 통과")

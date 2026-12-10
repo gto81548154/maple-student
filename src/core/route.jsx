@@ -13,25 +13,34 @@ export const readHistIdx = () => {
   try { const st = window.history.state; return st && typeof st.idx === "number" ? st.idx : 0; } catch (e) { return 0; }
 };
 
+// 듣기 방은 회차와 문항도 주소의 일부다. 같은 방에 기록 칸을 쌓을 때도 보존한다.
+function screenHash(pg, extra) {
+  if (pg === "listen") {
+    if (extra?.e) return "#listen?" + new URLSearchParams(extra.q == null ? { e: extra.e } : { e: extra.e, q: extra.q });
+    if (routeFromHash(["listen"], window.location.hash)) return window.location.hash;
+  }
+  return "#" + pg;
+}
+
 // 처음 열 때: 주소에 화면이 있으면 그 화면, 없으면 기본 화면. 주소도 같이 맞춰 둔다(idx·세부는 있으면 그대로 — 새로고침 때 칸 번호와 열어 둔 책이 안 흐트러지게).
 export const readInitialRoute = (ids, fallback) => {
   let pg = fallback;
   try {
     pg = routeFromHash(ids, window.location.hash) || fallback;
     const old = window.history.state || {};
-    window.history.replaceState({ ...old, pg, idx: readHistIdx() }, "", "#" + pg);   // 세부(열어 둔 책·날짜 등)는 그대로 두고 화면 이름·칸 번호만 맞춘다
+    window.history.replaceState({ ...old, pg, idx: readHistIdx() }, "", screenHash(pg));   // 세부(열어 둔 책·날짜 등)는 그대로 두고 화면 이름·칸 번호만 맞춘다
   } catch (e) {}
   return pg;
 };
 
 // 화면을 옮길 때 주소를 한 칸 쌓는다(뒤로가기로 돌아올 수 있게). extra = 세부(예: 열어 둔 강의 { v: id }).
 export const pushRoute = (pg, extra) => {
-  try { window.history.pushState({ ...(extra || {}), pg, idx: readHistIdx() + 1 }, "", "#" + pg); } catch (e) {}
+  try { window.history.pushState({ ...(extra || {}), pg, idx: readHistIdx() + 1 }, "", screenHash(pg, extra)); } catch (e) {}
 };
 
 // 지금 칸을 이 화면으로 바꿔 쓴다(쌓지 않고).
 export const replaceRoute = (pg, extra) => {
-  try { window.history.replaceState({ ...(extra || {}), pg, idx: readHistIdx() }, "", "#" + pg); } catch (e) {}
+  try { window.history.replaceState({ ...(extra || {}), pg, idx: readHistIdx() }, "", screenHash(pg, extra)); } catch (e) {}
 };
 
 export const goBackRoute = () => { try { window.history.back(); } catch (e) {} };

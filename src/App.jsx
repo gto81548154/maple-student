@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import RoomBoundary from "./rooms/RoomBoundary.jsx";
 import { IS_MASTER_MODE, IS_STAFF_VIEW, IS_TEACHER_MODE, MASTER_LEGACY, MASTER_MK, STAFF_AUTH, TEACHER_AUTH } from "./core/auth.jsx";
 import { STUDENT_SYNC_API_URL, VOCA_TAB_ENABLED } from "./core/config.jsx";
 import { goBackRoute, readHistIdx, readInitialRoute } from "./core/route.jsx";
@@ -51,7 +52,8 @@ import { renderWithdrawnScreen } from "./screens/status/WithdrawnScreen.jsx";
 import { renderLoadErrorScreen } from "./screens/status/LoadErrorScreen.jsx";
 
 // [133차수] 주소(#해시)에 쓰는 학생 화면 이름 — 위 탭 5개 + 더보기 안 화면 9개(146차수: 장학금 reward · 152차수: 🎤 파닉스 phonics — 145차수 녹음 제출 record 를 안에 합침). 모르는 이름은 홈으로.
-const STUDENT_ROUTE_IDS = ["home", "tasks", "voca", "videos", "more", "cal", "vocabWrong", "mock", "progress", "notices", "surveys", "examInfo", "settings", "phonics", "reward", "referral", "toeic", "points"];   // [186차수] points = 마플 포인트
+const ListenRoom = lazy(() => import("./rooms/listen/index.jsx"));
+const STUDENT_ROUTE_IDS = ["home", "tasks", "voca", "videos", "more", "cal", "vocabWrong", "mock", "listen", "progress", "notices", "surveys", "examInfo", "settings", "phonics", "reward", "referral", "toeic", "points"];   // [186차수] points = 마플 포인트
 // [152차수] 옛 주소 #record(녹음 제출)는 #phonics 로 바꿔 읽는다(홈 화면에 추가해 둔 옛 바로가기 대비)
 try { if (/^#\/?record(\b|$)/.test(window.location.hash)) window.history.replaceState(window.history.state, "", "#phonics"); } catch (e) {}
 
@@ -133,7 +135,7 @@ export default function App() {
   // 뒤로가기·새로고침으로 강의 탭에 오면 goTab 을 안 거치므로 대표 강의가 비어 있다 → 그때의 시작 강의(picker)로 채운다
   const pickerRef = useRef(null);
   useEffect(() => { if (tab === "videos" && videosFeaturedId == null && pickerRef.current && pickerRef.current.main) setVideosFeaturedId(pickerRef.current.main.video.id); }, [tab]);
-  const setTab = (k) => { cameFromRef.current = tabRef.current; pushTabRoute(k); setTabInternal(k); };
+  const setTab = (k, extra) => { cameFromRef.current = tabRef.current; pushTabRoute(k, extra); setTabInternal(k); };
   const { passQueue, setPassQueue } = usePassQueue({ progressTree, student, todos });
   usePushSync({ student });
   // [152차수] 파닉스 숙제 목록 — 홈 단추·더보기 설명·🎤 파닉스 화면이 같이 본다(앱 켤 때 한 번 받고, 파닉스 화면에서 다시 받는다)
@@ -428,9 +430,13 @@ export default function App() {
 
         {tab === "mock" && (
           <MoreSubFrame title="모의고사" onBack={backToMore}>
-            <MockExamTab studentId={studentId} onBusy={(b, timed) => { mockBusyRef.current = !!b; mockTimedRef.current = !!timed; }} />
+            <MockExamTab studentId={studentId} onListen={e => setTab("listen", { e })} onBusy={(b, timed) => { mockBusyRef.current = !!b; mockTimedRef.current = !!timed; }} />
           </MoreSubFrame>
         )}
+
+        {tab === "listen" && <RoomBoundary><Suspense fallback={<p>듣기 방을 여는 중이에요…</p>}>
+          <ListenRoom studentId={studentId} />
+        </Suspense></RoomBoundary>}
 
         {/* [145차수 → 152차수] 더보기 → 🎤 파닉스 — 숙제 목록 → 숙제 안(단어별 녹음) + 맨 아래 자유 녹음(옛 녹음 제출 화면). 화면을 나가면(탭 이동) 녹음은 멈추고 버려진다(useRecorder 정리) */}
         {tab === "phonics" && (() => {

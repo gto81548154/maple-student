@@ -7,8 +7,9 @@ import { MOCK_NOTE_COLORS, fmtMockAttemptDate, fmtMockClock, loadMockExamState, 
 import { MockAnswerScreen } from "./MockAnswerScreen.jsx";
 import { MockResultScreen } from "./MockResultScreen.jsx";
 import { MockTimerScreen } from "./MockTimerScreen.jsx";
+import { ListenEntry } from "../../rooms/listen/ListenEntry.jsx";
 
-export function MockExamTab({ studentId, onBusy }) {
+export function MockExamTab({ studentId, onBusy, onListen }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [rounds, setRounds] = useState([]);
@@ -240,6 +241,7 @@ export function MockExamTab({ studentId, onBusy }) {
           </button>
           )}
 
+          <ListenEntry key={r.id} examId={r.id} onOpen={onListen} style={menuBtn(true)} />
           {attempts.length > 0 && (
             <div style={{ marginTop: 14, borderTop: "1px solid #f0f0f0", paddingTop: 12 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: "#2A2A28", marginBottom: 8 }}>지난 기록</div>
