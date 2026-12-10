@@ -5,7 +5,7 @@ import { MAX_W, TAB_BAR_H, TAP, UI } from "../theme/tokens.jsx";
 // 계획서(01_IMPLEMENTATION_PLAN.md) 4·5·10절. 마스터 홈(MasterHome)은 이 틀을 쓰지 않는다. [178차수] 선생님 홈(TeacherHome)은 아래 탭 줄(StudentTabBar)을 같이 쓰고 머리글은 같은 모양으로 따로 그린다.
 // 머리글(시안 D 모양): 왼쪽 = MP 로고 + 이름 + 학교학년 / 오른쪽 한 줄 = 흰색 둥근 [↻ 새로고침] 버튼 + 남색 둥근 [출석 QR] 버튼. 폭 390px에서도 꺾이지 않게 배치.
 // [148차수] updateReady 가 켜지면 새로고침 단추가 빨간 점 달린 "업데이트!"로 바뀌고, 누르면 onUpdate(새 판 적용).
-export function StudentHeader({ innerRef, student, attToken, onQr, refreshing, onRefresh, updateReady, onUpdate }) {
+export function StudentHeader({ chatEntry, innerRef, student, attToken, onQr, refreshing, onRefresh, updateReady, onUpdate }) {
   const schoolLine = [student?.school, student?.grade].filter(Boolean).join(" ");
   return (
     <div ref={innerRef} style={{ background: UI.bg, padding: "12px 16px 10px", color: UI.text }}>
@@ -18,6 +18,7 @@ export function StudentHeader({ innerRef, student, attToken, onQr, refreshing, o
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+          {chatEntry}
           {updateReady ? (
             <button type="button" onClick={onUpdate} aria-label="앱 업데이트 적용"
               style={{ position: "relative", flexShrink: 0, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 4, padding: "0 10px", minHeight: TAP, borderRadius: 12, border: `1.5px solid ${UI.blue}`, background: UI.blueBg, color: UI.blue, cursor: "pointer", fontSize: 12, fontWeight: 800, fontFamily: "inherit", animation: "mapleUpdPulse 1.6s ease-in-out infinite" }}>
@@ -84,10 +85,11 @@ export function StudentTabBar({ tabs, activeKey, onPick }) {
   );
 }
 // 더보기 목록 — 작은 아이콘 + 제목 + 짧은 설명 + 오른쪽 화살표 (계획서 10절). 항목 내용은 App이 실제 데이터로 만들어 넘긴다.
-export function MoreMenu({ groups, onPick }) {
+export function MoreMenu({ chatEntry, groups, onPick }) {
   return (
     <div>
       <div style={{ fontSize: 20, fontWeight: 800, color: UI.text, margin: "2px 0 8px" }}>더보기</div>
+      {chatEntry}
       {groups.map((g) => (
         <div key={g.title}>
           <div style={{ fontSize: 12, fontWeight: 800, color: UI.sub, margin: "14px 2px 6px" }}>{g.title}</div>

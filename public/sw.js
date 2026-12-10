@@ -27,6 +27,7 @@ self.addEventListener("push", (event) => {
         const d = await r.json().catch(() => null);
         if (d && d.title) { title = String(d.title); body = String(d.body || ""); silent = d.silent === true; }
         if (d && typeof d.tab === "string" && /^[a-zA-Z]+$/.test(d.tab)) tab = d.tab;
+        else if (title === "마플영어 대화") tab = "chat";
         else if (/파닉스/.test(title)) tab = "phonics";
       }
     } catch (e) { /* 조회 실패 시 기본 문구 사용 */ }

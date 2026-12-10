@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import RoomBoundary from "./rooms/RoomBoundary.jsx";
+import { ChatEntry, useChatBadge } from "./rooms/chat/Entry.jsx";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { IS_MASTER_MODE, IS_STAFF_VIEW, IS_TEACHER_MODE, MASTER_LEGACY, MASTER_MK, STAFF_AUTH, TEACHER_AUTH } from "./core/auth.jsx";
 import { STUDENT_SYNC_API_URL, VOCA_TAB_ENABLED } from "./core/config.jsx";
 import { goBackRoute, readHistIdx, readInitialRoute } from "./core/route.jsx";
@@ -51,7 +53,8 @@ import { renderWithdrawnScreen } from "./screens/status/WithdrawnScreen.jsx";
 import { renderLoadErrorScreen } from "./screens/status/LoadErrorScreen.jsx";
 
 // [133차수] 주소(#해시)에 쓰는 학생 화면 이름 — 위 탭 5개 + 더보기 안 화면 9개(146차수: 장학금 reward · 152차수: 🎤 파닉스 phonics — 145차수 녹음 제출 record 를 안에 합침). 모르는 이름은 홈으로.
-const STUDENT_ROUTE_IDS = ["home", "tasks", "voca", "videos", "more", "cal", "vocabWrong", "mock", "progress", "notices", "surveys", "examInfo", "settings", "phonics", "reward", "referral", "toeic", "points"];   // [186차수] points = 마플 포인트
+const ChatRoom = lazy(() => import("./rooms/chat/index.jsx"));
+const STUDENT_ROUTE_IDS = ["chat", "home", "tasks", "voca", "videos", "more", "cal", "vocabWrong", "mock", "progress", "notices", "surveys", "examInfo", "settings", "phonics", "reward", "referral", "toeic", "points"];   // [186차수] points = 마플 포인트
 // [152차수] 옛 주소 #record(녹음 제출)는 #phonics 로 바꿔 읽는다(홈 화면에 추가해 둔 옛 바로가기 대비)
 try { if (/^#\/?record(\b|$)/.test(window.location.hash)) window.history.replaceState(window.history.state, "", "#phonics"); } catch (e) {}
 
@@ -65,6 +68,8 @@ export default function App() {
   const { league, setLeague, bundleVocaHw, setBundleVocaHw, attLog, attStatus, checklistData, customHolidays, displayedBundleRef, error, examRanges, exams, lastLoadedAt, loadErrorCode, loading, loadingSlow, makeups, masterWithdrawn, offlineNotice, progressTree, records, refreshing, setAttLog, setAttStatus, setChecklistData, setCustomHolidays, setError, setExamRanges, setExams, setLastLoadedAt, setLoadErrorCode, setLoading, setMakeups, setMasterWithdrawn, setOfflineNotice, setProgressTree, setRecords, setRefreshing, setStudent, setSurveyResponses, setSurveys, setSyncSource, setTodos, setVideoStatsUnavailable, setVideos, setVocabWrongWords, setWithdrawnName, student, surveyResponses, surveys, syncSource, todos, videoStatsUnavailable, videos, vocabWrongWords, withdrawnName, popups, setPopups, curriculum, setCurriculum } = useBundleState();
   // [0812 대시보드] 첫 화면 = 홈 카드판. [133차수] 주소(#탭)에 화면이 적혀 있으면 그 화면(새로고침해도 보던 탭 그대로). 단어 탭이 꺼져 있으면 홈으로.
   //   학생 id 가 없는 화면(선생님 홈·마스터 홈·링크 찾기)은 여기 주소를 쓰지 않는다(선생님 홈은 제 주소를 따로 씀 — 134차수).
+  const chatAllowed = !IS_STAFF_VIEW && !!studentId;
+  const [chatCount, onChatChange] = useChatBadge(chatAllowed && studentId, attToken, lastLoadedAt);
   const routeOn = !!studentId;
   const [tab, setTabInternal] = useState(() => { if (!routeOn) return "home"; const t = readInitialRoute(STUDENT_ROUTE_IDS, "home"); return (t === "voca" && !VOCA_TAB_ENABLED) ? "home" : t; });
   const tabRef = useRef(tab); tabRef.current = tab;
@@ -331,7 +336,7 @@ export default function App() {
         </div>
       )}
       {/* [103차수] 작은 머리글 — 아바타·시험 D-Day·시험 범위·고정 공지는 더보기(시험 정보 / 공지·설문)로 이사(계획서 4절) */}
-      <StudentHeader innerRef={headerRef} student={student} attToken={attToken} onQr={() => setShowAttQr(true)}
+      <StudentHeader chatEntry={tab === "home" && chatAllowed && <ChatEntry compact count={chatCount} onClick={() => goTab("chat")} />} innerRef={headerRef} student={student} attToken={attToken} onQr={() => setShowAttQr(true)}
         refreshing={refreshing} onRefresh={() => { try { window.dispatchEvent(new Event("maple:check-update")); } catch (e) {} loadData({ manual: true }); }} lastLoadedAt={lastLoadedAt} syncSource={syncSource}
         updateReady={swUpdate.state === "found" || swUpdate.state === "swapped"} onUpdate={applyAppUpdate} />
 
@@ -398,12 +403,16 @@ export default function App() {
             데이터는 전부 이미 계산된 것 재사용(stepGroups·taskVoca·vocaHwRec·buildVideoPickerV2·vocabWarn·pinnedMessages·examDdays). 서버 추가 요청 없음.
             학생이 눌러서 완료하는 체크박스는 없다 — 상태(확인 전/확인 완료/재시)만 보여준다. 모든 이동은 goTab. */}
         {tab === "home" && renderHomeTab(C)}
+        {tab === "chat" && <RoomBoundary><Suspense fallback={<p>대화를 여는 중이에요.</p>}>
+          <ChatRoom id={studentId} token={chatAllowed ? attToken : ""} onChange={onChatChange}
+            onBack={() => readHistIdx() > 0 ? goBackRoute() : goTab("home")} />
+        </Suspense></RoomBoundary>}
         {/* ═══ [105차수 09-08 디자인 개편] 숙제 탭 — 시안 images/02-homework.png, 계획서 7절 ═══
             순서: 날짜 알약(공개된 날짜만) → 제목+날짜 → 선생님 확인 현황(원본 진행률 그대로) → 5단계 카드(항목 있으면 펼침, 없으면 "오늘 없음" 한 줄) → 밤 10시 안내.
             단계 순서·이름·조교/강사 배지·항목 키·원문·상태 판정(isCheckedView·isFailed·getFailReason)은 전부 원본. 학생 수동 완료 없음. */}
         {tab === "tasks" && renderTasksTab(C)}
         {/* [103차수] 더보기 — 목록 + 하위 화면(기존 화면을 MoreSubFrame 안에 그대로 넣는다). "‹ 더보기"도 goTab이라 나가기 확인창이 똑같이 걸린다 */}
-        {tab === "more" && <MoreMenu groups={moreGroups} onPick={(k) => (k === "labPopup" ? setLabOpen(true) : goTab(k))} />}
+        {tab === "more" && <MoreMenu chatEntry={chatAllowed && <ChatEntry count={chatCount} onClick={() => goTab("chat")} />} groups={moreGroups} onPick={(k) => (k === "labPopup" ? setLabOpen(true) : goTab(k))} />}
         {(tab === "notices" || tab === "surveys") && (
           <MoreSubFrame title={tab === "surveys" ? "설문조사" : "공지·설문"} onBack={backToMore}>
             <NoticesScreen surveysOnly={tab === "surveys"} pinnedMessages={pinnedMessages} surveys={activeSurveys} surveyResponses={surveyResponses} student={student}
