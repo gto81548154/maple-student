@@ -41,6 +41,7 @@ def run(browser):
     page.on("pageerror", lambda error: errors.append(str(error)))
     audio = silent_audio()
     failed_audio = False
+    failed_probe = True
     probed = []
 
     def serve(route):
@@ -61,7 +62,7 @@ def run(browser):
             if MISSING in path:
                 return route.fulfill(status=404)
             if route.request.method == "HEAD":
-                return route.fulfill(status=200)
+                return route.fulfill(status=503 if failed_probe else 200)
             return route.fulfill(json=DATA)
         if path.endswith(".mp3"):
             if failed_audio:
@@ -83,12 +84,29 @@ def run(browser):
     assert any(MISSING in path for path in probed)
     button("← 회차 목록").click()
     page.get_by_role("button", name=re.compile("2024년 3월")).click()
+    retry = button("받아쓰기 자료를 확인하지 못했어요 · 다시 확인")
+    expect(retry).to_be_visible()
+    failed_probe = False
+    retry.click()
     button("듣기 빈칸 받아쓰기").click()
     expect(page).to_have_url(re.compile("#listen\\?e=" + EXAM + "$"))
     expect(button("16~17번 0 / 1문장 끝")).to_be_visible()
+    page.go_back()
+    expect(button("듣기 빈칸 받아쓰기")).to_be_visible()
+    expect(page.get_by_text("2024년 3월 · 고1", exact=True)).to_be_visible()
+    page.go_forward()
     button("처음부터 하기").click()
     expect(page.get_by_text("chalk", exact=True)).to_have_count(0)
     page.evaluate("window.practiceAudio = document.querySelector('audio')")
+    page.locator("audio").evaluate("""a => {
+        a.play = () => new Promise(resolve => { window.finishPendingPlay = resolve; });
+    }""")
+    button("▶ 듣기 (남은 2번)").click()
+    expect(button("재생 준비 중 · 취소")).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("처음부터 다시 듣기"))).to_have_count(0)
+    button("재생 준비 중 · 취소").click()
+    page.evaluate("delete window.practiceAudio.play; window.finishPendingPlay()")
+    expect(button("▶ 듣기 (남은 2번)")).to_be_visible()
     button("▶ 듣기 (남은 2번)").click()
     expect(button("■ 멈춤")).to_be_visible()
     expect(button("▶ 듣기 (남은 1번)")).to_be_visible()
@@ -105,7 +123,7 @@ def run(browser):
     expect(button("처음부터 다시 듣기 (남은 1번)")).to_be_visible()
     page.wait_for_timeout(360)
     button("처음부터 다시 듣기 (남은 1번)").click()
-    expect(button("처음부터 다시 듣기 (남은 1번)")).to_have_count(0)
+    page.wait_for_function("JSON.parse(localStorage.getItem('maple_listen:practice:2024-03-g1'))['3b'].plays === 2")
     button("‹ 이전").click()
     assert page.locator("audio").evaluate("a => a === window.practiceAudio && a.paused")
     expect(button("▶ 듣기 (다 들었어요)")).to_be_disabled()

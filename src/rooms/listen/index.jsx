@@ -72,9 +72,9 @@ function Practice({ studentId, examId, exam, query }) {
       <p style={{ color: UI.sub }}>{step.sentence.speaker}</p>
       <SentenceText parts={step.sentence.parts} shown={shown} />
       <div style={{ display: "grid", gap: 8 }}>
-        {clip.playing ? <>
-          <button style={primary} onClick={clip.stop}>■ 멈춤</button>
-          {remaining > 0 && <button style={button} onClick={() => clip.play(step.sentence, entry.plays)}>처음부터 다시 듣기 (남은 {remaining}번)</button>}
+        {clip.phase !== "idle" ? <>
+          <button style={primary} onClick={clip.stop}>{clip.phase === "starting" ? "재생 준비 중 · 취소" : "■ 멈춤"}</button>
+          {clip.phase === "playing" && remaining > 0 && <button style={button} onClick={() => clip.play(step.sentence, entry.plays)}>처음부터 다시 듣기 (남은 {remaining}번)</button>}
         </> : <button style={{ ...primary, ...(remaining ? {} : { background: "#e4e6e9", color: "#565b63", cursor: "default" }) }}
           disabled={!remaining} onClick={() => clip.play(step.sentence, entry.plays)}>
           {remaining ? "▶ 듣기 (남은 " + remaining + "번)" : "▶ 듣기 (다 들었어요)"}</button>}

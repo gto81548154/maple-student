@@ -6,14 +6,15 @@ export function useClip(record) {
   const active = useRef(null);
   const frame = useRef(0);
   const lastPress = useRef(-Infinity);
-  const [playing, setPlaying] = useState(false);
+  const [phase, setPhase] = useState("idle");
   const [error, setError] = useState("");
 
   const stop = useCallback(() => {
+    if (active.current?.pending) lastPress.current = -Infinity;
     active.current = null;
     cancelAnimationFrame(frame.current);
     audioRef.current?.pause();
-    setPlaying(false);
+    setPhase("idle");
   }, []);
 
   useEffect(() => {
@@ -46,7 +47,7 @@ export function useClip(record) {
     setError("");
     const clip = { sentence, pending: true };
     active.current = clip;
-    setPlaying(true);
+    setPhase("starting");
     function checkEnd() {
       if (active.current !== clip) return;
       if (audio.currentTime >= sentence.end || audio.ended) stop();
@@ -62,7 +63,8 @@ export function useClip(record) {
         const counted = await record(sentence.id, "play");
         if (active.current !== clip) return;
         clip.pending = false;
-        if (!counted) stop();
+        if (counted) setPhase("playing");
+        else stop();
       }).catch(() => { if (active.current === clip) fail(); });
     } catch { fail(); }
   }
@@ -76,5 +78,5 @@ export function useClip(record) {
     lastPress.current = -Infinity;
     setError("");
   }
-  return { audioRef, playing, error, play, stop, fail, onMetadata, leaveSentence };
+  return { audioRef, phase, error, play, stop, fail, onMetadata, leaveSentence };
 }

@@ -136,6 +136,10 @@ export default function App() {
   const pickerRef = useRef(null);
   useEffect(() => { if (tab === "videos" && videosFeaturedId == null && pickerRef.current && pickerRef.current.main) setVideosFeaturedId(pickerRef.current.main.video.id); }, [tab]);
   const setTab = (k, extra) => { cameFromRef.current = tabRef.current; pushTabRoute(k, extra); setTabInternal(k); };
+  const openListen = (examId) => {
+    stayTabRoute("mock", { listenFrom: examId });
+    setTab("listen", { e: examId });
+  };
   const { passQueue, setPassQueue } = usePassQueue({ progressTree, student, todos });
   usePushSync({ student });
   // [152차수] 파닉스 숙제 목록 — 홈 단추·더보기 설명·🎤 파닉스 화면이 같이 본다(앱 켤 때 한 번 받고, 파닉스 화면에서 다시 받는다)
@@ -430,7 +434,7 @@ export default function App() {
 
         {tab === "mock" && (
           <MoreSubFrame title="모의고사" onBack={backToMore}>
-            <MockExamTab studentId={studentId} onListen={e => setTab("listen", { e })} onBusy={(b, timed) => { mockBusyRef.current = !!b; mockTimedRef.current = !!timed; }} />
+            <MockExamTab studentId={studentId} onListen={openListen} onBusy={(b, timed) => { mockBusyRef.current = !!b; mockTimedRef.current = !!timed; }} />
           </MoreSubFrame>
         )}
 
