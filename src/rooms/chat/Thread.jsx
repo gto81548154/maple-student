@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from "react";
 import {dayLabel, timeLabel, limitDraft, mergeMessages} from "./logic.mjs";
+import {markChatActivity,startChatPoll} from "./polling.mjs";
 import "./chat.css";
 
 export default function Thread({side, title, subtitle, onBack, request, onChange}) {
@@ -18,14 +19,13 @@ export default function Thread({side, title, subtitle, onBack, request, onChange
   const log = useRef(null);
   const follow = useRef(true);
   useEffect(() => {
-    let active = true, busy = false, again = false, opened = false;
+    let active = true, opened = false;
     async function load() {
       if (!active || document.hidden) return;
-      if (busy) { again = true; return; }
-      busy = true;
       try {
         const data = await request("list",{since:cursor.current});
         if (!active || document.hidden) return;
+        if(data.msgs.length)markChatActivity();
         setMessages(old => mergeMessages(old,data.msgs));
         setPeerRead(side === "s" ? data.readT : data.readS);
         cursor.current = data.msgs.at(-1)?.at || cursor.current;
@@ -36,20 +36,11 @@ export default function Thread({side, title, subtitle, onBack, request, onChange
         } else if (active) change.current?.({unread:0,through:cursor.current});
         if (active) setStatus("ready");
       } catch { if (active) setStatus("error"); }
-      finally {
-        busy = false;
-        if (again) { again = false; void load(); }
-      }
     }
-    let timer;
-    function visible() {
-      clearInterval(timer);
-      if (!document.hidden) { void load(); timer = setInterval(load,5000); }
-    }
-    refresh.current = load;
-    visible();
-    document.addEventListener("visibilitychange",visible);
-    return () => {active=false; clearInterval(timer); document.removeEventListener("visibilitychange",visible); refresh.current=null;};
+    markChatActivity();
+    const poll=startChatPoll("thread",load);
+    refresh.current=poll.refresh;
+    return ()=>{active=false;poll.stop();refresh.current=null;};
   },[request,side]);
   useEffect(() => {
     if (follow.current && log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -63,6 +54,7 @@ export default function Thread({side, title, subtitle, onBack, request, onChange
     try {
       const result = await request("send",attempt.current);
       if (!refresh.current) return;
+      markChatActivity();
       follow.current = true;
       setMessages(old => mergeMessages(old,[result.msg]));
       change.current?.({msg:result.msg});
