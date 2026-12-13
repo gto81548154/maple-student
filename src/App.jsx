@@ -447,7 +447,7 @@ export default function App() {
         )}
 
         {tab === "listen" && <RoomBoundary><Suspense fallback={<p>듣기 방을 여는 중이에요…</p>}>
-          <ListenRoom studentId={studentId} />
+          <ListenRoom studentId={studentId} onBack={() => readHistIdx() > 0 ? goBackRoute() : goTab("mock")} />
         </Suspense></RoomBoundary>}
 
         {/* [145차수 → 152차수] 더보기 → 🎤 파닉스 — 숙제 목록 → 숙제 안(단어별 녹음) + 맨 아래 자유 녹음(옛 녹음 제출 화면). 화면을 나가면(탭 이동) 녹음은 멈추고 버려진다(useRecorder 정리) */}

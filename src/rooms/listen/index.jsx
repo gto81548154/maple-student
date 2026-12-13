@@ -27,7 +27,7 @@ function SentenceText({ parts, shown }) {
   </p>;
 }
 
-function Practice({ studentId, examId, exam, query }) {
+function Practice({ studentId, examId, exam, query, back }) {
   const { records, record, reset, storageError } = useProgress(progressKey(studentId, examId));
   const clip = useClip(record);
   const items = selectItems(exam.items, query);
@@ -47,6 +47,7 @@ function Practice({ studentId, examId, exam, query }) {
       onLoadedMetadata={clip.onMetadata} onEnded={clip.stop} onPause={event => { if (event.currentTarget.paused) clip.stop(); }} onError={clip.fail} />
     {storageError && <p role="alert">{storageError}</p>}
     {!step ? <>
+      {back}
       <h2 style={{ fontSize: 20, marginTop: 0 }}>{exam.title} · 듣기 빈칸</h2>
       <div style={{ ...card, marginBottom: 12 }}>
         <b>책에 적으면서 들어요</b>
@@ -92,7 +93,9 @@ function Practice({ studentId, examId, exam, query }) {
   </section>;
 }
 
-function Exam({ studentId, examId, query }) {
+function Exam({ studentId, examId, query, onBack }) {
+  // [검토] 회차 화면으로 돌아가는 단추 — 아이폰 홈 화면 앱에는 브라우저 뒤로 가기가 없다.
+  const back = onBack && <button type="button" style={{ ...link, padding: "0 8px 0 0" }} onClick={onBack}>‹ 모의고사로</button>;
   const [exam, setExam] = useState(null);
   const [status, setStatus] = useState("loading");
   const [attempt, setAttempt] = useState(0);
@@ -113,9 +116,9 @@ function Exam({ studentId, examId, query }) {
     load();
     return () => { current = false; };
   }, [examId, attempt]);
-  if (exam) return <Practice key={query} studentId={studentId} examId={examId} exam={exam} query={query} />;
-  if (status === "missing") return <p style={card}>이 회차는 빈칸 받아쓰기 자료가 아직 없어요</p>;
-  if (status === "error") return <div style={card}>듣기 자료를 열 수 없어요. <button style={button} onClick={() => setAttempt(n => n + 1)}>다시 시도</button></div>;
+  if (exam) return <Practice key={query} studentId={studentId} examId={examId} exam={exam} query={query} back={back} />;
+  if (status === "missing") return <div style={card}>{back}<p style={{ margin: 0 }}>이 회차는 빈칸 받아쓰기 자료가 아직 없어요</p></div>;
+  if (status === "error") return <div style={card}>{back}<br />듣기 자료를 열 수 없어요. <button style={button} onClick={() => setAttempt(n => n + 1)}>다시 시도</button></div>;
   return <p role="status" style={card}>듣기 자료를 여는 중이에요…</p>;
 }
 
@@ -124,9 +127,9 @@ function subscribe(callback) {
   return () => window.removeEventListener("hashchange", callback);
 }
 const getHash = () => window.location.hash;
-export default function ListenRoom({ studentId }) {
+export default function ListenRoom({ studentId, onBack }) {
   const hash = useSyncExternalStore(subscribe, getHash);
   const params = new URLSearchParams(hash.split("?")[1]);
   const examId = params.get("e") || "";
-  return <Exam key={progressKey(studentId, examId)} studentId={studentId} examId={examId} query={params.get("q")} />;
+  return <Exam key={progressKey(studentId, examId)} studentId={studentId} examId={examId} query={params.get("q")} onBack={onBack} />;
 }
