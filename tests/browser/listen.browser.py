@@ -77,6 +77,8 @@ def run(browser):
     def open_hash(fragment):
         page.goto(BASE + "/?id=practice#" + fragment)
 
+    open_hash("home")
+    expect(page.get_by_role("button", name=re.compile("학원과 대화"))).to_have_count(0)
     open_hash("mock")
     with page.expect_response(lambda r: MISSING + ".dictation.json" in r.url and r.status == 404):
         page.get_by_role("button", name=re.compile("2024년 4월")).click()
@@ -91,7 +93,7 @@ def run(browser):
     button("듣기 빈칸 받아쓰기").click()
     expect(page).to_have_url(re.compile("#listen\\?e=" + EXAM + "$"))
     expect(button("16~17번 0 / 1문장 끝")).to_be_visible()
-    page.go_back()
+    button("‹ 모의고사로").click()
     expect(button("듣기 빈칸 받아쓰기")).to_be_visible()
     expect(page.get_by_text("2024년 3월 · 고1", exact=True)).to_be_visible()
     page.go_forward()

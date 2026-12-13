@@ -69,7 +69,7 @@ export default function App() {
   const { league, setLeague, bundleVocaHw, setBundleVocaHw, attLog, attStatus, checklistData, customHolidays, displayedBundleRef, error, examRanges, exams, lastLoadedAt, loadErrorCode, loading, loadingSlow, makeups, masterWithdrawn, offlineNotice, progressTree, records, refreshing, setAttLog, setAttStatus, setChecklistData, setCustomHolidays, setError, setExamRanges, setExams, setLastLoadedAt, setLoadErrorCode, setLoading, setMakeups, setMasterWithdrawn, setOfflineNotice, setProgressTree, setRecords, setRefreshing, setStudent, setSurveyResponses, setSurveys, setSyncSource, setTodos, setVideoStatsUnavailable, setVideos, setVocabWrongWords, setWithdrawnName, student, surveyResponses, surveys, syncSource, todos, videoStatsUnavailable, videos, vocabWrongWords, withdrawnName, popups, setPopups, curriculum, setCurriculum } = useBundleState();
   // [0812 대시보드] 첫 화면 = 홈 카드판. [133차수] 주소(#탭)에 화면이 적혀 있으면 그 화면(새로고침해도 보던 탭 그대로). 단어 탭이 꺼져 있으면 홈으로.
   //   학생 id 가 없는 화면(선생님 홈·마스터 홈·링크 찾기)은 여기 주소를 쓰지 않는다(선생님 홈은 제 주소를 따로 씀 — 134차수).
-  const chatAllowed = !IS_STAFF_VIEW && !!studentId;
+  const chatAllowed = !IS_STAFF_VIEW && !!studentId && !!attToken;
   const [chatCount, onChatChange] = useChatBadge(chatAllowed && studentId, attToken, lastLoadedAt);
   const routeOn = !!studentId;
   const [tab, setTabInternal] = useState(() => { if (!routeOn) return "home"; const t = readInitialRoute(STUDENT_ROUTE_IDS, "home"); return (t === "voca" && !VOCA_TAB_ENABLED) ? "home" : t; });
