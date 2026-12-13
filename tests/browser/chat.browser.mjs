@@ -45,6 +45,12 @@ try {
   await page.getByRole("button",{name:"학원과 대화, 안 읽은 글 0개"}).click();
   await page.getByText(msg.text,{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  // 앱을 닫은 뒤 알림으로 다시 열면 학생 링크를 복원하면서 대화 주소도 유지해야 한다.
+  await page.goto("about:blank");
+  await page.goto("http://127.0.0.1:43181/#chat");
+  await page.getByText(msg.text,{exact:true}).waitFor();
+  assert.equal(new URL(page.url()).hash,"#chat");
+  console.log("학생 링크 복원 후 알림에서 대화창 바로 열기 통과");
   await page.clock.install();
   await Promise.all([page.waitForResponse(r=>r.url().endsWith("/chat/list")),page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")))]);
   const nextList=page.waitForRequest(r=>r.url().endsWith("/chat/list"));

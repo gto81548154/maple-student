@@ -112,7 +112,7 @@ const restoreStudentLink = () => {
     if (saved && saved.id) {
       sp.set("id", String(saved.id));
       if (saved.t) sp.set("t", String(saved.t));
-      window.history.replaceState(null, "", window.location.pathname + "?" + sp.toString());
+      window.history.replaceState(null, "", window.location.pathname + "?" + sp.toString() + (window.location.hash === "#chat" ? "#chat" : ""));
     }
   } catch (e) {}
 };
