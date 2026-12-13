@@ -3,12 +3,14 @@ import { useEffect, useState } from "react";
 import { getSelfAccessToken } from "../../core/bundle.jsx";
 import { WORKER_ORIGIN } from "../../core/config.jsx";
 import { fetchWithTimeout } from "../../core/net.jsx";
+import { replaceRoute } from "../../core/route.jsx";
 import { MOCK_NOTE_COLORS, fmtMockAttemptDate, fmtMockClock, loadMockExamState, mockExamRemainingMs, mockRoundTitle, saveMockExamState } from "../../domain/mock.jsx";
 import { MockAnswerScreen } from "./MockAnswerScreen.jsx";
 import { MockResultScreen } from "./MockResultScreen.jsx";
 import { MockTimerScreen } from "./MockTimerScreen.jsx";
+import { ListenEntry } from "../../rooms/listen/ListenEntry.jsx";
 
-export function MockExamTab({ studentId, onBusy }) {
+export function MockExamTab({ studentId, onBusy, onListen }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [rounds, setRounds] = useState([]);
@@ -56,8 +58,9 @@ export function MockExamTab({ studentId, onBusy }) {
       const list = Array.isArray(data.rounds) ? data.rounds : [];
       setRounds(list);
       setNotice(String(data.notice || ""));
+      const returnId = window.history.state?.listenFrom;
       setSel(prev => {
-        if (!prev) return prev;
+        if (!prev) return returnId ? list.find(r => r.id === returnId) || null : null;
         const fresh = list.find(r => r.id === prev.id);
         return fresh || prev; // 새 정보가 오면 갈아끼우고, 목록에서 빠졌어도 시험 중이면 유지
       });
@@ -160,7 +163,10 @@ export function MockExamTab({ studentId, onBusy }) {
     const attempts = Array.isArray(r.myAttempts) ? r.myAttempts : [];
     return (
       <div>
-        <button onClick={() => { setSel(null); setView("menu"); }} style={{ minHeight: TAP, border: "none", background: "transparent", color: "#1C66A5", fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "2px 10px 2px 0", marginBottom: 2, fontFamily: "inherit" }}>← 회차 목록</button>
+        <button onClick={() => {
+          if (window.history.state?.listenFrom) replaceRoute("mock");
+          setSel(null); setView("menu");
+        }} style={{ minHeight: TAP, border: "none", background: "transparent", color: "#1C66A5", fontSize: 14, fontWeight: 700, cursor: "pointer", padding: "2px 10px 2px 0", marginBottom: 2, fontFamily: "inherit" }}>← 회차 목록</button>
         <div style={card}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <div style={{ fontSize: 18, fontWeight: 800 }}>{mockRoundTitle(r)}</div>
@@ -240,6 +246,7 @@ export function MockExamTab({ studentId, onBusy }) {
           </button>
           )}
 
+          <ListenEntry key={r.id} examId={r.id} onOpen={onListen} style={menuBtn(true)} />
           {attempts.length > 0 && (
             <div style={{ marginTop: 14, borderTop: "1px solid #f0f0f0", paddingTop: 12 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: "#2A2A28", marginBottom: 8 }}>지난 기록</div>
