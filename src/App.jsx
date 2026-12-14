@@ -46,7 +46,7 @@ import { computeTodoView } from "./state/computeTodoView.jsx";
 import { computeVocaView } from "./state/computeVocaView.jsx";
 import { computeMoreView } from "./state/computeMoreView.jsx";
 import { computeHomePopup, dismissNoticeForever, hideHomePopupToday } from "./state/computeHomePopup.jsx";
-import { makeTabNav } from "./state/makeTabNav.jsx";
+import { makeTabNav, scrollStudentTop } from "./state/makeTabNav.jsx";
 
 import { renderLoadingScreen } from "./screens/status/LoadingScreen.jsx";
 import { renderWithdrawnScreen } from "./screens/status/WithdrawnScreen.jsx";
@@ -115,7 +115,7 @@ export default function App() {
     if (tab === "mock" && mockTimedRef.current) return window.confirm("모의고사 시험이 진행 중이에요.\n나가도 시간은 계속 갑니다(돌아오면 이어서 풀 수 있어요). 나갈까요?");   // [135차수 ac]
     return true;
   };
-  // [103차수] 남색 머리글 요소 — 탭을 바꿀 때 "본문 시작점(탭 줄 바로 아래)"까지만 올려 보내는 기준. 훅이라 early return보다 위에 있어야 한다.
+  // 고정 머리글의 실제 높이로 강의 이동 위치를 맞춘다.
   const headerRef = useRef(null);
   // [133차수] 폰 뒤로가기 = 앱 안 이전 화면. 탭을 옮길 때마다 주소를 한 칸 쌓고(setTab), 뒤로가기(popstate)가 오면 그 칸의 화면으로 간다.
   //   오답 TEST·단어 숙제 TEST 도중이면 confirmLeaveTab 이 묻고, 거절하면 원래 칸으로 되돌린다. 강의·출석 QR 창은 열 때 칸을 하나 더 쌓아 두므로 그 칸 위에서의 뒤로가기는 그것만 닫는다(sameRouteRef).
@@ -124,15 +124,8 @@ export default function App() {
   const sameRouteRef = useRef(null);
   const cameFromRef = useRef(null);   // 지금 화면에 "어느 화면에서 왔는지"(‹ 더보기 가 뒤로가기로 돌아갈지 정할 때)
   const { go: pushTabRoute, stay: stayTabRoute } = useBackNav({ enabled: routeOn, ids: STUDENT_ROUTE_IDS, currentRef: tabRef, canLeaveRef: confirmLeaveRef, applyRef: applyRouteRef, sameRef: sameRouteRef });
-  const scrollToContentTop = () => {
-    try {
-      const h = headerRef.current;
-      const y = h ? Math.max(0, Math.round(h.getBoundingClientRect().bottom + window.scrollY)) : 0;
-      if (window.scrollY > y) window.scrollTo({ top: y, behavior: "auto" });
-    } catch (e) {}
-  };
   applyRouteRef.current = (target, st) => {
-    cameFromRef.current = null; setTabInternal(target); scrollToContentTop();
+    cameFromRef.current = null; setTabInternal(target); requestAnimationFrame(scrollStudentTop);
     // [152차수] 뒤로·앞으로 가기로 파닉스 칸에 오면 그 칸의 숙제(pt)를 같이 연다(없으면 목록)
     if (target === "phonics") setPhonicsOpenTask(st && st.pt ? String(st.pt) : null);
   };

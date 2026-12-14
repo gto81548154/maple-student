@@ -1,6 +1,9 @@
 import { IS_STAFF_VIEW } from "../core/auth.jsx";
 import { buildVideoPickerV2 } from "../domain/videoMatch.jsx";
-import { TAB_BAR_H } from "../theme/tokens.jsx";
+// 탭 아래로 머리글을 숨기던 옛 위치 대신 문서 맨 위로 이동한다.
+export function scrollStudentTop() {
+  window.scrollTo({ top: 0, behavior: "auto" });
+}
 
 // [121차수] 탭 이동(goTab)과 강의 고르기 값(최근 본 강의·오늘 숙제 강의) — App.jsx에서 그대로 옮김. 훅이 아니라 보통 함수.
 export function makeTabNav(D) {
@@ -13,27 +16,20 @@ export function makeTabNav(D) {
   //   더보기 하위 화면(일정·오답·모의·진도·공지·시험·설정)은 tab 값은 따로 두고 위 탭에서는 "더보기"가 켜진 것으로 보인다(topTabOf).
   const MORE_SUB_KEYS = ["chat", "cal", "vocabWrong", "mock", "listen", "progress", "notices", "surveys", "examInfo", "settings", "phonics", "reward", "referral", "toeic", "points"];   // [145차수 → 152차수] phonics = 🎤 파닉스(녹음 제출을 안에 합침) · [146차수] reward = 장학금·친구 소개
   const topTabOf = (key) => (MORE_SUB_KEYS.includes(key) ? "more" : key);
-  // 탭을 바꿀 때 본문 시작점(붙박이 탭 줄 바로 아래)까지만 올린다. 그보다 위에 있으면 그대로 둔다(머리글이 보이는 중이면 안 움직임).
-  const scrollToContentTop = () => {
-    try {
-      const h = headerRef.current;
-      const y = h ? Math.max(0, Math.round(h.getBoundingClientRect().bottom + window.scrollY)) : 0;
-      if (window.scrollY > y) window.scrollTo({ top: y, behavior: "auto" });
-    } catch (e) {}
-  };
-  // 고른 강의 카드가 화면에 그려진 다음 그 위치로 내려간다. 위 탭 줄이 붙박이라 TAB_BAR_H만큼 여유를 둔다(숫자는 TAB_BAR_H 한 곳).
+  // 강의 시작 부분을 고정 머리글과 아이폰 상단 여백 아래에 맞춘다.
   // 혹시 실패해도 화면이 안 움직일 뿐, 오류는 나지 않는다. 두 번 시도(늦게 그려지는 폰 대비).
   const scrollToVideoCard = (vid) => {
     const go = () => {
       try {
         const el = document.getElementById("video-card-" + vid);
-        if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - (TAB_BAR_H + 22), behavior: "smooth" });
+        if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - (headerRef.current?.offsetHeight || 0) - 12, behavior: "smooth" });
       } catch (e) {}
     };
     setTimeout(go, 150); setTimeout(go, 600);
   };
   const goTab = (nextKey, opts = {}) => {
-    if (nextKey === tab) {                                  // 같은 화면 — 아무것도 안 한다(iframe 신호도 안 보낸다)
+    if (nextKey === tab) {
+      if (nextKey === "home") { scrollStudentTop(); return true; }
       // [135차수 o] 예외: 단어 탭에 이미 있는데(검색의 [단어장 열기]로 책을 연 상태 등) 빨간 "단어" 탭을 또 누르면 숙제 TEST를 시작한다.
       //   이미 숙제 TEST를 푸는 중이면 예전처럼 아무것도 안 한다(96차수 — 시작 신호를 또 보내지 않음).
       if (nextKey === "voca" && !opts.vocaTask && taskVoca && !vocaHwRec && !IS_STAFF_VIEW && !(vocaHwBusyRef && vocaHwBusyRef.current)) { setVocaOpenTask(null); startVocaHwTest(); }
@@ -65,7 +61,7 @@ export function makeTabNav(D) {
       }
     }
     setTab(nextKey);
-    scrollToContentTop();
+    scrollStudentTop();
     return true;
   };
   // [106차수 09-08] 홈 "강의" 줄과 강의 탭 대표 카드가 같은 강의를 가리키게 — 여기서 한 번만 계산한다.

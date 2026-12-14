@@ -4,7 +4,7 @@ import { getWordIndex, startWordIndex, subscribeWordIndex } from "../../core/wor
 import { getNaesinVocaParams } from "../../domain/examRange.jsx";
 import { guessVocaBooks } from "../../domain/voca.jsx";
 import { groupHitsByMean, matchRange, naverDictUrl, pushRecentWord, readRecentWords, searchWords } from "../../domain/wordSearch.jsx";
-import { TAB_BAR_H, TAP, UI } from "../../theme/tokens.jsx";
+import { TAP, UI } from "../../theme/tokens.jsx";
 
 // ─── [125차수 10-12] 홈 맨 위 단어 검색 칸 (원장 결정 10-07, 화면 모형 "학생앱-새기능-화면모형-1007") ───
 //   한 글자 칠 때마다 아래에 낱말·뜻·"어느 책 몇 단원"이 뜬다. 낱말을 누르면 뜻 카드 + [단어장 열기] + [네이버 사전].
@@ -50,10 +50,13 @@ export function WordSearch({ student, studentId, examRanges, examDdays, progress
   const onFocus = () => {
     setFocused(true);
     begin();
-    // 폰: 자판이 올라와도 결과가 보이게 검색 칸을 위 탭 줄 바로 아래로 올린다.
+    // 자판이 올라올 때도 검색 칸이 고정 머리글 뒤로 들어가지 않게 한다.
     try {
       const el = boxRef.current;
-      if (el && el.getBoundingClientRect().top > TAB_BAR_H + 80) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - (TAB_BAR_H + 10)), behavior: "auto" });
+      const y = (document.querySelector("[data-student-header]")?.offsetHeight || 0) + 10;
+      if (el && Math.abs(el.getBoundingClientRect().top - y) > 2) {
+        window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - y), behavior: "auto" });
+      }
     } catch (e) {}
   };
   const pick = (entry) => {

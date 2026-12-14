@@ -8,14 +8,21 @@ import { MAX_W, TAB_BAR_H, TAP, UI } from "../theme/tokens.jsx";
 export function StudentHeader({ chatEntry, innerRef, student, attToken, onQr, refreshing, onRefresh, updateReady, onUpdate }) {
   const schoolLine = [student?.school, student?.grade].filter(Boolean).join(" ");
   return (
-    <div ref={innerRef} style={{ background: UI.bg, padding: "12px 16px 10px", color: UI.text }}>
+    <div ref={innerRef} data-student-header="" style={{
+      position: "sticky", top: 0, zIndex: 9, background: UI.bg, color: UI.text,
+      paddingTop: "calc(12px + env(safe-area-inset-top, 0px))", paddingBottom: 10,
+      paddingLeft: "calc(16px + env(safe-area-inset-left, 0px))",
+      paddingRight: "calc(16px + env(safe-area-inset-right, 0px))",
+      boxShadow: "0 1px 0 rgba(15,23,42,.06)"
+    }}>
+      <style>{`@media(max-width:430px){[data-student-header] .mp-mark{display:none!important}}@media(max-width:370px){[data-student-header] .mp-refresh{display:none}[data-student-header] button[aria-label="새로고침"]{min-width:44px;justify-content:center}}`}</style>
       <div style={{ maxWidth: MAX_W, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 6, overflow: "hidden" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 24, height: 20, borderRadius: 5, background: UI.navy, color: "#fff", fontSize: 12, fontWeight: 900, letterSpacing: -0.5, flexShrink: 0 }}>MP</span>
-          <span style={{ fontSize: 15, fontWeight: 800, color: UI.navy, letterSpacing: -0.3, whiteSpace: "nowrap", flexShrink: 0 }}>{student?.name || ""}</span>
-          {schoolLine && (
-            <span style={{ fontSize: 12, fontWeight: 600, color: UI.sub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{schoolLine}</span>
-          )}
+          <span className="mp-mark" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 24, height: 20, borderRadius: 5, background: UI.navy, color: "#fff", fontSize: 12, fontWeight: 900, letterSpacing: -0.5, flexShrink: 0 }}>MP</span>
+          <div style={{ minWidth: 0, lineHeight: 1.35 }}>
+            <div style={{ fontSize: 15, fontWeight: 800, color: UI.navy, letterSpacing: -0.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{student?.name || ""}</div>
+            {schoolLine && <div style={{ fontSize: 12, fontWeight: 600, color: UI.sub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{schoolLine}</div>}
+          </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
           {chatEntry}
@@ -31,7 +38,7 @@ export function StudentHeader({ chatEntry, innerRef, student, attToken, onQr, re
           <button type="button" onClick={onRefresh} disabled={refreshing} aria-label="새로고침"
             style={{ flexShrink: 0, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 4, padding: "0 10px", minHeight: TAP, borderRadius: 12, border: `1px solid ${UI.line}`, background: "#fff", color: UI.sub, cursor: refreshing ? "default" : "pointer", fontSize: 12, fontWeight: 700, opacity: refreshing ? 0.65 : 1, fontFamily: "inherit" }}>
             <span aria-hidden="true" style={{ fontSize: 14, fontWeight: 800, color: UI.text, lineHeight: 1 }}>{refreshing ? "…" : "↻"}</span>
-            <span>새로고침</span>
+            <span className="mp-refresh">새로고침</span>
           </button>
           )}
           {/* [마스터·교사] 남의 화면에서 출석 QR을 띄워 잘못 찍히는 일이 없도록 숨긴다(원본 규칙 그대로). */}

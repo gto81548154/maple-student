@@ -36,14 +36,17 @@ export function VocaFrame({ title, src, topOffset = 60, openLast = false, onOpen
   useEffect(() => { if (hwTask) hwTaskRef.current = hwTask; }, [hwTask]);
   useEffect(() => {
     let raf = 0;
+    // 선생님·마스터 화면에도 쓰이므로 학생 머리글이 있는 경우만 보정한다.
+    const headerHeight = () => document.querySelector("[data-student-header]")?.offsetHeight || 0;
     const sendVis = () => {
       raf = 0;
       const el = ref.current;
       if (!el || !el.contentWindow) return;
       const r = el.getBoundingClientRect();
-      const top = Math.max(0, -r.top);
+      const inset = headerHeight();
+      const top = Math.max(0, inset - r.top);
       // [141차수] 탭 줄이 화면 아래 붙박이가 되어 그 높이만큼은 "보이는 영역"에서 뺀다(마플보카 모달·토스트가 탭 줄 뒤에 숨지 않게)
-      const vh = Math.max(0, Math.min(window.innerHeight - TAB_BAR_H, r.bottom) - Math.max(r.top, 0));
+      const vh = Math.max(0, Math.min(window.innerHeight - TAB_BAR_H, r.bottom) - Math.max(r.top, inset));
       try { el.contentWindow.postMessage({ type: "maplVis", top: Math.round(top), h: Math.round(vh) }, "*"); } catch (e) {}
     };
     const queueVis = () => { if (!raf) raf = requestAnimationFrame(sendVis); };
@@ -74,7 +77,7 @@ export function VocaFrame({ title, src, topOffset = 60, openLast = false, onOpen
       if (d.type === "maplVocaHwState" && onHwStateRef.current) onHwStateRef.current(!!d.busy);
       if (d.type === "maplVocaScroll") {
         const r = el.getBoundingClientRect();
-        window.scrollTo({ top: Math.max(0, window.scrollY + r.top + (d.y || 0) - topOffset), behavior: "auto" });
+        window.scrollTo({ top: Math.max(0, window.scrollY + r.top + (d.y || 0) - Math.max(topOffset, headerHeight() + 10)), behavior: "auto" });
         queueVis();
       }
     };
