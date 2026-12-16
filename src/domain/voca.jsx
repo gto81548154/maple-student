@@ -1,3 +1,4 @@
+import { regularTask } from "./vocaCompletion.mjs";
 
 // 진도 맵·강의 영상의 교재명에서 이 학생이 배우는 단어장을 추정한다. (정규 커리큘럼 연동)
 // 매칭되는 책이 하나도 없으면 전체(원장 전용 제외)를 보여준다 — 새 학생도 막히지 않게.
@@ -154,12 +155,26 @@ function matchVocaAliasInText(text, aliasIndex) {
 // [0814] 찾는 순서 ① 원장앱 교재명·별칭이 먼저 ② 못 찾으면 예전 기본 규칙을 쓰되
 //        "단어"라고 적힌 줄만 본다(안 그러면 "독해-자이-고난도" 같은 줄을 단어장으로 잘못 읽는다).
 export function findTaskVocaRange(taskItems, aliasIndex) {
+  // 정규 앱 숙제가 ② 단어 TEST와 다를 수 있다. ①에서 읽은 범위가 우선이다.
+  const assigned = (taskItems || []).filter(item => (!item?._sourceStep || item._sourceStep==="step1") &&
+    (!item?.type || item.type==="hw") && NAESIN_APP_VOCA_RE.test(item?.text || ""));
+  for (const item of assigned) {
+    const task = regularTask(item.text,aliasIndex);
+    if (task) return task;
+    const lessons = parseNaesinLessons(item.text);
+    if (lessons.length) return { ns:true, lessons };
+  }
+  if (assigned.some(item=>/워드마스터|워마|수능\s*2000|어휘끝|더블\s*보카/i.test(item.text))) return null;
   for (const item of (taskItems || [])) {
     const text = String(item?.text || "");
     if (NAESIN_APP_VOCA_RE.test(text)) {                    // [내신 4차수] "… 5~6과 앱 단어 통과"
       const lessons = parseNaesinLessons(text);             // 책과 유닛은 마플보카가 학교표를 보고 정한다
       if (lessons.length) return { ns: true, lessons };
       continue;
+    }
+    if (/단어/.test(text)) {
+      const task=regularTask(text,aliasIndex);
+      if (task) return task;
     }
     const hit = matchVocaAliasInText(text, aliasIndex);
     if (hit) {

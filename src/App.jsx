@@ -1,3 +1,4 @@
+import { matchesVocaTask } from "./domain/vocaCompletion.mjs";
 import RoomBoundary from "./rooms/RoomBoundary.jsx";
 import { ChatEntry, useChatBadge } from "./rooms/chat/Entry.jsx";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -82,7 +83,7 @@ export default function App() {
   const [showAttQr, setShowAttQr] = useState(false);
   const showAttQrRef = useRef(false); showAttQrRef.current = showAttQr;
   const [selectedDate, setSelectedDate] = useState(null);
-  const { vocaHwRec } = useVocaHw({ bundleVocaHw, selectedDate, studentId, tab, todos });
+  const { vocaHwRec: dayRecord } = useVocaHw({ bundleVocaHw, selectedDate, studentId, tab, todos });
   const [pointsPeek, setPointsPeek] = usePointsPeek(studentId, lastLoadedAt);   // [186차수] 마플 포인트가 켜져 있는지·내 잔액(더보기·홈에 보일지)
   const toeicOn = useStudentToeicOn(lastLoadedAt);   // [185차수] 원장이 이 학생의 토익을 켜 뒀는지(더보기에 "토익"을 보일지)
   const { activeSecRef, awayCountRef, awaySecRef, awayStartRef, currentSessionIdRef, lastActiveAtRef, lastSavedAwayCountRef, lastSavedAwaySecRef, lastSavedFocusSecRef, lastSavedPlaySecRef, lastVideoSaveStatus, longestAwayRef, pendingVideoCount, selectedVideoBook, setLastVideoSaveStatus, setPendingVideoCount, setSelectedVideoBook, setVideoWatch, setVideosFeaturedId, setViewStartTime, setViewingVideo, videoSaveChunkSeqRef, videoSaveInFlightRef, videoWatch, videosFeaturedId, viewStartTime, viewingVideo, ytDurationSecRef, ytFocusSecRef, ytPlaySecRef, ytPlayerStateRef } = useVideoState();
@@ -253,8 +254,10 @@ export default function App() {
   }
 
   if (!student) return null;
-  const { activeDate, allDates, doneTasks, getFailReason, isCheckedView, isFailed, pct, pinnedMessages, stepGroups, todayStrForTab, todoRevealHeld, totalTasks } = computeTodoView({ checklistData, records, selectedDate, studentId, todos, vocaHwRec });
+  const { activeDate, allDates, doneTasks, getFailReason, isCheckedView, isFailed, pct, pinnedMessages, stepGroups, todayStrForTab, todoRevealHeld, totalTasks } = computeTodoView({ checklistData, records, selectedDate, studentId, todos, progressTree, vocaHwRec:dayRecord });
   const { hasVocabWrong, startVocaHwTest, studentVideos, taskVoca, vocaPassLabel, vocabWarn } = computeVocaView({ activeDate, customHolidays, makeups, progressTree, setVocaHwTask, stepGroups, student, studentId, videos, vocabWrongWords });
+  // 진도, 홈, 단어 탭과 자동 시작에서 다른 범위의 도장을 완료로 보지 않는다.
+  const vocaHwRec = matchesVocaTask(dayRecord,taskVoca) ? dayRecord : null;
   const { activeSurveys, attNoticeAll, attWeek, calSub, examDdays, moreGroups, nearestExam, unansweredSurveys, wrongCount } = computeMoreView({pointsPeek, toeicOn, attStatus, curriculum, customHolidays, exams, hasVocabWrong, makeups, phonicsState, phonicsTasks, pinnedMessages, progressTree, roadmapSub: (() => { const rm = computeRoadmap({ curriculum, student, todos, progressTree }); return rm && rm.myStage ? `지금 ${rm.myStage}단계${rm.stageInfo?.range ? ` (${rm.stageInfo.range})` : ""} · 내가 어디까지 왔는지` : ""; })(), student, surveyResponses, surveys, todayStrForTab, vocabWarn, vocabWrongWords });
   const { allTaskItems, goTab, picker, scrollToVideoCard, topTabOf, watchBySid } = makeTabNav({ confirmLeaveTab, headerRef, setPhonicsOpenTask, setSelectedVideoBook, setTab, setVideosFeaturedId, setVocaExtraBook, setVocaOpenLast, setVocaOpenTask, startVocaHwTest, stepGroups, studentId, studentVideos, tab, taskVoca, toggleVideo, videoWatch, viewingVideo, vocaHwBusyRef, vocaHwRec });
   goTabRef.current = goTab; pickerRef.current = picker;

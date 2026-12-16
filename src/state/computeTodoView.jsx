@@ -1,3 +1,5 @@
+import { matchesVocaLine } from "../domain/vocaCompletion.mjs";
+import { buildVocaAliasIndex } from "../domain/voca.jsx";
 import { getTodayStr } from "../domain/time.jsx";
 import { buildStepGroups, filterTodoDatesForReveal, pickDefaultTodoDate, stripLabels } from "../domain/todo.jsx";
 
@@ -48,6 +50,7 @@ export function computeTodoView(D) {
   // 5단계 그룹
   // 빈 단계도 "오늘 없음"으로 보여줘 학생이 전체 학습 흐름을 확인할 수 있게 한다.
   const stepGroups = buildStepGroups(todo);
+  const aliases = buildVocaAliasIndex(D.progressTree);
   const chk = checklistData[activeDate]?.[studentId] || checklistData[activeDate]?.[Number(studentId)] || {};
   // 어드민과 동일한 3-상태 모델: undefined/false → none, true/"done" → done, "fail:사유..." → fail
   // 원장앱은 stableKey(step1_0, step3_1)를 우선 저장 키로 쓰므로 학생앱도 stableKey부터 조회한다.
@@ -66,7 +69,7 @@ export function computeTodoView(D) {
       if (!Object.prototype.hasOwnProperty.call(chk, key)) continue;
       const value = chk[key];
       // 원장앱에서 명시적 미체크로 저장한 센티널이면 구버전 fallback을 더 보지 않는다.
-      if (value === TODO_CHECK_CLEAR_VALUE) return undefined;
+      if (value === TODO_CHECK_CLEAR_VALUE || value===0) return undefined;
       if (value !== false && value !== null && value !== undefined && value !== "") return value;
     }
     return undefined;
@@ -86,15 +89,19 @@ export function computeTodoView(D) {
   const isChecked = (itemOrType, idx) => getCheckStatus(itemOrType, idx) === "done";
   const isFailed = (itemOrType, idx) => getCheckStatus(itemOrType, idx) === "fail";
   // [0825 5차수] "앱 단어" 줄 자동 완료 표시 — 원장앱 0819 자동체크와 같은 규칙.
-  // 조건: ①숙제검사 칸의 "앱 단어" 줄 · 이 날짜 도장 있음 · 선생님이 손댄 값 없음(있으면 그 값이 이긴다).
+  // 조건: ①숙제검사 칸의 "앱 단어" 줄 · 해당 범위의 도장 있음 · 선생님이 손댄 값 없음(있으면 그 값이 이긴다).
   const isAutoVocaDone = (itemOrType) => {
     if (!vocaHwRec || !itemOrType || typeof itemOrType !== "object") return false;
     if (itemOrType.type !== "hw") return false;
-    if (!/앱\s*단어/.test(String(itemOrType.text || ""))) return false;
+    if (itemOrType._sourceStep && itemOrType._sourceStep!=="step1") return false;
+    if (!matchesVocaLine(vocaHwRec,itemOrType.text,aliases)) return false;
     // 선생님이 일부러 끈 흔적(__todo_clear__)이 있으면 자동도 물러난다 — 원장앱과 같은 규칙
     const keys = [itemOrType.stableKey, itemOrType.key, itemOrType.legacyKey,
       (itemOrType.type !== undefined && itemOrType.idx !== undefined) ? `${itemOrType.type}_${itemOrType.idx}` : null].filter(Boolean);
-    if (keys.some(k => chk[k] === TODO_CHECK_CLEAR_VALUE)) return false;
+    for (const k of keys) {
+      if (chk[k]===0) break;
+      if (chk[k]===TODO_CHECK_CLEAR_VALUE) return false;
+    }
     return getCheckValue(itemOrType) === undefined;
   };
   const isCheckedView = (itemOrType, idx) => isChecked(itemOrType, idx) || isAutoVocaDone(itemOrType);

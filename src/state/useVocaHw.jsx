@@ -16,7 +16,7 @@ export function useVocaHw(D) {
   // ─── [0825 5차수 → 6차수 고침] 앱 단어 숙제 완료 도장 읽기 ───
   // 6차수 = 학생 본인 문 /voca/hw-status?id=&t=&date= — 내 열쇠(주소의 t, 마스터로 볼 때도 학생 t가 실려 온다)로
   // 내 도장 하나만 받아온다. ① 홈·숙제 탭 "앱 단어" 줄 초록 체크 ② 단어 탭 동작(숙제 남음 = 숙제 TEST 먼저) 판단.
-  // 도장이 있으면 = 그 수업 날짜의 단어 숙제를 통과한 것. 못 읽으면 null(표시만 안 할 뿐 오류 없음).
+  // 날짜별 도장에서 교재와 범위는 화면마다 대조한다. 못 읽으면 null(표시만 안 할 뿐 오류 없음).
   const [fetched, setFetched] = useState(null);          // 따로 물어서 받은 도장({ date, rec })
   const vocaHwLoadRef = useRef(null);
   const prevTabRef = useRef(tab);
@@ -32,7 +32,7 @@ export function useVocaHw(D) {
       try {
         const r = await fetch(`${WORKER_ORIGIN}/voca/hw-status?id=${encodeURIComponent(String(studentId))}&t=${encodeURIComponent(getSelfAccessToken())}&date=${encodeURIComponent(vocaHwDate)}`, { cache: "no-store" });
         const j = await r.json().catch(() => null);
-        if (!dead && r.ok && j && j.success) setFetched({ date: vocaHwDate, rec: j.record || null });
+        if (!dead && r.ok && j?.success && j.date===vocaHwDate) setFetched({ date: vocaHwDate, studentId, rec: j.record || null });
       } catch (e) {}
     };
     vocaHwLoadRef.current = load;
@@ -54,9 +54,10 @@ export function useVocaHw(D) {
     const iv = setInterval(() => { if (vocaHwLoadRef.current) vocaHwLoadRef.current(); }, 60000);
     return () => clearInterval(iv);
   }, [tab, hasBundleMap]);
-  // 도장은 한 번 찍히면 없어지지 않는다 → 따로 물어 받은 것과 묶음에 실려 온 것 가운데 있는 쪽을 쓴다.
-  const fromFetch = fetched && fetched.date === vocaHwDate ? fetched.rec : null;
+  // 같은 날 다른 범위를 다시 통과할 수 있어 최근 도장이 우선이다.
+  const fromFetch = fetched && fetched.studentId===studentId && fetched.date === vocaHwDate ? fetched.rec : null;
   const fromBundle = (!IS_TEACHER_MODE && hasBundleMap && vocaHwDate) ? (bundleVocaHw[vocaHwDate] || null) : null;
-  const vocaHwRec = fromFetch || fromBundle || null;
+  const vocaHwRec = (Date.parse(fromBundle?.at)||0) > (Date.parse(fromFetch?.at)||0)
+    ? fromBundle : fromFetch || fromBundle || null;
   return { vocaHwRec };
 }
