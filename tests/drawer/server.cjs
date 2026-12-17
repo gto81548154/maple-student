@@ -1,0 +1,27 @@
+const assert=require("node:assert/strict");
+const {students:[a,b],send,blue,gold,issue,exchange,bundle,database}=require("./fixture.cjs");
+const read = async s=>(await (await send("/student-bundle?id="+s.id+"&t="+s.appToken)).json()).data;
+const original=()=>database.prepare("SELECT value FROM kv_store WHERE key IN ('stu3','student_videos','curri3','ptree3') ORDER BY key").all();
+(async()=>{
+  const before=original();
+  const first=await read(a);
+  assert.equal(first.videos.length,7);
+  const {drawer, ...map}=first.curriculum;
+  assert.equal(drawer.length,10);
+  assert(!JSON.stringify(map).includes("coverThumb"));
+  assert(!JSON.stringify(drawer).includes("private"));
+  assert(drawer.every(r=>Object.keys(r).every(k=>["areaId","bookId","name","coverThumb","stage","stageEnd"].includes(k))));
+  assert.equal(drawer.filter(r=>r.coverThumb===blue).length,2);
+  assert(!drawer.some(r=>r.coverThumb===gold));
+  assert.equal(drawer.filter(r=>r.coverThumb).length,3);
+  assert.equal(drawer.find(r=>r.areaId==="syntax").stage,3);
+  assert(!drawer.some(r=>r.bookId==="v22"||r.bookId==="r7"||r.areaId==="listening"));
+  const second=await read(b);
+  assert.equal(second.curriculum.drawer.length,4);
+  assert(second.curriculum.drawer.every(r=>r.coverThumb===gold));
+  const live=await exchange((await issue(a)).ticket);
+  const tablet=await (await bundle(a,live.session)).json();
+  assert.deepEqual(tablet.data.curriculum.drawer,drawer);
+  assert.deepEqual(original(),before);
+  console.log("PASS drawer server, personal scope, image bounds, stage migration, shared cache, tablet and unchanged records");
+})().catch(e=>{console.error(e.name,e.stack.split("\n").find(l=>l.includes("server.cjs:")));process.exitCode=1});

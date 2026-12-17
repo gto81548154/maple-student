@@ -48,11 +48,11 @@ export function makeTabNav(D) {
       else {
         setVocaOpenTask(null);   // 검색으로 열려다 만 신호가 남아 있으면 지운다(단어 탭을 그냥 누른 것이 우선)
         if (taskVoca && !vocaHwRec && !IS_STAFF_VIEW) startVocaHwTest();   // [135차수 h] 마스터(원장)가 학생 화면을 볼 때도 숙제 TEST를 띄우지 않는다
-        else setVocaOpenLast(true);
+        else setVocaOpenLast(!!opts.openLast);   // 홈 이어보기에서만. 단어 탭은 서랍부터.
       }
     }
     if (nextKey === "videos") {
-      if (opts.videoBook !== undefined) setSelectedVideoBook(opts.videoBook);
+      setSelectedVideoBook(opts.videoBook ?? null);   // 다시 들어오면 서랍에서 고른다.
       // [108차수] 대표 강의는 들어가는 순간의 시작 강의(홈에서 고른 영상 → 없으면 오늘 숙제 강의 → 최근 본 강의)로 고정
       setVideosFeaturedId(opts.playVideo ? opts.playVideo.id : (picker.main ? picker.main.video.id : null));
       if (opts.playVideo) {

@@ -6,7 +6,7 @@ export function useVideoState() {
   const [viewingVideo, setViewingVideo] = useState(null);
   const [viewStartTime, setViewStartTime] = useState(null);
   const [videoWatch, setVideoWatch] = useState({});
-  const [selectedVideoBook, setSelectedVideoBook] = useState(null); // 영상 탭 책별 sub-tab 선택값 (null이면 첫 책 자동)
+  const [selectedVideoBook, setSelectedVideoBook] = useState(null); // 강의 서랍에서 고른 교재 (null이면 서랍)
   // [108차수 09-08 · 검토 1번] 강의 탭 대표 강의는 탭에 "들어갈 때" 한 번 정해서 고정한다(영상 id).
   //   107차수는 매 렌더마다 "최근 본 강의"로 다시 계산했는데, 다른 영상을 15초 보면 자동 저장으로 그 영상이 최근 강의가 되어
   //   대표 카드로 자리를 옮기면서 플레이어가 새로 만들어졌다(재생 끊김). 이제 시청 기록이 바뀌어도 대표 카드는 안 움직인다.

@@ -1,34 +1,32 @@
+import { useState } from "react";
+import { lectureBooks } from "../../domain/bookDrawer.mjs";
 import { collectTaskVideoIds } from "../../domain/videoMatch.jsx";
 import { UI, TAP } from "../../theme/tokens.jsx";
 import { TrackedYoutubePlayer } from "../video/TrackedYoutubePlayer.jsx";
 
-// [119차수] 강의 탭 그리기 — App.jsx의 `tab === "videos"` 덩어리를 그대로 옮긴 것(동작·모양 그대로).
+function Cover({urls}) {
+  const [index, next] = useState(0);
+  return <span aria-hidden="true" className="drawer-cover">
+    {urls[index] ? <img key={urls[index]} alt="" loading="lazy" decoding="async"
+      referrerPolicy="no-referrer" src={urls[index]} onError={() => next(index + 1)}/> : "강의"}
+  </span>;
+}
+
 export function renderVideosTab(C) {
-  const { allTaskItems, lastVideoSaveStatus, pendingVideoCount, scrollToVideoCard, selectedVideoBook, setSelectedVideoBook, studentVideos, toggleVideo, videosFeaturedId, viewingVideo } = C;
-          // ─── 교재별 분류(원본 규칙) ───
-          const videoGroups = {};
-          studentVideos.forEach(v => {
-            const key = v.subject || "기타";
-            if (!videoGroups[key]) videoGroups[key] = [];
-            videoGroups[key].push(v);
-          });
-          const bookNames = Object.keys(videoGroups);
-          const hasMultipleBooks = bookNames.length >= 2;
-          const ALL_KEY = "__all__";
-          // 활성 책: 학생이 고른 책 우선(전체 포함). 선택값이 없을 때만 현재 재생 중인 영상의 책, 그것도 없으면 첫 책.
-          let activeBook = null;
-          if (hasMultipleBooks) {
-            const viewingVideoBook = viewingVideo ? (viewingVideo.subject || "기타") : null;
-            if (selectedVideoBook === ALL_KEY) activeBook = ALL_KEY;
-            else if (selectedVideoBook && videoGroups[selectedVideoBook]) activeBook = selectedVideoBook;
-            else if (viewingVideoBook && videoGroups[viewingVideoBook]) activeBook = viewingVideoBook;
-            else activeBook = bookNames[0];
-          }
-          const visibleVideos = !hasMultipleBooks ? studentVideos : activeBook === ALL_KEY ? studentVideos : (videoGroups[activeBook] || []);
+  const { allTaskItems, lastVideoSaveStatus, pendingVideoCount, selectedVideoBook, setSelectedVideoBook, studentVideos, toggleVideo, videosFeaturedId, viewingVideo } = C;
+          const groups = lectureBooks(studentVideos, C.drawer);
+          const all = selectedVideoBook === "__all__";
+          const chosen = groups.get(selectedVideoBook);
+          const visibleVideos = all ? studentVideos : chosen?.videos;
+          const choose = key => {
+            if (viewingVideo) toggleVideo(viewingVideo); // 기존 닫기 경로로 시청 기록 저장
+            setSelectedVideoBook(key);
+            window.scrollTo({ top:0, behavior:"auto" });
+          };
           // ─── 대표 강의 = 홈과 같은 규칙(buildVideoPickerV2: 오늘 숙제 "수강" 강의 → 없으면 최근 본 강의) ───
           // [108차수] 대표 강의 = 탭에 들어올 때 고정한 영상(videosFeaturedId). 시청 기록이 바뀌어도 여기서는 다시 계산하지 않는다.
           const taskIds = collectTaskVideoIds(allTaskItems, studentVideos);   // "오늘 숙제" 배지는 실제 매칭에만
-          const featured = videosFeaturedId ? (studentVideos.find(v => v.id === videosFeaturedId) || null) : null;
+          const featured = !visibleVideos && videosFeaturedId ? (studentVideos.find(v => v.id === videosFeaturedId) || null) : null;
           const featuredKind = featured ? (taskIds.has(featured.id) ? "task" : "resume") : "";
           const featuredOpen = !!featured && viewingVideo?.id === featured.id;
           const playerFor = (v) => (
@@ -50,8 +48,31 @@ export function renderVideosTab(C) {
           ) : null;
           return (
           <div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: UI.text, letterSpacing: -0.3 }}>강의</div>
-            <div style={{ fontSize: 13.5, color: UI.sub, marginTop: 4 }}>{featured ? "오늘 볼 강의부터 확인하세요" : "교재별 강의를 확인하세요"}</div>
+            {!visibleVideos ? <>
+              <div className="drawer-head">
+                강의 서랍 <small>{groups.size}권</small>
+                <button className="drawer-link" type="button" onClick={() => choose("__all__")}>전체 강의 {studentVideos.length}개</button>
+              </div>
+              <div className="drawer-grid" aria-label="교재별 강의">
+                {Array.from(groups.values(), group => {
+                  const task = group.videos.some(v => taskIds.has(v.id));
+                  const hint = task ? "오늘 숙제" : group.videos.includes(featured) ? "이전에 본 강의" : "";
+                  return <button type="button" key={group.key} className="drawer-card" onClick={() => choose(group.key)}>
+                    <Cover key={group.urls.join("|")} urls={group.urls}/>
+                    <span className="drawer-copy">
+                      <b>{group.name}</b>
+                      <small>{group.stage && group.stage + " · "}강의 {group.videos.length}개
+                        {hint && <span className="drawer-tip"> · {hint}</span>}
+                      </small>
+                    </span>
+                    <span className="drawer-next" aria-hidden="true">›</span>
+                  </button>;
+                })}
+              </div>
+            </> : <>
+              <button type="button" className="drawer-link" onClick={() => choose(null)}>‹ 강의 서랍</button>
+              <div className="drawer-head" style={{overflowWrap:"anywhere"}}>{chosen?.name || "전체 강의"} <small>{visibleVideos.length}개</small></div>
+            </>}
 
             {/* 대표 강의 카드 */}
             {featured && (
@@ -79,38 +100,16 @@ export function renderVideosTab(C) {
             )}
             {saveBox}
 
-            {/* 교재별 강의 */}
-            <div style={{ fontSize: 17, fontWeight: 800, color: UI.text, margin: "20px 0 10px" }}>교재별 강의</div>
-            {hasMultipleBooks && (
-              <div role="tablist" aria-label="교재" style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 6, marginBottom: 8, WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}>
-                {[...bookNames, ALL_KEY].map(bn => {
-                  const isActive = bn === activeBook;
-                  const label = bn === ALL_KEY ? "전체" : bn;
-                  const count = bn === ALL_KEY ? studentVideos.length : videoGroups[bn].length;
-                  return (
-                    <button key={bn} type="button" role="tab" aria-selected={isActive} onClick={() => setSelectedVideoBook(bn)} style={{
-                      flexShrink: 0, minHeight: TAP, padding: "8px 14px", borderRadius: 999,
-                      border: isActive ? `1.5px solid ${UI.navy}` : `1.5px solid ${UI.line}`,
-                      background: isActive ? UI.navy : "#fff", color: isActive ? "#fff" : UI.sub,
-                      fontSize: 13.5, fontWeight: isActive ? 800 : 600, cursor: "pointer", whiteSpace: "nowrap", fontFamily: "inherit",
-                    }}>
-                      {label} <span style={{ fontSize: 11.5, opacity: 0.85, marginLeft: 2 }}>({count})</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            {visibleVideos && <>
             <div style={card}>
               {visibleVideos.map((v, i) => {
                 const isOpen = viewingVideo?.id === v.id;
-                const isFeatured = !!featured && v.id === featured.id;
-                const inCardAbove = isOpen && isFeatured;                  // 위 대표 카드에서 재생 중 — 여기엔 플레이어를 또 만들지 않는다
                 const isTask = taskIds.has(v.id);
                 const isPl = v.type === "playlist";
                 return (
-                  <div key={v.id} id={isFeatured ? undefined : "video-card-" + v.id} style={{ borderTop: i ? "1px solid #EEF1F5" : "none", background: isOpen && !inCardAbove ? "#F7FAFF" : "transparent" }}>
+                  <div key={v.id} id={"video-card-" + v.id} style={{ borderTop: i ? "1px solid #EEF1F5" : "none", background: isOpen ? "#F7FAFF" : "transparent" }}>
                     <button type="button" aria-expanded={isOpen}
-                      onClick={() => { if (inCardAbove) { scrollToVideoCard(v.id); return; } toggleVideo(v); }}
+                      onClick={() => toggleVideo(v)}
                       style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", minHeight: 64, boxSizing: "border-box", border: "none", background: "transparent", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
                       <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 12, flexShrink: 0, background: isOpen ? UI.navy : UI.blueBg, color: isOpen ? "#fff" : UI.navy, display: "flex", alignItems: "center", justifyContent: "center", fontSize: isPl ? 20 : 16 }}>{isPl ? "📋" : "▶"}</span>
                       <span style={{ flex: 1, minWidth: 0 }}>
@@ -120,20 +119,19 @@ export function renderVideosTab(C) {
                         </span>
                         <span style={{ display: "block", fontSize: 12.5, color: UI.sub, marginTop: 3 }}>
                           {isPl ? "재생목록 전체 보기 · 교재의 강의를 순서대로 확인해요" : (v.subject || "")}
-                          {inCardAbove && <span style={{ color: UI.blue, fontWeight: 700 }}> · 위 카드에서 재생 중</span>}
                         </span>
                       </span>
-                      <span aria-hidden="true" style={{ color: isOpen ? UI.blue : "#B4BCC9", fontSize: 18, flexShrink: 0, transform: isOpen && !inCardAbove ? "rotate(90deg)" : "none", transition: "transform .15s" }}>›</span>
+                      <span aria-hidden="true" style={{ color: isOpen ? UI.blue : "#B4BCC9", fontSize: 18, flexShrink: 0, transform: isOpen ? "rotate(90deg)" : "none", transition: "transform .15s" }}>›</span>
                     </button>
-                    {/* 펼쳐진 영상 (인라인) — 대표 카드에서 재생 중인 영상은 여기서 그리지 않는다 */}
-                    {isOpen && !inCardAbove && (
+                    {isOpen && (
                       <div style={{ padding: "0 14px 14px" }}>{playerFor(v)}</div>
                     )}
                   </div>
                 );
               })}
             </div>
-            <div style={{ fontSize: 12.5, color: UI.dim, marginTop: 10, textAlign: "center" }}>강의를 누른 뒤 재생 버튼을 눌러야 실제 재생시간이 기록됩니다.{hasMultipleBooks && activeBook !== ALL_KEY ? ` (${activeBook}: ${visibleVideos.length}개)` : ""}</div>
+            <div style={{ fontSize: 12.5, color: UI.dim, marginTop: 10, textAlign: "center" }}>강의를 누른 뒤 재생 버튼을 눌러야 실제 재생시간이 기록됩니다.</div>
+            </>}
           </div>
           );
 }

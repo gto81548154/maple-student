@@ -293,7 +293,7 @@ export default function App() {
   // [119차수] 탭별 그리기 함수(screens/…)에 넘겨줄 값 묶음. 그리기 함수는 여기서 필요한 것만 꺼내 쓴다.
   const notebookToken = params.get("t");
   const notebookAuth = !IS_STAFF_VIEW && notebookToken ? {student: String(studentId), token: notebookToken} : null;
-  const C = { notebookAuth, pointsPeek, activeDate, activeSurveys, allDates, allTaskItems, attLog, attNoticeAll, attStatus, attWeek, calSub, customHolidays, doneTasks, examDdays, examRanges, exams, getFailReason, goTab, hasVocabWrong, isCheckedView, isFailed, lastVideoSaveStatus, makeups, nearestExam, pct, pendingVideoCount, phonicsState, phonicsTasks, picker, pinnedMessages, progressTree, scrollToVideoCard, selectedVideoBook, setSelectedDate, setSelectedVideoBook, setVocaHwTask, setVocaOpenLast, setVocaOpenTask, stepGroups, student, studentId, studentVideos, taskVoca, todayStrForTab, todoRevealHeld, toggleVideo, totalTasks, unansweredSurveys, videos, videosFeaturedId, viewingVideo, vocaExtraBook, vocaHwBusyRef, vocaHwRec, vocaHwTask, vocaOpenLast, vocaOpenTask, vocaPassLabel, vocabWarn, watchBySid, wrongCount };
+  const C = { drawer: Array.isArray(curriculum?.drawer) ? curriculum.drawer : [], notebookAuth, pointsPeek, activeDate, activeSurveys, allDates, allTaskItems, attLog, attNoticeAll, attStatus, attWeek, calSub, customHolidays, doneTasks, examDdays, examRanges, exams, getFailReason, goTab, hasVocabWrong, isCheckedView, isFailed, lastVideoSaveStatus, makeups, nearestExam, pct, pendingVideoCount, phonicsState, phonicsTasks, picker, pinnedMessages, progressTree, scrollToVideoCard, selectedVideoBook, setSelectedDate, setSelectedVideoBook, setVocaHwTask, setVocaOpenLast, setVocaOpenTask, stepGroups, student, studentId, studentVideos, taskVoca, todayStrForTab, todoRevealHeld, toggleVideo, totalTasks, unansweredSurveys, videos, videosFeaturedId, viewingVideo, vocaExtraBook, vocaHwBusyRef, vocaHwRec, vocaHwTask, vocaOpenLast, vocaOpenTask, vocaPassLabel, vocabWarn, watchBySid, wrongCount };
   return (
     <div style={{ minHeight: "100vh", background: UI.bg, fontFamily: F, color: UI.text }}>
       {/* [103차수] 카카오톡 안에서 열었을 때만 "브라우저로 열기" 띠. 홈 화면 추가·알림 안내는 더보기 → 앱 설정으로 이사(원장 결정 09-08) */}
@@ -489,11 +489,7 @@ export default function App() {
             <div style={{ fontSize: 12.5, marginTop: 8, lineHeight: 1.6 }}>선생님이 강의를 등록하면 여기에 보여요</div>
           </div>
         )}
-        {/* ═══ [106차수 09-08 디자인 개편] 강의 탭 — 시안 images/04-lectures.png, 계획서 9절 ═══
-            위: 대표 강의 카드(오늘 숙제 강의 → 없으면 최근 본 강의). "오늘 숙제" 배지는 실제 매칭일 때만.
-            아래: 교재별 강의(교재 알약 + 목록, 교재가 2개 이상일 때만 알약·"전체"). 재생목록은 실제 있을 때만 목록에 있다.
-            플레이어는 한 번에 하나만 — 지금 보는 영상이 대표 강의면 위 카드 안에, 아니면 그 목록 줄 안에 그린다(같은 영상을 두 곳에 안 만든다).
-            재생·시청 기록은 원본 toggleVideo·TrackedYoutubePlayer 그대로: 카드/줄을 열어도 기록되지 않고, 플레이어의 ▶를 눌러야 기록된다. */}
+        {/* 학생에게 열린 강의만 교재별로 묶고 재생기는 한 곳에 둔다. */}
         {tab === "videos" && studentVideos.length > 0 && renderVideosTab(C)}
         {tab === "vocabWrong" && (
           <MoreSubFrame title="오답 복습" onBack={backToMore}>

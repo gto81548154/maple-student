@@ -6,7 +6,7 @@ import { fmtPhonicsDueShort, pendingPhonicsTasks, phonicsRemaining } from "../..
 import { fmtDateKR, fmtTime, isToday } from "../../domain/time.jsx";
 import { stripBox } from "../../domain/todo.jsx";
 import { TASK_VIDEO_DONE_PCT, watchPctOf } from "../../domain/videoMatch.jsx";
-import { VOCA_UNIT_WORDS, fmtLecRange, guessVocaBooks, vocaFullLabel, vocaShortLabel } from "../../domain/voca.jsx";
+import { VOCA_UNIT_WORDS, fmtLecRange, studentShelf, vocaFullLabel, vocaShortLabel } from "../../domain/voca.jsx";
 import { UI, TAP } from "../../theme/tokens.jsx";
 import { StudentMonthCalendar } from "../calendar/StudentMonthCalendar.jsx";
 import { WordSearch } from "./WordSearch.jsx";
@@ -25,11 +25,11 @@ export function renderHomeTab(C) {
           const dateIsFuture = !dateIsToday && activeDate > todayStrForTab;
           const hwCardTitle = dateIsPast ? "지난 숙제" : dateIsFuture ? "다음 숙제" : "오늘 숙제";
           // [0814] 책 이름표는 위쪽 VOCA_BOOK_LABELS 한 곳에서만 가져온다(두 벌로 갈라지지 않게)
-          const vocaIds = guessVocaBooks(progressTree, videos);
+          const vocaIds = studentShelf(C).ids;
           // [0813] 단어 줄 제목 = 이 폰에서 마지막으로 연 책(누르면 실제로 열리는 책과 이름이 같게). 기록이 없으면 배정 첫 책, 그것도 없으면 "내 단어장".
           let vocaLastId = "";
-          try { vocaLastId = localStorage.getItem("maplevoca_lastbook") || ""; } catch (e) { vocaLastId = ""; }
-          const vocaLastName = vocaFullLabel(vocaLastId);
+          try { vocaLastId = localStorage.getItem("maplevoca_lastbook_s" + studentId) || localStorage.getItem("maplevoca_lastbook") || ""; } catch (e) { vocaLastId = ""; }
+          const vocaLastName = vocaIds.includes(vocaLastId) || vocaLastId === "toeic_hk" ? vocaFullLabel(vocaLastId) : "";
           const vocaTitle = vocaLastName || (vocaIds.length ? (vocaFullLabel(vocaIds[0]) || "내 단어장") : "내 단어장");
           // [94차수 09-05] 단어 줄 상태 3가지 — 학생: 숙제 남음(빨강)·통과(초록) / 선생님 화면: 판정 없음(흰색).
           const hwTodo = !!taskVoca && !vocaHwRec && !IS_STAFF_VIEW;   // [135차수 h] 마스터(원장) 화면에서도 빨간 "숙제" 표시·TEST 시작은 없음(도장은 학생 열쇠가 있어 그대로 보임)
@@ -180,7 +180,7 @@ export function renderHomeTab(C) {
                 )}
 
                 {VOCA_TAB_ENABLED && (
-                  <button type="button" onClick={() => goTab("voca")} style={rowBtn()}>
+                  <button type="button" onClick={() => goTab("voca", {openLast:true})} style={rowBtn()}>
                     <span aria-hidden="true" style={rowIcon(hwTodo ? UI.warnBg : GREEN_BG, hwTodo ? UI.warnFg : GREEN)}>📘</span>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: "block", fontSize: 15, fontWeight: 800, color: hwTodo ? UI.warnFg : UI.text }}>

@@ -618,6 +618,7 @@ textarea.io{width:100%; height:110px; border:1px solid var(--line); border-radiu
  * [180차수 11-19] 선별 탭(?pick=1)도 같은 색·모양으로 맞춘다(원장 요청 — 내 단어장과 색이 달랐음). 동작은 그대로: 새 홈(범위·방식 카드)은 선별 탭에서 안 쓴다(IS_STU 참조). */
 try{ if (window.parent !== window) document.documentElement.classList.add('stu'); }catch(e){}
 </script>
+<link rel="stylesheet" href="/book-drawer.css">
 </head>
 <body>
 <header><div class="wrap" style="padding-bottom:0">
@@ -1748,10 +1749,63 @@ function migrateWords(s){
 /* ───────── 책장 (단어장 선택) ───────── */
 const bookCache = {};                              // 세션 내 다운로드 캐시 (새로고침 전까지 재사용)
 const countCache = {};                             // 시작 전 책의 단어 개수 세션 캐시(상태 미생성 책용)
+// 단어 서랍은 학생용 프레임의 표시만 바꾼다. 교사 선별·개인 책장과 권한 판정은 별개다.
+const studentDrawer = !!(STU && !STU.master && !IS_TEACHER_VOCA && !PICKMODE && window.parent !== window);
+let drawerPhotos = {};
+function paintDrawerBook(button, id) {
+  let data = drawerPhotos[id];
+  if (id === 'ns' && NSBOOK?.name && NSVIEW?.book === NSBOOK.id && Array.isArray(drawerPhotos.school)) {
+    const norm = name => String(name || '').normalize('NFKC').toLowerCase().replace(/[\s_·\-()[\]]/g, '');
+    const matches = drawerPhotos.school.filter(row => norm(row.name) === norm(NSBOOK.name));
+    if (matches.length === 1) data = matches[0];
+  }
+  const cover = button.querySelector('.drawer-cover');
+  const fallback = id === 'ns' ? '내신' : '단어';
+  const stage = data?.stage || (BOOK_LEVEL[id] ? BOOK_LEVEL[id] + '단계' : '');
+  button.querySelector('.drawer-stage').textContent = stage ? stage + ' · ' : '';
+  cover.textContent = fallback;
+  if (!Array.isArray(data?.urls)) return;
+  let i = 0;
+  const img = new Image();
+  img.alt = ''; img.decoding = 'async'; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+  function next() {
+    const src = data.urls[i++];
+    if (typeof src === 'string' && (
+        (src.length <= 12288 && /^data:image\/(?:webp|png|jpeg);base64,[a-z0-9+/]+={0,2}$/i.test(src)) ||
+        /^https:\/\/(?:image\.yes24\.com|file\.etoos\.com|www\.ktbookmall\.com|h\.m-teacher\.co\.kr)\//.test(src))) {
+      img.src = src;
+      cover.replaceChildren(img);
+    } else if (cover.contains(img)) cover.textContent = fallback;
+  }
+  img.onerror = next;
+  next();
+}
+function addDrawerBook(grid, id, title, note, crowns, open) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'book drawer-card'; button.dataset.book = id;
+  button.innerHTML = '<span class="drawer-cover" aria-hidden="true"></span>' +
+    '<span class="drawer-copy"><b></b><small><span class="drawer-stage"></span><span class="drawer-info"></span>' +
+    '<span class="drawer-crowns"></span></small></span><span class="drawer-next" aria-hidden="true">›</span>';
+  button.querySelector('b').textContent = title;
+  button.querySelector('.drawer-info').textContent = note;
+  button.querySelector('.drawer-crowns').textContent = crowns ? '  ' + '♛'.repeat(Math.min(3, crowns)) : '';
+  button.onclick = open;
+  paintDrawerBook(button, id);
+  grid.appendChild(button);
+}
+window.addEventListener('message', e => {
+  if (!studentDrawer || e.source !== window.parent || e.origin !== location.origin ||
+      e.data?.type !== 'maplDrawer' || !e.data.pictures) return;
+  drawerPhotos = e.data.pictures;
+  // 숙제·공부 상태나 카드 포커스를 다시 만들지 않는다.
+  for (const card of document.querySelectorAll('#bookGrid .drawer-card')) paintDrawerBook(card, card.dataset.book);
+});
+
 function renderShelf(){
   const g = $('#bookGrid'); if (!g) return;
   g.innerHTML = '';
   const states = shelfStates();
+  if (studentDrawer) g.classList.add('drawer-grid');
   const stu = STU && !STU.master;
   let shown = 0;
   // 학생: 자기 교재(진도 배정 > 공부 기록 있는 책)를 맨 위로, ??? 잠금 카드는 맨 아래(08-04 원장 요청)
@@ -1772,8 +1826,9 @@ function renderShelf(){
       card.className = 'book nsxcard';
       const nbs = ROOT.books[NSVIEW.book], ncr = (nbs && nbs.crowns) || 0;   // 지금 보기의 책 기록(회독·왕관)
       card.innerHTML = `<div class="bt">내신 단어</div><div class="bs">${nsEsc(nsExamLabel(r.ex))}${nbs ? ` · ${nbs.round}회독 진행 중` : ''}${total ? ` · ${total}단어` : ''}</div><div class="bc">${ncr ? '♛'.repeat(ncr) : ''}</div>`;
-      card.onclick = () => openNaesin();
-      g.appendChild(card); shown++;
+      if (studentDrawer) addDrawerBook(g, 'ns', '내신 단어', card.querySelector('.bs').textContent, ncr, openNaesin);
+      else { card.onclick = () => openNaesin(); g.appendChild(card); }
+      shown++;
     }
   }
   for (const { b, state } of order){
@@ -1791,6 +1846,13 @@ function renderShelf(){
     const crowns = bs?.crowns || 0;
     const total = b.ns ? (b.nsWords || 0)                            // [내신 2차수] 내신은 전권이 아니라 이번 범위 단어 수
                        : (bs?.total || countCache[b.id] || metaCount(b.id));   // [0818] 목록표 개수도 씀
+    if (studentDrawer) {
+      const progress = bs ? bs.round + '회독 진행 중' : '시작 전' + (BOOK_LEVEL[b.id] ? '' : ' · ' + b.sub);
+      const note = (b.priv ? '히든 · ' : '') + progress + (total ? ' · ' + total + '단어' : '');
+      addDrawerBook(g, b.ns ? 'ns' : b.id, b.title, note, crowns, () => openBook(b.id));
+      shown++;
+      continue;
+    }
     const card = document.createElement('div');
     card.className = 'book' + (ready ? '' : ' soon');
     const lv = BOOK_LEVEL[b.id];                             // [0814] 난이도 단계(없으면 배지 안 붙음)
@@ -1802,6 +1864,13 @@ function renderShelf(){
       `<div class="bc">${crowns ? '♛'.repeat(crowns) : ''}</div>` + badge;
     if (ready) card.onclick = () => openBook(b.id);
     g.appendChild(card); shown++;
+  }
+  if (studentDrawer) {
+    const head = $('#shelfHead');
+    head.classList.add('drawer-head');
+    const count = document.createElement('small');
+    count.textContent = g.querySelectorAll('.drawer-card').length + '권';
+    head.replaceChildren('단어 서랍', count);
   }
   if (!shown){
     const d = document.createElement('div');

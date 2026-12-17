@@ -6,8 +6,20 @@ import { TAB_BAR_H } from "../../theme/tokens.jsx";
 // 내부 스크롤을 없앤다. 반대로 여기서는 "지금 보이는 영역"(maplVis)을 계속 알려줘
 // 마플보카의 모달·토스트가 화면 안에 뜨게 하고, 화면 전환(maplVocaScroll) 때는 맨 위로 스크롤한다.
 // 옛 voca.html(높이를 안 보내는 판)과 섞이면 아래가 잘리므로 두 파일은 반드시 한 커밋으로 배포.
-export function VocaFrame({ title, src, topOffset = 60, openLast = false, onOpenLastDone, openTask = null, onOpenTaskDone, hwTask = null, onHwTaskDone, onPicked, onHwState }) {
+export function VocaFrame({ title, src, pictures, topOffset = 60, openLast = false, onOpenLastDone, openTask = null, onOpenTaskDone, hwTask = null, onHwTaskDone, onPicked, onHwState }) {
   const ref = useRef(null);
+  // 사진은 주소나 저장소에 넣지 않는다. 학생앱의 같은 출처 단어장에만 전달한다.
+  const photoData = pictures ? JSON.stringify(pictures) : "";
+  function sendPictures() {
+    const win = ref.current?.contentWindow;
+    if (!win || !photoData) return;
+    try {
+      if (win.location.origin === location.origin && ["/voca", "/voca.html"].includes(win.location.pathname)) {
+        win.postMessage({type:"maplDrawer", pictures:JSON.parse(photoData)}, location.origin);
+      }
+    } catch { /* 다른 출처의 예전 단어장은 글자로 계속 사용 */ }
+  }
+  useEffect(sendPictures, [photoData]);
   const [h, setH] = useState(560);
   // [97차수 09-05] 마플보카가 "숙제 TEST 시험 중/아님"(maplVocaHwState)을 알려주면 부모에게 전달 — 위 탭으로 나갈 때 확인창용.
   //   프레임이 사라질 때(탭 이동·닫힘)는 반드시 "아님"으로 되돌린다(마플보카가 알려줄 기회가 없으므로).
@@ -96,7 +108,7 @@ export function VocaFrame({ title, src, topOffset = 60, openLast = false, onOpen
     };
   }, [topOffset]);
   return (
-    <iframe ref={ref} title={title} src={src} allow="autoplay" scrolling="no"
+    <iframe ref={ref} onLoad={sendPictures} title={title} src={src} allow="autoplay" scrolling="no"
       style={{ width: "100%", height: h, border: "none", display: "block", background: "#F5F6FA", overflow: "hidden" }} />
   );
 }

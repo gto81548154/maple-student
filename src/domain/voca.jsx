@@ -1,3 +1,4 @@
+import { vocaRows, vocaPictures } from "./bookDrawer.mjs";
 import { regularTask } from "./vocaCompletion.mjs";
 
 // 진도 맵·강의 영상의 교재명에서 이 학생이 배우는 단어장을 추정한다. (정규 커리큘럼 연동)
@@ -206,7 +207,41 @@ export const guessVocaBooks = (progressTree, videos) => {
     texts.push(String(l.name || l.label || l.book || ""));
     (l.nodes || []).forEach((n) => texts.push(String(n.label || n.title || n.name || "")));
   });
-  (videos || []).forEach((v) => texts.push(String(v.subject || "")));
-  const blob = texts.join("\n");
-  return VOCA_BOOK_MATCHERS.filter((m) => m.re.test(blob)).map((m) => m.id);
+  (videos || []).forEach((v) => texts.push(String(v.subject || v.bookName || "")));
+  // 같은 줄에 26개정이 있으면 22개정까지 열지 않는다. 두 줄로 배정한 경우는 두 권이다.
+  const found = new Set(texts.map(vocaBookForTitle));
+  return VOCA_BOOK_MATCHERS.filter(m => found.has(m.id)).map(m => m.id);
 };
+
+function vocaBookForTitle(name) {
+  const text = String(name || "").replace(/[-_·]/g, " ");
+  if (/^(?:단어)?보카바이블(?:ab)?$/i.test(normVocaName(text))) return "vocabible";
+  if (/워(드)?\s*마(스터)?.*수능/.test(text)) {
+    const years = new Set(Array.from(text.matchAll(/(\d{2})\s*(?:(?:년\s*)?개정|년판)/g), m => m[1]));
+    if (years.size > 1 || (years.size && !years.has("22") && !years.has("26"))) return "";
+    return years.has("26") ? "wm_sn26" : "wm_sn";
+  }
+  return VOCA_BOOK_MATCHERS.find(m => m.re.test(text))?.id || "";
+}
+
+export function studentShelf({student, studentVideos = [], drawer, progressTree, taskVoca, vocaExtraBook}) {
+  const rows = vocaRows(student, progressTree, studentVideos, drawer);
+  const assigned = student?.assignedBooks?.vocab;
+  const scoped = Array.isArray(assigned) && assigned.length > 0;
+  // 배정표가 있는 학생은 전체 진도표가 아닌 자기 교재와 현재 강의로 한정한다.
+  // 구버전 묶음과 첫 수업 전(추정할 책이 없음)의 일반 공개 규칙은 그대로 둔다.
+  const tree = scoped || rows.length ? { lanes: [{ nodes: rows }] } : progressTree;
+  const ids = guessVocaBooks(tree, studentVideos);
+  // 보카바이블은 실제 배정 또는 iframe의 회독 조건으로만 열린다. 검색은 배정이 아니다.
+  if (scoped && rows.some(row => assigned.some(id => String(id) === String(row.bookId)) &&
+      vocaBookForTitle(row.name) === "vocabible")) ids.push("vocabible");
+  if (scoped || ids.length) {
+    for (const id of [taskVoca?.book, vocaExtraBook]) {
+      if (id && id !== "vocabible" && vocaFullLabel(id) && !ids.includes(id)) ids.push(id);
+    }
+    // 제목을 아직 해석하지 못한 배정도 빈 books(전체 공개)로 넓히지 않는다.
+    if (!ids.length) ids.push("toeic_hk");
+  }
+  const allowed = ids.length ? ids : VOCA_BOOK_MATCHERS.map(m => m.id);
+  return { ids, pictures: vocaPictures(rows, allowed, vocaFullLabel, vocaBookForTitle) };
+}

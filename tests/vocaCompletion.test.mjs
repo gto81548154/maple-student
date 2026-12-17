@@ -67,7 +67,8 @@ test("완료 배지는 ①의 모든 지정 범위와 맞아야 하고 ②의 �
 test("학생앱은 ① 앱 단어를 ② 시험보다 먼저 읽고 잘못된 범위를 다른 시험으로 대체하지 않는다",async()=>{
   const {readFile}=await import("node:fs/promises");
   const src=await readFile(new URL("../src/domain/voca.jsx",import.meta.url),"utf8");
-  const code=src.replace("./vocaCompletion.mjs",new URL("../src/domain/vocaCompletion.mjs",import.meta.url).href);
+  const code=src.replace("./vocaCompletion.mjs",new URL("../src/domain/vocaCompletion.mjs",import.meta.url).href)
+    .replace("./bookDrawer.mjs",new URL("../src/domain/bookDrawer.mjs",import.meta.url).href);
   const {findTaskVocaRange,buildVocaAliasIndex}=await import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"));
   const aliases=buildVocaAliasIndex({lanes:[{nodes:[{name:title,alias:"단어-워마-수능-26개정"}]}]});
   const exam={_sourceStep:"step2",type:"ac",text:"단어-워마-수능 DAY 8 단어 TEST"};
