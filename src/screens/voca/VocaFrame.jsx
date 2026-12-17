@@ -86,7 +86,7 @@ export function VocaFrame({ title, src, pictures, topOffset = 60, openLast = fal
       // [선별 78차수] 선생님이 유닛 하나를 저장할 때마다 마플보카가 알려준다 → 선생님 홈 카드를 새로 받아온다
       if (d.type === "maplVocaPicked" && onPickedRef.current) onPickedRef.current();
       // [97차수] 숙제 TEST 시험 중/아님
-      if (d.type === "maplVocaHwState" && onHwStateRef.current) onHwStateRef.current(!!d.busy);
+      if (d.type === "maplVocaHwState" && onHwStateRef.current) onHwStateRef.current(!!d.busy, !!d.studying);
       if (d.type === "maplVocaScroll") {
         const r = el.getBoundingClientRect();
         window.scrollTo({ top: Math.max(0, window.scrollY + r.top + (d.y || 0) - Math.max(topOffset, headerHeight() + 10)), behavior: "auto" });

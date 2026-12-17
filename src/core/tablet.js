@@ -22,6 +22,12 @@ let storage;
 try { storage = window.localStorage; } catch {}
 const readMark = () => { try { return storage?.getItem(MARK) || ""; } catch { return ""; } };
 export const isTablet = () => shared;
+// 읽기 전용. 시계가 다시 그려져도 사용 기록과 만료 시각은 연장하지 않는다.
+export function tabletTimeLeft() {
+  if (!shared || !active || stopped) return null;
+  const now = Date.now();
+  return { sessionMs: Math.max(0, expires - now), idleMs: Math.max(0, idle - now) };
+}
 export const studentParams = () => shared
   ? new URLSearchParams(active ? {id:active.id, t:active.session} : {})
   : new URLSearchParams(location.search);

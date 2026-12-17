@@ -48,6 +48,45 @@ async function visit(c,url){
 const named=(p,name)=>p.getByRole('button',{name,exact:true}).first();
 const wait=(p,txt)=>p.getByText(txt,{exact:true}).first().waitFor();
 const body=p=>p.locator("body").innerText();
+async function tabletExam(){
+ stage="tablet-exam";
+ // 시험 시계와 공용 접속의 만료는 별개다. 실제 시험이나 계정에 접속하지 않는다.
+ for(const shared of [false,true]){
+  const c=await context(360,800);
+  const p=await c.newPage();lastPage=p;
+  await p.clock.install();
+  await p.route("**/mock/rounds",r=>r.fulfill({json:{success:true,rounds:[
+    {id:"trial",year:2026,month:9,grade:1,hasAudio:true}
+  ]},headers:{"Access-Control-Allow-Origin":"*"}}));
+  const query=shared?"?tablet="+secret()+"#"+(await issue(a)).ticket:"?id="+a.id+"&t="+a.appToken;
+  await p.goto(base+query);
+  await p.getByRole("tab",{name:"더보기"}).click();
+  await p.getByText("모의고사",{exact:true}).first().click();
+  await p.getByText("2026년 9월 · 고1",{exact:true}).first().click();
+  const banner=p.getByRole("complementary",{name:"공용 태블릿 접속 안내"});
+  await p.getByText("듣기 없이 풀기 (50분)",{exact:true}).waitFor();
+  if(!shared){
+    check(await banner.count()===0,"개인 기기에 QR 제한 안내 없음");
+    await c.close();
+    continue;
+  }
+  check((await banner.innerText()).includes("70분 시험")&&await width(p),"공용 QR에 시험보다 짧은 접속 안내");
+  await p.getByText("답 입력",{exact:true}).first().click();
+  check((await banner.innerText()).includes("제출하지 않은 답은 사라져요"),"답 입력 화면의 종료 안내");
+  await p.getByText("← 회차 메뉴",{exact:true}).click();
+  await p.getByText("듣기 없이 풀기 (50분)",{exact:true}).click();
+  check(!(await banner.innerText()).includes("시험이 끝나기 전에"),"접속 여유가 있는 50분 시험");
+  await p.clock.fastForward(490000);
+  check((await banner.innerText()).includes("후 자동 종료"),"입력 없이 종이에 풀 때 종료 예고");
+  await p.getByText("⏱ 50분 시작",{exact:true}).click();
+  await p.clock.fastForward(135000);
+  check(!(await banner.innerText()).includes("후 자동 종료"),"시험 시작 터치를 반영");
+  await p.clock.fastForward(470000);
+  await wait(p,"태블릿 연결이 끝났어요");
+  check(errors.length===0,"알림 시계 자체는 10분 제한을 연장하지 않음");
+  await c.close();
+ }
+}
 async function student(){
  stage="phone";
  const phone=await context(360,800),p=await visit(phone,base+'?id='+a.id+'&t='+a.appToken);
@@ -177,6 +216,7 @@ async function teacher(){
  browser=process.env.WEBKIT ? await require("playwright-core").webkit.launch({executablePath:process.env.WEBKIT,headless:true}) : await chromium.launch({executablePath:process.env.CHROME,headless:true});
  if(!process.env.ONLY||process.env.ONLY==="student")await student();
  if(!process.env.ONLY||process.env.ONLY==="teacher")await teacher();
+ if(!process.env.ONLY||process.env.ONLY==="exam")await tabletExam();
 })().catch(async e=>{
  console.error("FAIL",step+1,stage,e.name,errors);
  if(lastPage&&!lastPage.isClosed()) console.log("visible",await lastPage.evaluate(()=>[...document.querySelectorAll('button,h2,strong')].slice(0,24).map(n=>n.textContent.replace(/[A-Za-z0-9_]{8,}/g,"*").slice(0,25))).catch(()=>[]));

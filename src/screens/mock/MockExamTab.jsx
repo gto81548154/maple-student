@@ -8,6 +8,7 @@ import { MOCK_NOTE_COLORS, fmtMockAttemptDate, fmtMockClock, loadMockExamState, 
 import { MockAnswerScreen } from "./MockAnswerScreen.jsx";
 import { MockResultScreen } from "./MockResultScreen.jsx";
 import { MockTimerScreen } from "./MockTimerScreen.jsx";
+import { TabletExamNotice } from "./TabletExamNotice.jsx";
 import { ListenEntry } from "../../rooms/listen/ListenEntry.jsx";
 
 export function MockExamTab({ studentId, onBusy, onListen }) {
@@ -102,6 +103,8 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
   // ── 답 입력 화면 ──
   if (sel && view === "answer") {
     return (
+      <>
+      <TabletExamNotice answering />
       <MockAnswerScreen
         studentId={studentId}
         round={sel}
@@ -114,6 +117,7 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
           load();                   // 지난 기록 배지 갱신
         }}
       />
+      </>
     );
   }
 
@@ -176,6 +180,9 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
             {r.host ? `${r.host} · ` : ""}45문항 · 100점 (듣기 37 + 독해 63)
           </div>
 
+          <TabletExamNotice minutes={runningExam ? (runningExam.mode === "timed70" ? 70 : 50) : (r.hasAudio ? 70 : 50)}
+            remainingMs={runningExam ? mockExamRemainingMs(runningExam.startedAt, runningExam.mode, nowMs) : undefined}
+            answering={!!mineDone} />
           {otherRunning && (
             <div style={{ background: "#fff8f0", border: "1px solid #ffd9ad", borderRadius: 10, padding: "10px 12px", marginBottom: 12, fontSize: 13, color: "#b3641b", lineHeight: 1.6 }}>
               지금 <b>{runningExam.snapshot ? mockRoundTitle(runningExam.snapshot) : "다른 회차"}</b> 시험이 진행 중이에요 (남은 {remainTxt})<br />

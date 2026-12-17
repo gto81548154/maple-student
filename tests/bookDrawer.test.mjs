@@ -14,6 +14,27 @@ const row={areaId:"vocab",bookId:"x",name,stage:5,coverThumb:photo};
 const cfg={student:{assignedBooks:{vocab:["x"]}},drawer:[row]};
 const pics=name=>bookPictures({name},"독해");
 
+test("같은 ID의 옛 강의명으로 다른 판을 열지 않고 실제 다른 ID·숙제·검색은 보존한다",()=>{
+  const old={areaId:"vocab",bookId:"x",subject:"워마 수능 22개정"};
+  const mine={...cfg,studentVideos:[old]};
+  assert.deepEqual(studentShelf(mine).ids,["wm_sn26"]);
+  assert.deepEqual(studentShelf({...mine,studentVideos:[{...old,bookId:"y"}]}).ids,["wm_sn26","wm_sn"]);
+  assert.deepEqual(studentShelf({...mine,taskVoca:{book:"wm_sn"},vocaExtraBook:"dv_core"}).ids,["wm_sn26","wm_sn","dv_core"]);
+  assert.deepEqual(studentShelf({...mine,drawer:[]}).ids,["wm_sn"]);
+  assert.deepEqual(studentShelf({...mine,studentVideos:[{subject:old.subject}]}).ids,["wm_sn26","wm_sn"]);
+});
+
+test("옛 교재명과 연도 표기는 숙제와 같은 워드마스터 판본으로 연결한다",()=>{
+  for(const title of ["워마 수능 2000 2026","워드마스터 수능 2026년도 개정","Word Master 수능 2000 (26개정)","위마 2000 26년판"]){
+    const shelf=studentShelf({...cfg,drawer:[{...row,name:title}]});
+    assert.deepEqual(shelf.ids,["wm_sn26"]);
+    assert.equal(shelf.pictures.wm_sn26.urls[0],photo);
+  }
+  assert.deepEqual(guessVocaBooks(null,[{subject:"워마 수능 2000 개정판"}]),["wm_sn"]);
+  assert.deepEqual(guessVocaBooks(null,[{subject:"워마 수능 2000 2027"}]),[]);
+  assert.deepEqual(guessVocaBooks(null,[{subject:"워마 수능 2022 / 2026"}]),[]);
+});
+
 test("개정 연도는 한 권씩 가르고 같은 제목의 연도 생략은 종전 규칙 유지",()=>{
   assert.deepEqual(guessVocaBooks(null,[{subject:name}]),["wm_sn26"]);
   assert.deepEqual(guessVocaBooks(null,[{subject:name},{subject:"워마 수능 2000"}]),["wm_sn26","wm_sn"]);

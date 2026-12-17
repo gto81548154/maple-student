@@ -1482,7 +1482,7 @@ function nsKindLabel(ex, k){
 }
 const nsWeeksOf = ex => [...new Set(ex.sets.map(x => x.week))].sort((a, b) => (a || 99) - (b || 99));   // 주차 없는 것(0)은 맨 뒤 "기타"
 const nsExamLabel = ex => `${ex.year && ex.year !== new Date().getFullYear() ? ex.year + '년 ' : ''}${ex.exam}`;
-function nsSaveView(){ try{ localStorage.setItem(nsViewKey(), JSON.stringify(NSV)); }catch(e){} }
+function nsSaveView(){ if (STU?.ro) return; try{ localStorage.setItem(nsViewKey(), JSON.stringify(NSV)); }catch(e){} }
 /* 고른 것(NSV)을 지금 있는 자료에 맞게 고치고, 그 결과 보기(NSVIEW)를 만든다. 내신 자료가 없으면 null */
 function nsResolve(){
   const list = nsExamList();
@@ -2017,7 +2017,7 @@ async function openBook(id){
   BOOK = b;
   if (b.ns) nsPointTo(b.id, null);                  // [128차수] 내신 책 — 이 책이 보이는 보기로 맞춘다(이미 맞으면 그대로)
   lecListExpanded = false;                          // [107차수] 새 책은 단원 목록을 접힌 상태(10칸)로
-  try{ localStorage.setItem(LASTBOOK_KEY, b.id); }catch(e){}   // [0812] 홈 카드 "바로 열기"용 — 이 기기에서 마지막으로 연 책
+  if (!STU?.ro) try{ localStorage.setItem(LASTBOOK_KEY, b.id); }catch(e){}   // 열람자가 학생의 이어보기 교재를 바꾸지 않는다.
   BOOKST = (ROOT.books[b.id] ||= newBookState());
   ALL = list || [];
   setLayer('main');                                // 책을 열 때는 언제나 일반 모드로 시작
@@ -3192,7 +3192,11 @@ let HW = null;                       // 진행 중인 숙제 세션 { date, dead
  * 시작·완료·그만두기·화면 전환 때 부른다. 단독 실행(부모 없음)에서는 아무 일도 안 한다. */
 function postHwState(){
   if (window.parent === window) return;
-  try{ window.parent.postMessage({ type: 'maplVocaHwState', busy: !!HW }, '*'); }catch(e){}
+  try{
+    // 완료 전송과 결과 확인도 공부 화면에 포함한다. 숙제 이탈 확인은 기존 busy만 사용한다.
+    const studying = !scr.shelf.classList.contains('show') && !scr.home.classList.contains('show');
+    window.parent.postMessage({ type: 'maplVocaHwState', busy: !!HW, studying }, '*');
+  }catch(e){}
 }
 let hwWrong = 0;                     // 이번 숙제에서 틀린 횟수 합
 /* [찍기 방지 08-30 · 원장 확정] 첫 바퀴(처음 낸 단어를 한 번씩 다 본 시점)에서 절반 이상 틀리면

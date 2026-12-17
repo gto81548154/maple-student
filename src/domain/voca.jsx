@@ -214,10 +214,13 @@ export const guessVocaBooks = (progressTree, videos) => {
 };
 
 function vocaBookForTitle(name) {
-  const text = String(name || "").replace(/[-_·]/g, " ");
+  const text = String(name || "").normalize("NFKC").replace(/[-_·]/g, " ")
+    .replace(/word\s*master|위마/ig, "워드마스터");
   if (/^(?:단어)?보카바이블(?:ab)?$/i.test(normVocaName(text))) return "vocabible";
-  if (/워(드)?\s*마(스터)?.*수능/.test(text)) {
-    const years = new Set(Array.from(text.matchAll(/(\d{2})\s*(?:(?:년\s*)?개정|년판)/g), m => m[1]));
+  if (/워(드)?\s*마(스터)?.*(?:수능|2000)/.test(text)) {
+    // 숙제의 연도 표기와 맞춘다. 제목의 2000은 판본 연도가 아니다.
+    const editions = text.replace(/2000/g, " ").matchAll(/20(\d{2})(?!\d)|(\d{2})\s*(?:(?:년(?:도)?\s*)?개정|년판)/g);
+    const years = new Set(Array.from(editions, m => m[1] || m[2]));
     if (years.size > 1 || (years.size && !years.has("22") && !years.has("26"))) return "";
     return years.has("26") ? "wm_sn26" : "wm_sn";
   }
@@ -231,7 +234,10 @@ export function studentShelf({student, studentVideos = [], drawer, progressTree,
   // 배정표가 있는 학생은 전체 진도표가 아닌 자기 교재와 현재 강의로 한정한다.
   // 구버전 묶음과 첫 수업 전(추정할 책이 없음)의 일반 공개 규칙은 그대로 둔다.
   const tree = scoped || rows.length ? { lanes: [{ nodes: rows }] } : progressTree;
-  const ids = guessVocaBooks(tree, studentVideos);
+  // 같은 교재의 옛 영상 제목은 새 배정이 아니다. ID 없는 강의와 별도 배정은 유지한다.
+  const legacy = studentVideos.filter(v => v.areaId !== "vocab" || v.bookId == null ||
+    !rows.some(row => String(row.bookId) === String(v.bookId) && vocaBookForTitle(row.name)));
+  const ids = guessVocaBooks(tree, legacy);
   // 보카바이블은 실제 배정 또는 iframe의 회독 조건으로만 열린다. 검색은 배정이 아니다.
   if (scoped && rows.some(row => assigned.some(id => String(id) === String(row.bookId)) &&
       vocaBookForTitle(row.name) === "vocabible")) ids.push("vocabible");

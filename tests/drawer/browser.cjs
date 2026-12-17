@@ -7,8 +7,9 @@ const words=["apple","banana","pencil","orange"].map((w,i)=>({id:i+1,w,lec:1,sen
 const ready=["wm_sn","wm_sn26","wm_basic","wm_hi","ve_ess","ve_adv","dv_core","vocabible","toeic_hk"];
 let browser,step="init",count=0;
 function check(v,label){step=label;if(!v)throw Error(label);count++}
-async function exercise(mode,width,canonical) {
-  const student=mode==="other"?b:a,tablet=mode==="tablet",teacher=mode==="teacher";
+async function exercise(mode,width,canonical,teacher=mode==="teacher") {
+  let revised = false;
+  const student=mode==="other"?b:a,tablet=mode==="tablet";
   const ctx=await browser.newContext({viewport:{width,height:940},locale:"ko-KR",serviceWorkers:"block",hasTouch:true});
   ctx.setDefaultTimeout(6000);
   const errors=[],leaks=[],posts=[];
@@ -36,6 +37,9 @@ async function exercise(mode,width,canonical) {
         if(fn.startsWith("/voca/")){
           if(req.method()==="POST")posts.push(fn);
           if(fn==="/voca/books-meta")return await json({books:ready.map(id=>({id,n:4,v:"1"})),ready});
+          if(fn==="/voca/ns-index" && teacher)return await json({exams:[
+            {year:2099,exam:"1학기 중간",book:"nsx_112233",sets:[{no:1,kind:"부교재",title:"1강",n:4}]}
+          ]});
           if(fn==="/voca/books/ns_units.json")return await json({books:{
             ns_book:{name:"중2 동아 윤정미",schools:["가상중2"],units:[
               {lesson:3,lec:1,of:1,count:4},{lesson:4,lec:2,of:1,count:25}
@@ -45,6 +49,12 @@ async function exercise(mode,width,canonical) {
           return await json({});
         }
         const resp=await send(fn+u.search,body,headers,req.method());
+        if (revised && fn==="/student-bundle" && req.method()==="GET") {
+          const data=await resp.json();
+          data.data.student.assignedBooks.vocab=["v26","v2","v3","v4"];
+          data.data.curriculum.drawer=data.data.curriculum.drawer.filter(row=>row.bookId!=="v1");
+          return await json(data);
+        }
         return await r.fulfill({status:resp.status,body:await resp.text(),headers:Object.fromEntries(resp.headers)});
       }
       if(req.resourceType()==="image" && ["image.yes24.com","file.etoos.com","www.toptutor.co.kr"].includes(u.hostname)){
@@ -127,11 +137,22 @@ async function exercise(mode,width,canonical) {
   check(url.pathname===(canonical?"/voca":"/voca.html")&&!url.search.includes("base64"),"path");
   if(tablet)check(url.search==="?tablet=1","tablet memory");
   if(teacher)check(url.searchParams.get("ro")==="1","teacher read only");
+  if(teacher && mode==="other"){
+    await book("ns").tap();
+    await f.locator("#nsExam").selectOption("2099|1학기 중간");
+    await f.locator('#nsChips button[data-v="부교재"]').waitFor();
+    check(await p.evaluate(()=>!Object.keys(localStorage).some(k=>k.startsWith("maplevoca_nsview_"))),"teacher changed school view");
+    await f.locator("#btnChangeBook").tap();
+  }
+  const lastBook=()=>p.evaluate(sid=>localStorage.getItem("maplevoca_lastbook_s"+sid),student.id);
+  const before=await lastBook();
   if(process.env.CAPTURE&&!process.env.WEBKIT&&(tablet||mode==="phone"))
     await f.locator(".drawer-grid").screenshot({path:path.join(process.env.CAPTURE,mode+"-word.png")});
   await book(chosen).tap();
   step="voca home";
   await f.locator("#btnChangeBook").waitFor();
+  if(teacher)check(await lastBook()===before,"teacher changed last book");
+  else check(await lastBook()===chosen,"personal last book");
   check((await f.locator("#bkTitle").innerText()).includes(mode==="other"?"22개정":"26개정"),"open correct book");
   await f.locator("#btnChangeBook").tap();
   await book(chosen).waitFor();
@@ -139,6 +160,36 @@ async function exercise(mode,width,canonical) {
   await tab("단어");
   await f.locator(".drawer-card").first().waitFor();
   check(await f.locator("#scrShelf").isVisible(),"tab returns to drawer");
+  if(tablet){
+    step="tablet refresh";
+    await book("ve_ess").waitFor();
+    await book(chosen).tap();
+    await f.locator(".lecrow").first().tap();
+    await f.locator("#pickMc").tap();
+    await f.locator("#scrMc.show #mcWord").waitFor();
+    const question=await f.locator("#mcWord").innerText();
+    revised=true;
+    const fresh=p.waitForResponse(r=>new URL(r.url()).pathname==="/student-bundle"&&r.request().method()==="GET");
+    await p.getByRole("button",{name:"새로고침",exact:true}).tap();
+    await fresh;
+    await p.getByRole("status").filter({hasText:"공부를 마치면"}).waitFor({timeout:3000});
+    check(await f.locator("#scrMc.show").isVisible() && await f.locator("#mcWord").innerText()===question,"keep quiz during assignment change");
+    await f.locator("#mcQuit").tap();
+    await f.locator("#scrShelf.show").waitFor();
+    await book("ve_ess").waitFor({state:"detached",timeout:2300});
+    await book(chosen).waitFor();
+    check(await book("ve_ess").count()===0,"remove obsolete tablet book");
+    revised=false;
+    step="new QR in same browser";
+    const next=await ctx.newPage();
+    await next.goto(origin+"/?tablet="+secret()+"#"+(await issue(b)).ticket);
+    await next.getByRole("tab",{name:"단어",exact:true}).tap();
+    const other=next.frameLocator('iframe[title="단어장"]');
+    await other.locator('[data-book="wm_sn"]').waitFor();
+    check(await other.locator('[data-book="wm_sn26"]').count()===0,"second QR own shelf");
+    check(await next.evaluate(()=>!Object.keys(localStorage).some(k=>k.startsWith("maplevoca_lastbook"))),"no first reader history");
+    await p.locator('iframe[title="단어장"]').waitFor({state:"detached"});
+  }
   if(teacher)check(posts.length===0,"teacher posts");
   check(!errors.length&&!leaks.length,"errors "+errors.join(",")+" referrers "+JSON.stringify(leaks));
   await ctx.close();
@@ -151,5 +202,6 @@ async function exercise(mode,width,canonical) {
     await exercise("tablet",820,!!process.env.WEBKIT);
     await exercise("other",320,false);
     await exercise("teacher",430,true);
+    await exercise("other",375,true,true);
   }finally{await browser.close()}
 })().catch(e=>{console.error("FAIL",step,e.name,e.stack.split("\n").find(l=>l.includes("browser.cjs:")));process.exitCode=1});

@@ -1,6 +1,7 @@
 import { TAP } from "../../theme/tokens.jsx";
 import { useEffect, useRef, useState } from "react";
 import { WORKER_ORIGIN } from "../../core/config.jsx";
+import { TabletExamNotice } from "./TabletExamNotice.jsx";
 import { fmtMockClock, loadMockSpeed, mockClampSpeed, mockExamDurationMin, mockExamRemainingMs, mockRoundTitle, mockSpeedKey } from "../../domain/mock.jsx";
 
 // ─── 듣기 + 시험 시계 화면 (mode: timed70=듣기 포함 / timed50=듣기 없이) ───
@@ -90,6 +91,7 @@ export function MockTimerScreen({ studentId, round, mode, exam, onExamChange, on
         <div style={{ fontSize: 15, fontWeight: 800 }}>{mockRoundTitle(round)}{round.note ? ` · ${round.note}` : ""}</div>
         <div style={{ fontSize: 12.5, color: "#999", marginTop: 3 }}>{withAudio ? "듣기 시험 (70분)" : "듣기 없이 풀기 (50분 · 듣기 제외)"}</div>
 
+        <TabletExamNotice minutes={mockExamDurationMin(mode)} remainingMs={running ? remainMs : undefined} answering={done} />
         <div style={{ fontSize: 13, color: "#999", marginTop: 18 }}>남은 시간</div>
         <div style={{ fontSize: 52, fontWeight: 800, letterSpacing: 1, fontVariantNumeric: "tabular-nums", color: done ? "#00b894" : (lowTime ? "#ff4757" : "#2A2A28"), lineHeight: 1.15 }}>
           {fmtMockClock(remainMs)}
