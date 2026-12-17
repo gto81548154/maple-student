@@ -1,0 +1,18 @@
+SVOX Pico
+Copyright 2008-2009 SVOX AG, Baslerstr. 30, 8048 Zuerich, Switzerland
+Copyright 2009 The Android Open Source Project
+FFT code adapted from work by Takuya OOURA, copyright 1996-2001.
+Apache License 2.0, see LICENSE.
+
+svoxpico.js and svoxpico.wasm
+Echogarden project, @echogarden/svoxpico-wasm 0.2.0
+https://www.npmjs.com/package/@echogarden/svoxpico-wasm/v/0.2.0
+https://github.com/echogarden-project/svoxpico-wasm
+The JS file has an added notice and trailing whitespace removed.
+Original npm package SHA-1 9e48c2ad1d76a4324884cf961cd9d0518cc12fe9
+
+US English data, unchanged from Android Open Source Project
+https://android.googlesource.com/platform/external/svox/+/c5a33e4fdc55b63d4aa33aecefcc91b63da921e7/pico/lang/
+en-US_lh0_sg.bin  d6946526696d9eb085f7b23b1fbdf7a9986caca658b645e9eb73c6514fd4789d
+en-US_ta.bin      3a2a4d23de2a44dbbff50f69dcb9486be53b6d0a871d77cdc35f45c3e25e82aa
+Data provided in binary form. See also https://sources.debian.org/src/svox/1.0%2Bgit20130326-14.1/debian/copyright/

@@ -1,3 +1,4 @@
+import { studentParams } from "./tablet.js";
 import { IS_STAFF_VIEW, STAFF_AUTH, teacherUrl } from "./auth.jsx";
 import { WORKER_ORIGIN } from "./config.jsx";
 
@@ -9,7 +10,7 @@ import { WORKER_ORIGIN } from "./config.jsx";
 // auth.jsx 를 먼저 불러오므로, 여기서 주소를 읽을 때는 이미 저장해 둔 학생 링크가 주소에 채워진 뒤다.
 const TOEIC_STUDENT = (() => {
   try {
-    const sp = new URLSearchParams(window.location.search);
+    const sp = studentParams();
     const sid = sp.get("id") || "", t = sp.get("t") || "";
     return (!IS_STAFF_VIEW && sid && t) ? { sid, t } : null;
   } catch (e) { return null; }

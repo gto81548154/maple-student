@@ -1,3 +1,4 @@
+import { isTablet } from "../../core/tablet.js";
 import { getExamRangeTextForStudent, getStudentSchoolCodeForRange } from "../../domain/examRange.jsx";
 import { fmtDateShort } from "../../domain/time.jsx";
 import { StudentExamDdaySection, StudentExamRangeCard } from "../exam/ExamCards.jsx";
@@ -77,8 +78,7 @@ export function AppSettingsScreen({ student, swUpdate, onApplyUpdate, onHardRelo
   );
   return (
     <div>
-      <PushSettingCard student={student} />
-      <PwaInstallCard />
+      {!isTablet() && <><PushSettingCard student={student} /><PwaInstallCard /></>}
       <div style={SETTING_CARD}>
         <div style={SETTING_TITLE}>🆕 앱 업데이트</div>
         <div style={SETTING_DESC}>새 판이 나오면 여기와 위쪽 띠에 [지금 적용] 단추가 나와요. 시험·영상 중에는 적용되지 않아요.</div>

@@ -5,6 +5,7 @@ import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mj
 import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { InkPage } from "./InkPage.jsx";
 import {WordCard, WordList} from "./WordPanel.jsx";
+import { useWordVoice } from "../../ui/useWordVoice.jsx";
 import {speakableWord} from "./wordSpeech.mjs";
 import { lastPage, openJournal, request, undoTarget, visibleInk } from "./journal.mjs";
 import "./notebook.css";
@@ -54,27 +55,16 @@ export default function Notebook({ assignment, auth, close }) {
   const [finger,setFinger] = useState(false), [status,setStatus] = useState("자료 여는 중");
   const [moreTools,setMoreTools] = useState(false);
   const scroll = useRef(null), journal = useRef(null), opener = useRef(document.activeElement), back = useRef(null);
-  const [meta,setMeta]=useState(null), [word,setWord]=useState(null), [list,setList]=useState(false), [speechNote,setSpeechNote]=useState("");
-  const utterance=useRef(null);
+  const [meta,setMeta]=useState(null), [word,setWord]=useState(null), [list,setList]=useState(false);
+  const { speak, stopVoice, speechNote } = useWordVoice();
   const penAt=useRef(-1e9);   // [194차수] 펜이 화면에 마지막으로 닿아 있던 때
   function notePen(e) { if (e.pointerType === "pen" && (e.type !== "pointermove" || e.buttons)) penAt.current = e.timeStamp; }
-  function stopVoice() {
-    const current=utterance.current; utterance.current=null;
-    if (current) window.speechSynthesis?.cancel();
-  }
-  function clearWord() { stopVoice(); setWord(null); setSpeechNote(""); }
-  function speak(text) {
-    stopVoice(); setSpeechNote("");
-    const engine=window.speechSynthesis;
-    const voices=engine?.getVoices().filter(v=>v.localService && /^en(?:[-_]|$)/i.test(v.lang)) || [];
-    if (!voices.length || !window.SpeechSynthesisUtterance) {setSpeechNote("기기의 영어 음성을 확인해 주세요.");return;}
-    const u=new SpeechSynthesisUtterance(speakableWord(text));
-    u.voice=voices.find(v=>/^en[-_]US/i.test(v.lang)) || voices[0]; u.lang=u.voice.lang; u.rate=.9;
-    u.onerror=()=>{if(utterance.current===u) setSpeechNote("발음을 재생하지 못했어요. 다시 듣기를 눌러 주세요.");};
-    utterance.current=u; engine.speak(u);
-  }
+  function clearWord() { stopVoice(); setWord(null); }
+  function readWord(text) { speak(speakableWord(text), .9); }
   function pickWord(box,message) {
-    clearWord(); setWord(box); if (box) speak(box.text); else setSpeechNote(message);
+    setWord(box);
+    if (box) readWord(box.text);
+    else stopVoice(message);
   }
   function chooseTool(id) {
     clearWord();
@@ -87,8 +77,7 @@ export default function Notebook({ assignment, auth, close }) {
     const dialog = back.current?.closest("dialog");
     dialog?.showModal();
     const prev = opener.current;
-    window.speechSynthesis?.getVoices();
-    return () => { stopVoice(); document.body.style.overflow = saved; prev?.focus(); };
+    return () => { document.body.style.overflow = saved; prev?.focus(); };
   }, []);
   useEffect(() => {
     let active = true, loading, initialized = false;
@@ -148,8 +137,8 @@ export default function Notebook({ assignment, auth, close }) {
       {!error && <output className="nb-status" data-saved={status==="내 계정에 저장됨"} aria-live="polite">{status}</output>}
     </header>
     {error ? <p role="alert" className="nb-message">{error}</p> : !doc ? <p className="nb-message">본문노트를 열고 있어요…</p> : <>
-      {list ? <WordList auth={auth} assignment={assignment.id} meta={meta} events={events} close={()=>setList(false)}
-        onDenied={message=>{journal.current?.close();setError(message);}}/> : <>
+      {list ? <WordList auth={auth} assignment={assignment.id} meta={meta} events={events} replay={readWord} speechNote={speechNote} close={()=>{stopVoice();setList(false);}}
+        onDenied={message=>{stopVoice();journal.current?.close();setError(message);}}/> : <>
       <nav className="nb-tools" aria-label="필기 도구" data-expanded={moreTools}>
         {Object.entries(toolNames).map(([id,label])=>
           <button key={id} className={["remove","mask"].includes(id)?"nb-extra":undefined} aria-pressed={tool===id} onClick={()=>chooseTool(id)}>{iconPaths[id] && <ReaderIcon name={id}/>}{label}</button>)}
@@ -169,7 +158,7 @@ export default function Notebook({ assignment, auth, close }) {
       </div>
       <TurnButton className="nb-turn nb-next" disabled={page===doc.numPages} onTurn={()=>turn(page+1)} label="다음 쪽" icon="next" penAt={penAt}/>
       {word ? <WordCard key={page+":"+word.x+":"+word.y} box={word} page={page} meta={meta} events={events} append={journal.current.append}
-        replay={()=>speak(word.text)} speechNote={speechNote} close={clearWord}/> : speechNote && <p className="nb-speech" role="status">{speechNote}</p>}
+        replay={()=>readWord(word.text)} speechNote={speechNote} close={clearWord}/> : speechNote && <p className="nb-speech" role="status">{speechNote}</p>}
       <footer className="nb-foot"><strong className="nb-position" style={{"--read":(100*page/doc.numPages)+"%"}} aria-live="polite">{page} / {doc.numPages}쪽</strong>
         <div className="nb-zoom"><button disabled={zoom<=100} onClick={()=>scale(1/1.25)} aria-label="축소">−</button>
         <span>{Math.round(zoom)}%</span><button disabled={zoom>=275} onClick={()=>scale(1.25)} aria-label="확대">＋</button></div></footer>

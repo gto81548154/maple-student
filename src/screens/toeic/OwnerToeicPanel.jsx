@@ -1,3 +1,4 @@
+import { useLessonAudio, LessonPdf } from "../../ui/TabletFiles.jsx";
 import { TAP, UI } from "../../theme/tokens.jsx";
 import { useEffect, useRef, useState } from "react";
 import { TOEIC_BOOKS, TOEIC_TESTS, fmtClock, parseToeicId, toeicDoneCount, toeicFileUrl, toeicId, toeicNextLc } from "../../domain/toeic.jsx";
@@ -36,6 +37,7 @@ export function OwnerToeicPanel({ toeic, pickId, onPicked }) {
   }, [loaded]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const cur = parseToeicId(sel);
+  const lessonAudio = useLessonAudio(cur?.part === "lc" ? toeicFileUrl(cur.v, "lc", cur.nn, "mp3") : "");
   const rec = (sel && tests[sel]) || {};
   useEffect(() => { setScoreText(rec.score != null ? String(rec.score) : ""); }, [sel, rec.score]);
 
@@ -150,7 +152,7 @@ export function OwnerToeicPanel({ toeic, pickId, onPicked }) {
           <div style={{ fontSize: 15, fontWeight: 900, color: UI.text }}>{cur.v}권 {cur.part === "lc" ? "LC" : "RC"} TEST {cur.nn}</div>
           {cur.part === "lc" && (
             <div style={{ background: "#f4f6f9", borderRadius: 10, padding: "10px 12px", marginTop: 8 }}>
-              <audio ref={audioRef} key={sel} src={toeicFileUrl(cur.v, "lc", cur.nn, "mp3")} preload="metadata"
+              <audio ref={audioRef} key={sel} src={lessonAudio.src} preload="metadata"
                 onLoadedMetadata={onMeta} onTimeUpdate={(e) => { const t = e.currentTarget.currentTime || 0; setPos(t); if (posRef.current.id !== sel) posRef.current = { id: sel, sec: -1, sent: -1 }; posRef.current.sec = Math.floor(t); sendPos(false); }}
                 onPlay={() => setPaused(false)} onPause={() => { setPaused(true); sendPos(true); }} onEnded={() => { setPaused(true); sendPos(true); }}
                 style={{ display: "none" }} />
@@ -160,7 +162,7 @@ export function OwnerToeicPanel({ toeic, pickId, onPicked }) {
               <div style={{ fontSize: 12, color: UI.sub, fontWeight: 700 }}>{fmtClock(pos)} / {dur ? fmtClock(dur) : "--:--"}</div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 6 }}>
                 <button onClick={() => skip(-5)} style={{ minHeight: TAP, ...chip(false), flex: "0 0 30%" }}>◀ 5초</button>
-                <button onClick={toggle} style={{ minHeight: TAP, ...chip(true), flex: "0 0 30%" }}>{paused ? "▶ 재생" : "❚❚ 멈춤"}</button>
+                <button disabled={!lessonAudio.src} onClick={toggle} style={{ minHeight: TAP, ...chip(true), flex: "0 0 30%" }}>{lessonAudio.failed ? "불러오기 실패" : !lessonAudio.src ? "불러오는 중" : paused ? "▶ 재생" : "❚❚ 멈춤"}</button>
                 <button onClick={() => skip(5)} style={{ minHeight: TAP, ...chip(false), flex: "0 0 30%" }}>5초 ▶</button>
               </div>
               <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
@@ -169,8 +171,8 @@ export function OwnerToeicPanel({ toeic, pickId, onPicked }) {
               {Number(rec.sec) > 5 && pos < 1 && <div style={{ fontSize: 11.5, color: "#6b3fa0", fontWeight: 700, marginTop: 6 }}>지난번 {fmtClock(rec.sec)}까지 들었어요 — 재생하면 거기서 이어져요</div>}
             </div>
           )}
-          <a href={toeicFileUrl(cur.v, cur.part, cur.nn, "q")} target="_blank" rel="noopener noreferrer" style={pdfBtn}>문제지 보기</a>
-          <a href={toeicFileUrl(cur.v, cur.part, cur.nn, "a")} target="_blank" rel="noopener noreferrer" style={pdfBtn}>해설 보기</a>
+          <LessonPdf key={sel+"q"} url={toeicFileUrl(cur.v, cur.part, cur.nn, "q")} style={pdfBtn}>문제지 보기</LessonPdf>
+          <LessonPdf key={sel+"a"} url={toeicFileUrl(cur.v, cur.part, cur.nn, "a")} style={pdfBtn}>해설 보기</LessonPdf>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 12 }}>
             <span style={{ fontSize: 13.5, fontWeight: 800, color: UI.text }}>맞은 개수</span>
             <input disabled={!!rec.grade || !!rec.gradePending} aria-label="맞은 개수 수동 기록" value={scoreText} onChange={(e) => setScoreText(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))} onBlur={saveScore}

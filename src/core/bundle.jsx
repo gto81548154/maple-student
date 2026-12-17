@@ -1,3 +1,4 @@
+import { studentParams } from "./tablet.js";
 import { IS_MASTER_MODE, IS_STAFF_VIEW, IS_TEACHER_MODE, MASTER_MK, TEACHER_AUTH, teacherLinkDead } from "./auth.jsx";
 import { STUDENT_SYNC_API_URL, VOCAB_WRONG_FROM_MONTH } from "./config.jsx";
 import { fetchTextWithTimeout } from "./net.jsx";
@@ -11,7 +12,7 @@ const resolveStudentSyncUrl = (studentId, { forceFresh = false } = {}) => {
   // [100차수] 학생이 [다시 받기]를 눌렀을 때만 fresh=1 — 워커(09-07판)가 60초 기억을 건너뛰고 DB에서 다시 읽는다.
   //   옛 워커는 이 값을 모르고 무시하므로 답은 그대로 읽힌다(그때는 "진짜 새로 읽었다"고 표시하지 않는다).
   if (forceFresh) u.searchParams.set("fresh", "1");
-  const accessToken = new URLSearchParams(window.location.search).get("t") || "";
+  const accessToken = studentParams().get("t") || "";
   if (accessToken) u.searchParams.set("t", accessToken);
   // [마스터] 워커가 "앱 접속" 배지를 갱신하지 않게 한다(학생 토큰 검사는 그대로 통과).
   if (IS_MASTER_MODE) u.searchParams.set("mk", MASTER_MK);
@@ -311,7 +312,7 @@ export const makeLoadErrorCode = (e) => {
 // [08-08] 학원 서버에 기록을 저장할 때 "본인 확인 값"으로 함께 보내는 링크의 t 값.
 // 주소가 없거나 값이 없으면 빈 문자열 — 워커는 값이 없으면 예전처럼 받아준다.
 export const getSelfAccessToken = () => {
-  try { return new URLSearchParams(window.location.search).get("t") || ""; } catch (e) { return ""; }
+  try { return studentParams().get("t") || ""; } catch (e) { return ""; }
 };
 export const restoreStudentBundleFromLocal = (studentId) => {
   try {

@@ -1,3 +1,4 @@
+import { staffWindow, staffPath } from "../../core/tablet.js";
 import { useEffect, useRef, useState } from "react";
 import { teacherLinkDead, teacherUrl } from "../../core/auth.jsx";
 import { VOCA_APP_URL, WORKER_ORIGIN } from "../../core/config.jsx";
@@ -170,7 +171,7 @@ export function useTeacherActions(D) {
     const sp = new URLSearchParams();
     if (auth.master) { sp.set("id", String(s.id)); const t = masterTokens && masterTokens[String(s.id)]; if (t) sp.set("t", t); sp.set("master", "1"); }
     else { sp.set("tid", auth.tid); sp.set("tk", auth.tk); sp.set("id", String(s.id)); }
-    const url = window.location.pathname + "?" + sp.toString();
+    const url = staffWindow ? staffPath(sp) : window.location.pathname + "?" + sp.toString();
     // [184차수] 새 창이 열렸는지 제대로 알아본다. 전에는 "noopener"를 붙여 열었는데, 그러면 새 창이 열려도 브라우저가 "못 열었다"(null)고 답해서
     //   새 창도 뜨고 이 창도 학생 화면으로 넘어갔다(선생님 홈이 사라짐). 이제 새 창이 열리면 이 창은 그대로 두고, 정말 막혔을 때만 이 창에서 연다.
     let w = null;

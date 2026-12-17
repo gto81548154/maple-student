@@ -96,7 +96,7 @@ export function VocaFrame({ title, src, topOffset = 60, openLast = false, onOpen
     };
   }, [topOffset]);
   return (
-    <iframe ref={ref} title={title} src={src} scrolling="no"
+    <iframe ref={ref} title={title} src={src} allow="autoplay" scrolling="no"
       style={{ width: "100%", height: h, border: "none", display: "block", background: "#F5F6FA", overflow: "hidden" }} />
   );
 }

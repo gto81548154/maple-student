@@ -1,3 +1,5 @@
+import { isTablet } from "../../core/tablet.js";
+import { usePrivateFile } from "../../ui/TabletFiles.jsx";
 import { useEffect, useRef, useState } from "react";
 import { IS_STAFF_VIEW } from "../../core/auth.jsx";
 import { getSelfAccessToken } from "../../core/bundle.jsx";
@@ -44,6 +46,7 @@ export function RecordScreen({ studentId, onBusy }) {
   const [playPos, setPlayPos] = useState(0);
   const R = useRecorder({ maxSec: MAX_SEC, onBusy });
   const { supported, phase, elapsed, clip, notice, setNotice, previewOn, previewPos, setPreviewPos, setPreviewOn, previewRef, setPhase, setClip, setElapsed, aliveRef, busy } = R;
+  const privateAudio = usePrivateFile();
   const listAudioRef = useRef(null);  // 목록 재생 <audio> (한 번에 하나)
   const todayStr = getTodayStr();
   // ─── 목록 받기 — 화면에 들어올 때 한 번, 제출 뒤 다시 ───
@@ -104,16 +107,17 @@ export function RecordScreen({ studentId, onBusy }) {
     }
   };
   // ─── 목록 재생(한 번에 하나만) ───
-  const stopListPlay = () => { try { if (listAudioRef.current) { listAudioRef.current.pause(); listAudioRef.current.removeAttribute("src"); listAudioRef.current.load(); } } catch (e) {} setPlayingId(null); setPlayPos(0); };
-  const toggleListPlay = (it) => {
+  const stopListPlay = () => { privateAudio.clear(); try { if (listAudioRef.current) { listAudioRef.current.pause(); listAudioRef.current.removeAttribute("src"); listAudioRef.current.load(); } } catch (e) {} setPlayingId(null); setPlayPos(0); };
+  const toggleListPlay = async (it) => {
     if (playingId === it.id) { stopListPlay(); return; }
     R.stopPreview(); stopListPlay();
     const a = listAudioRef.current; if (!a || !it.key || !WORKER_ORIGIN) return;
     try {
-      a.src = `${WORKER_ORIGIN}/files/${it.key}?sid=${encodeURIComponent(studentId)}&t=${encodeURIComponent(getSelfAccessToken())}`;
+      const url = `${WORKER_ORIGIN}/files/${it.key}?sid=${encodeURIComponent(studentId)}&t=${encodeURIComponent(getSelfAccessToken())}`;
+      a.src = isTablet() ? await privateAudio.load(url) : url;
       setPlayingId(it.id); setPlayPos(0);
       const p = a.play(); if (p && p.catch) p.catch(() => { setPlayingId(null); setNotice("녹음을 불러오지 못했어요. 잠시 뒤 다시 해 주세요."); });
-    } catch (e) { setPlayingId(null); }
+    } catch (e) { if (e.name !== "AbortError") { setPlayingId(null); setNotice("녹음을 불러오지 못했어요."); } }
   };
   // ─── 날짜별 묶기(최신 먼저) ───
   const groups = [];

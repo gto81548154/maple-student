@@ -1,3 +1,4 @@
+import { studentParams, isTablet, tabletVocaSrc } from "../../core/tablet.js";
 import { IS_MASTER_MODE, IS_TEACHER_MODE } from "../../core/auth.jsx";
 import { VOCA_APP_URL, WORKER_ORIGIN } from "../../core/config.jsx";
 import { getNaesinVocaParams } from "../../domain/examRange.jsx";
@@ -11,7 +12,7 @@ export function renderVocaTab(C) {
           // ─── [단어 TEST] 마플보카 임베드 ───
           // 학생 링크의 id/t 를 그대로 넘겨 이름표(학생 식별)와 학원 서버 저장을 자동 연결한다.
           // books= 는 진도/영상 교재명에서 추정한 이 학생의 단어장 목록 (없으면 전체 표시).
-          const sp = new URLSearchParams(window.location.search);
+          const sp = studentParams();
           const books = guessVocaBooks(progressTree, studentVideos);
           // [0813] 숙제에 적힌 단어장이 추정 목록에 없으면 책장에 같이 보여준다(범위 열기가 막히지 않게)
           // [135차수 n] 추정 목록이 비어 있으면(= 전체 표시) 건드리지 않는다 — 전에는 숙제 책 한 권만 남아 책장이 그 한 권이 됐다
@@ -30,7 +31,7 @@ export function renderVocaTab(C) {
           if (nsp.sc) q.set("sc", nsp.sc);
           if (nsp.nsl.length) q.set("nsl", nsp.nsl.join(","));
           if (nsp.year && nsp.exam) { q.set("nsy", String(nsp.year)); q.set("nse", nsp.exam); }   // [128차수] 지금 준비하는 시험 — 올린 내신 단어 중 이 시험 것을 먼저 보여 준다
-          const src = `${VOCA_APP_URL}?${q.toString()}`;
+          const src = isTablet() ? tabletVocaSrc(q) : `${VOCA_APP_URL}?${q.toString()}`;
           // [107차수 09-08] 통과 안내 = 부모가 이미 아는 확실한 도장(vocaHwRec)으로만 표시(계획서 8.5 — 새 판정 문·저장소 없음).
           //   확인 중(null)·조회 실패·선생님 화면(IS_TEACHER_MODE)은 통과로 취급하지 않는다. 숙제가 없는 날은 아무 말도 안 한다.
           const hwPassed = !!taskVoca && !!vocaHwRec && !IS_TEACHER_MODE;

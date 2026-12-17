@@ -1,3 +1,4 @@
+import { isTablet, staffWindow } from "./tablet.js";
 import { IS_MASTER_MODE, IS_TEACHER_MODE } from "./auth.jsx";
 import { STUDENT_SYNC_API_URL, WORKER_ORIGIN } from "./config.jsx";
 
@@ -43,6 +44,7 @@ const setupTeacherPwa = () => {
 // manifest(학생별 start_url 포함)와 아이콘 메타를 런타임 주입한다.
 // index.html을 안 건드리기 위한 방식 — 설치된 아이콘을 누르면 "그 학생 링크"로 열린다.
 export const setupStudentPwa = () => {
+  if (isTablet() || staffWindow) return;
   try {
     if (!PWA_ICON_BASE) return;
     // [마스터] 마스터 모드 주소(?master=1, 학생 id 포함 가능)를 설치 아이콘의 시작 주소로 심으면 안 된다.
@@ -79,7 +81,7 @@ export const setupStudentPwa = () => {
 // 이후 원장앱이 설문을 보내면 워커가 이 폰으로 빈 푸시를 쏘고, public/sw.js가 받아서 알림+배지를 띄운다.
 const PUSH_VAPID_PUBLIC_KEY = "BFKk73eo2D2L82x5lpRRY2ySZq-K9tVV3TwntnWn65v4FCeVhXc0oyA4JXXZUY7MMJ7xPgl3D8PS828uXpPys_Y";
 export const pushSupport = () =>
-  ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) ? "supported" : "unsupported";
+  (!isTablet() && !staffWindow && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window) ? "supported" : "unsupported";
 const pushB64urlToUint8 = (s) => {
   const pad = "=".repeat((4 - (s.length % 4)) % 4);
   const b64 = (s + pad).replace(/-/g, "+").replace(/_/g, "/");
@@ -94,6 +96,7 @@ export const registerMaplSw = async () => {
 export const maplePushOptions = () => ({userVisibleOnly:true,applicationServerKey:pushB64urlToUint8(PUSH_VAPID_PUBLIC_KEY)});
 // 구독 생성 + 워커 저장. 권한이 granted인 상태에서 호출해야 한다.
 export const subscribeMaplPush = async (student) => {
+  if (isTablet() || staffWindow) return;
   if (!WORKER_ORIGIN) throw new Error("동기화 서버 주소가 없습니다");
   const reg = await navigator.serviceWorker.ready;
   const sub = await reg.pushManager.subscribe(maplePushOptions());

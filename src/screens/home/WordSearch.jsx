@@ -4,6 +4,7 @@ import { getWordIndex, startWordIndex, subscribeWordIndex } from "../../core/wor
 import { getNaesinVocaParams } from "../../domain/examRange.jsx";
 import { guessVocaBooks } from "../../domain/voca.jsx";
 import { groupHitsByMean, matchRange, naverDictUrl, pushRecentWord, readRecentWords, searchWords } from "../../domain/wordSearch.jsx";
+import { useWordVoice } from "../../ui/useWordVoice.jsx";
 import { TAP, UI } from "../../theme/tokens.jsx";
 
 // ─── [125차수 10-12] 홈 맨 위 단어 검색 칸 (원장 결정 10-07, 화면 모형 "학생앱-새기능-화면모형-1007") ───
@@ -14,6 +15,7 @@ const GREEN = UI.okFg, GREEN_BG = UI.okBg, PURPLE = "#5B3FB8", PURPLE_BG = "#EFE
 const chip = (ns) => ({ display: "inline-block", fontSize: 12, fontWeight: 800, padding: "3px 8px", borderRadius: 7, background: ns ? PURPLE_BG : GREEN_BG, color: ns ? PURPLE : GREEN, whiteSpace: "nowrap" });
 
 export function WordSearch({ student, studentId, examRanges, examDdays, progressTree, studentVideos, goTab }) {
+  const { speak, stopVoice, speechNote } = useWordVoice();
   const idx = useSyncExternalStore(subscribeWordIndex, getWordIndex);
   const [q, setQ] = useState("");
   // focused = 검색 칸을 쓰는 중. 칸 바깥을 누를 때만 꺼진다(자판이 내려가는 것만으로는 안 꺼짐 — 아래 "최근 찾은 단어" 단추가 눌리기 전에 사라지지 않게).
@@ -60,17 +62,18 @@ export function WordSearch({ student, studentId, examRanges, examDdays, progress
     } catch (e) {}
   };
   const pick = (entry) => {
+    speak(entry.w);
     setPicked(entry);
     setRecent(pushRecentWord(studentId, entry.w));
     setQ("");
     setFocused(false);
     try { inputRef.current && inputRef.current.blur(); } catch (e) {}
   };
-  const clear = () => { setQ(""); setPicked(null); try { inputRef.current && inputRef.current.focus(); } catch (e) {} };
+  const clear = () => { stopVoice(); setQ(""); setPicked(null); try { inputRef.current && inputRef.current.focus(); } catch (e) {} };
   const onKeyDown = (e) => {
     if (e.nativeEvent && (e.nativeEvent.isComposing || e.keyCode === 229)) return;   // 한글을 조합하는 중의 Enter는 글자 확정용 — 결과를 누르지 않는다
     if (e.key === "Enter" && results.length) { e.preventDefault(); pick(results[0]); }
-    if (e.key === "Escape") { setQ(""); setPicked(null); setFocused(false); try { inputRef.current && inputRef.current.blur(); } catch (err) {} }
+    if (e.key === "Escape") { stopVoice(); setQ(""); setPicked(null); setFocused(false); try { inputRef.current && inputRef.current.blur(); } catch (err) {} }
   };
   const openBook = (hit) => goTab("voca", { vocaTask: { book: hit.srcId, lecs: [hit.lec] } });
   const naverLink = (word, children, style) => (
@@ -81,7 +84,7 @@ export function WordSearch({ student, studentId, examRanges, examDdays, progress
       <div style={{ fontSize: 13, fontWeight: 800, color: UI.sub, marginBottom: 8 }}>최근 찾은 단어</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {recent.map((w) => (
-          <button key={w} type="button" onClick={() => { setPicked(null); setQ(w); begin(); }}
+          <button key={w} type="button" onClick={() => { speak(w); setPicked(null); setQ(w); begin(); }}
             style={{ border: `1px solid ${UI.line}`, background: "#fff", color: UI.text, borderRadius: 999, padding: "0 14px", minHeight: 44, fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>{w}</button>
         ))}
       </div>
@@ -98,13 +101,14 @@ export function WordSearch({ student, studentId, examRanges, examDdays, progress
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={focused ? GREEN : UI.dim} strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0 }}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.6-3.6" /></svg>
         <input ref={inputRef} type="text" inputMode="search" enterKeyHint="search" value={q} aria-label="단어 검색"
           placeholder="단어 검색 (영어·한글 뜻)" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false}
-          onChange={(e) => { setQ(e.target.value); if (picked) setPicked(null); }} onFocus={onFocus} onKeyDown={onKeyDown}
+          onChange={(e) => { stopVoice(); setQ(e.target.value); if (picked) setPicked(null); }} onFocus={onFocus} onKeyDown={onKeyDown}
           style={{ flex: 1, minWidth: 0, border: "none", outline: "none", background: "transparent", fontSize: 17, fontWeight: 600, color: UI.text, fontFamily: "inherit", padding: "14px 0" }} />
         {(q || picked) && (
           <button type="button" onClick={clear} aria-label="검색어 지우기" style={{ flexShrink: 0, width: 44, height: 44, border: "none", background: "transparent", color: UI.dim, fontSize: 20, cursor: "pointer", fontFamily: "inherit" }}>✕</button>
         )}
       </div>
 
+      {speechNote && <div role="status" style={{ padding: "8px 14px", color: UI.warnFg, fontSize: 14 }}>{speechNote}</div>}
       {/* 글자를 치는 중 — 결과 목록 */}
       {showList && (
         <div data-testid="word-search-list" style={{ borderTop: `1px solid ${UI.line}` }}>
@@ -150,7 +154,11 @@ export function WordSearch({ student, studentId, examRanges, examDdays, progress
       {/* 낱말을 눌렀을 때 — 뜻 카드 */}
       {card && !query && (
         <div data-testid="word-search-detail" style={{ borderTop: `1px solid ${UI.line}`, padding: "16px 14px 14px" }}>
-          <div style={{ fontSize: 28, fontWeight: 900, color: UI.text, letterSpacing: -0.3, lineHeight: 1.2, wordBreak: "break-word" }}>{card.w}</div>
+          <button type="button" onClick={() => speak(card.w)}
+            style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, minHeight: TAP, maxWidth: "100%", background: "none", border: 0, fontFamily: "inherit", cursor: "pointer", textAlign: "left" }}>
+            <span lang="en" style={{ fontSize: 28, fontWeight: 900, color: UI.text, letterSpacing: -0.3, lineHeight: 1.2, overflowWrap: "anywhere" }}>{card.w}</span>
+            <span style={{ color: GREEN, fontSize: 14, fontWeight: 800 }}>발음 다시 듣기</span>
+          </button>
           {/* [136차수] 같은 뜻은 한 번만 쓴다 — 뜻마다 한 칸, 그 아래에 책 이름표 + [단어장 열기] 줄(전에는 책마다 같은 뜻이 되풀이돼 카드가 길었음) */}
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
             {groupHitsByMean(card.hits).map((g) => (

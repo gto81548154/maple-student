@@ -1,3 +1,4 @@
+import { isTablet, staffWindow } from "./tablet.js";
 import { WORKER_ORIGIN } from "./config.jsx";
 
 // ─── [마스터] 원장 전용 앱 ───────────────────────────────
@@ -61,7 +62,7 @@ const restoreStudentLink = () => {
     }
     // [교사] 선생님 링크(tid·tk)가 실려 오면 그것부터 저장한다. 학생 화면을 열어보는 중이라
     //   id가 함께 있어도 학생 링크로 저장하면 안 된다(다음에 열 때 학생 화면이 떠 교사 진입로가 막힌다).
-    if (sp.get("tid") && sp.get("tk")) { saveTeacherLink(sp.get("tid"), sp.get("tk")); return; }
+    if (sp.get("tid") && sp.get("tk")) return; // 본인 홈 응답을 확인한 뒤에만 저장
     if (sp.get("id")) {
       // [167차수] 열쇠(t) 빠진 옛 링크(?id=만 있는 주소)로 들어와도, 이 폰이 그 학생의 진짜 링크로 한 번이라도
       //   들어온 적이 있으면 그때 기억해 둔 열쇠를 주소에 다시 채워 준다(원장 결정 11-12 "방법 2").
@@ -116,7 +117,7 @@ const restoreStudentLink = () => {
     }
   } catch (e) {}
 };
-restoreStudentLink();
+if (!isTablet() && !staffWindow) restoreStudentLink();
 // [마스터] 지금 화면이 마스터 모드인지 — restoreStudentLink()가 주소를 고친 뒤에 계산해야 한다.
 // 주소에 master가 있어도 폰에 열쇠가 없으면 마스터가 아니다(주소만 흉내낸 접근 차단).
 export const MASTER_MK = (() => {
@@ -129,6 +130,7 @@ export const IS_MASTER_MODE = !!MASTER_MK;
 // [교사] 지금 화면이 교사 모드인지 — restoreStudentLink()가 주소를 고친 뒤에 계산해야 한다.
 // 주소에 tid·tk가 둘 다 있어야 하고, 진짜인지는 워커가 판정한다(틀리면 403 → 아래에서 열쇠를 지우고 안내 화면).
 export const TEACHER_AUTH = (() => {
+  if (staffWindow) return staffWindow;
   try {
     const sp = new URLSearchParams(window.location.search);
     const tid = sp.get("tid") || "";
@@ -165,6 +167,7 @@ export const teacherLinkDead = () => {
     try { window.location.href = window.location.pathname + "?master=1"; } catch (e) {}
     return;
   }
-  clearTeacherLink();
+  const saved = getSavedTeacherLink();
+  if (saved && TEACHER_AUTH && saved.tid === TEACHER_AUTH.tid && saved.tk === TEACHER_AUTH.tk) clearTeacherLink();
   try { window.location.href = window.location.pathname + "?teacher_dead=1"; } catch (e) {}
 };

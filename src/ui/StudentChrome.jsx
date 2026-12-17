@@ -1,3 +1,4 @@
+import { isTablet, endTablet } from "../core/tablet.js";
 import { IS_STAFF_VIEW } from "../core/auth.jsx";
 import { MAX_W, TAB_BAR_H, TAP, UI } from "../theme/tokens.jsx";
 
@@ -42,7 +43,9 @@ export function StudentHeader({ chatEntry, innerRef, student, attToken, onQr, re
           </button>
           )}
           {/* [마스터·교사] 남의 화면에서 출석 QR을 띄워 잘못 찍히는 일이 없도록 숨긴다(원본 규칙 그대로). */}
-          {IS_STAFF_VIEW ? (
+          {isTablet() ? (
+            <button type="button" onClick={endTablet} style={{minHeight:TAP,border:0,borderRadius:12,fontSize:14,fontWeight:800,padding:"0 14px",background:UI.navy,color:"#fff",cursor:"pointer"}}>사용 종료</button>
+          ) : IS_STAFF_VIEW ? (
             <span style={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: 12, fontWeight: 700, color: UI.dim, padding: "0 4px" }}>QR 숨김</span>
           ) : !attToken ? (
             <span style={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: 12, fontWeight: 700, color: UI.warnFg, padding: "0 4px" }}>QR 없음·선생님께 문의</span>

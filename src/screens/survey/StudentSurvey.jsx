@@ -1,3 +1,4 @@
+import { studentParams } from "../../core/tablet.js";
 import { TAP } from "../../theme/tokens.jsx";
 import { useEffect, useState } from "react";
 import { IS_STAFF_VIEW, IS_TEACHER_MODE } from "../../core/auth.jsx";
@@ -50,7 +51,7 @@ export function StudentSurveyCard({ survey, myResponse, student, onSubmitted }) 
     if (IS_STAFF_VIEW) { setMsg(IS_TEACHER_MODE ? "선생님 화면에서는 설문이 제출되지 않습니다." : "마스터 모드에서는 설문이 제출되지 않습니다."); return; }
     setBusy(true); setMsg("");
     try {
-      const t = new URLSearchParams(window.location.search).get("t") || "";
+      const t = studentParams().get("t") || "";
       const bodyObj = { surveyId: survey.id, studentId: String(student?.id || ""), t };
       if (maxChoices > 1) bodyObj.choices = choicesArr; else bodyObj.choice = choicesArr[0];
       const r = await fetch(new URL(STUDENT_SYNC_API_URL).origin + "/survey/submit", {

@@ -1,0 +1,176 @@
+const {chromium}=require('playwright-core'), fs=require('node:fs'), path=require('node:path');
+const {PNG}=require("pngjs"), jsQR=require("jsqr");
+const {secret,students,teachers,tokens,env,send,issue,exchange,bundle}=require("./mock.cjs");
+const [a,b]=students,base='https://school.invalid/';
+let step=0, stage="init", browser,lastPage;
+const seen=[],issues=[],errors=[];
+const check=(v,label)=>{if(!v)throw Error(label);console.log(++step,"PASS",label)};
+const width=page=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
+const readQR=async p=>{
+ const src=await p.locator('img[alt="QR"]').first().getAttribute("src");
+ const {data,width,height}=PNG.sync.read(Buffer.from(src.split(",")[1],"base64"));
+ return jsQR(new Uint8ClampedArray(data),width,height).data;
+};
+async function context(w=390,h=840){
+ const c=await browser.newContext({viewport:{width:w,height:h},serviceWorkers:"block",locale:"ko-KR"});
+ c.setDefaultTimeout(4200);
+ c.on("page",p=>p.on("pageerror",e=>errors.push(e.name)));
+ await c.addInitScript(()=>{Object.defineProperty(navigator,"clipboard",{value:{writeText:async s=>{window.testCopied=s}}})});
+ await c.route("**/*",async route=>{
+  try{
+   const req=route.request(), u=new URL(req.url()), fn=u.pathname;
+   if(u.origin===base.slice(0,-1)){
+    const file=path.resolve("dist",'.'+(fn==='/'?'/index.html':fn));
+    if(file.startsWith(path.resolve('dist')+path.sep)&&fs.existsSync(file))return await route.fulfill({path:file});
+   }
+   if(u.origin==="https://sync.invalid"){
+    const headers=req.headers();
+    const body=req.postDataJSON()||undefined;
+    if(fn==="/tablet/issue")issues.push(1);
+    if(fn==="/student-bundle")seen.push({id:u.searchParams.get("id"),tablet:!!headers["x-mapl-tablet"],keyInURL:u.searchParams.get('t')?.startsWith("tab_")});
+    if(fn==="/voca/progress"||fn.startsWith("/voca/books/"))return await route.fulfill({json:{success:true,books:[]},headers:{"Access-Control-Allow-Origin":"*"}});
+    const resp=await send(fn+u.search,body,headers,req.method());
+    return await route.fulfill({status:resp.status,body:await resp.text(),headers:Object.fromEntries(resp.headers)});
+   }
+   return await route.abort();
+  }catch{await route.abort().catch(()=>{});}
+ });
+ return c;
+}
+async function visit(c,url){
+ const p=await c.newPage();lastPage=p;
+ await p.goto(url);return p;
+}
+const named=(p,name)=>p.getByRole('button',{name,exact:true}).first();
+const wait=(p,txt)=>p.getByText(txt,{exact:true}).first().waitFor();
+const body=p=>p.locator("body").innerText();
+async function student(){
+ stage="phone";
+ const phone=await context(360,800),p=await visit(phone,base+'?id='+a.id+'&t='+a.appToken);
+ await wait(p,"태블릿에서 열기");
+ check((await body(p)).includes(a.name)&&await width(p),"휴대폰 본인 홈·360 폭");
+ await named(p,"출석 QR 열기").click();
+ check(await readQR(p)==='maple-att:'+a.id+':'+a.appToken,"기존 출석 QR 실제 그림 판독");
+ await named(p,"닫기").click();
+ stage="cancel";
+ await named(p,"태블릿에서 열기").click();
+ const first=await readQR(p);
+ await named(p,"닫기 · 미사용 QR 취소").click();
+ await p.locator("dialog").waitFor({state:"detached"});
+ check(!(await exchange(new URL(first).hash.slice(1))).success,"휴대폰에서 취소 후 사용 불가");
+ await named(p,"태블릿에서 열기").click();
+ const url=await readQR(p);
+ check(url.startsWith(base+"?tablet=")&&/#[a-f0-9]{64}$/.test(url)&&!url.includes(a.appToken)&&!url.includes(a.name)&&await width(p),"태블릿 QR 판독·개인 링크 제외");
+ stage="scan";
+ const tablet=await context(900,1100);
+ const old=await visit(tablet,base+'?id='+b.id+'&t='+b.appToken);
+ await wait(old,"태블릿에서 열기");
+ await old.evaluate(()=>{localStorage.setItem("maple:ink-pending","keep");localStorage.setItem("maple_points_peek_v1","{}");});
+ const t=await tablet.newPage();lastPage=t;
+ let asked=false;
+ t.once("dialog",async d=>{asked=d.message().includes("학생 계정");await d.accept()});
+ await t.goto(url);
+ await wait(t,"사용 종료");
+ check(asked,"기존 학생 계정이 있는 브라우저에서 공용 전환 확인");
+ check((await body(t)).includes(a.name)&&!(await body(t)).includes(b.name)&&!t.url().includes(new URL(url).hash.slice(1))&&!t.url().includes(a.appToken)&&await width(t),"QR 자동 연결·이전 학생 제외·주소 정리");
+ await wait(old,"태블릿 연결이 끝났어요");
+ check(!(await body(old)).includes(b.name),"다른 탭의 이전 계정 잠금");
+ check(seen.some(v=>v.id===a.id&&v.tablet)&&!seen.some(v=>v.keyInURL),"학생 번들 인증 헤더 분리");
+ check(!/출석 QR|태블릿에서 열기|내 링크 복사/.test(await body(t)),"공용 기기에서 다른 링크 재전달 차단");
+ stage="voca";
+ await t.getByRole("tab",{name:"단어"}).click();
+ await t.frameLocator('iframe[title="단어장"]').locator('body').waitFor();
+ const vf=await (await t.locator("iframe[title=단어장]").elementHandle()).contentFrame(); await vf.waitForURL("**/voca.html?tablet=1");
+ await vf.waitForLoadState("load"); check(vf&&vf.url()===base+"voca.html?tablet=1"&&await vf.evaluate(()=>typeof STU!=="undefined"&&STU?.id==="s1"&&localStorage===parent.localStorage&&!window.indexedDB),"단어장 프레임 이름·열쇠 없이 분리");
+ const voice=await vf.evaluate(async()=>{
+  if(typeof window.mapleVoice?.speak!=="function")return false;
+  const read=await (await import("./voice/pico.mjs")).loadVoice();
+  const samples=read("apple");
+  return samples.length>4000 && samples.some(x=>Math.abs(x)>.02);
+ });
+ check(voice,"공용 단어장에서도 예비 음성 파일로 실제 소리 데이터 생성");
+ await t.getByRole("tab",{name:"홈"}).click();
+ stage="switch";
+ const ticket=(await issue(b)).ticket;
+ const u=base+"?tablet="+secret()+"#"+ticket;
+ const next=await visit(tablet,u);
+ await wait(next,"사용 종료");await wait(t,"태블릿 연결이 끝났어요");
+ check((await body(next)).includes(b.name)&&!(await body(next)).includes(a.name),"두 번째 학생 연결과 이전 창 종료");
+ await named(next,"사용 종료").click();
+ await wait(next,"태블릿 연결이 끝났어요");
+ const after=await next.evaluate(()=>JSON.stringify(localStorage));
+ check(!after.includes(a.name)&&!after.includes(a.appToken)&&!after.includes("tab_")&&!after.includes(ticket),"종료 후 공용 세션의 학생·개인 키 저장 없음");
+ check(await next.evaluate(()=>!Object.keys(localStorage).some(k=>k.startsWith("maple_student_bundle_")||["mapl_student_link_v1","mapl_student_keys_v1","maple_points_peek_v1"].includes(k))&&localStorage.getItem("maple:ink-pending")==="keep"),"이전 자동 로그인과 화면 사본 제거·미전송 항목 보존");
+ const blocked=await visit(tablet,base+"?id="+b.id+"&t="+b.appToken);
+ await wait(blocked,"태블릿 연결이 끝났어요");
+ check(!/모의학생/.test(await body(blocked)),"공용 기기에서 이전 개인 링크 재진입 차단");
+ await next.reload();await wait(next,"태블릿 연결이 끝났어요");
+ const root=await visit(tablet,base);await wait(root,"태블릿 연결이 끝났어요");
+ check(!/모의학생/.test(await body(root)),"새로고침·앱 재시작 복원 차단");
+ const used=await visit(tablet,url);await wait(used,"이미 사용했거나 만료된 QR이에요");
+ check(!/모의학생/.test(await body(used)),"쓴 QR 재사용 차단");
+ await next.goBack().catch(()=>{});
+ await next.waitForLoadState().catch(()=>{});
+ check(!/모의학생/.test(await body(next)),"뒤로가기 개인정보 표시 없음");
+ stage="idle";
+ const fresh=await context(800,1000);
+ const idle=await fresh.newPage();lastPage=idle;
+ await idle.clock.install();
+ await idle.goto(base+'?tablet='+secret()+'#'+(await issue(a)).ticket);
+ await wait(idle,"사용 종료");
+ await idle.clock.fastForward(540000);
+ await idle.evaluate(()=>dispatchEvent(new CustomEvent("mapl:yt-tick",{detail:{deltaSec:5}})));
+ await idle.clock.fastForward(80000);
+ check((await body(idle)).includes(a.name),"강의 재생은 사용 중으로 처리");
+ await idle.clock.fastForward(521000);
+ await wait(idle,"태블릿 연결이 끝났어요");
+ check(await idle.evaluate(()=>Object.keys(localStorage).every(k=>k==="maple:shared-window")&&sessionStorage.length===0),"10분 무입력 종료와 새 브라우저 저장소");
+ stage="hidden";
+ const hide=await visit(fresh,base+'?tablet='+secret()+'#'+(await issue(a)).ticket);
+ await wait(hide,"사용 종료");
+ await hide.evaluate(()=>{Object.defineProperty(document,"hidden",{value:true});document.dispatchEvent(new Event("visibilitychange"))}).catch(()=>{});
+ await wait(hide,"태블릿 연결이 끝났어요");
+ check(!(await body(hide)).includes(a.name),"화면 숨김 즉시 종료");
+ const prior=await visit(phone,url);
+ await wait(prior,"이미 사용했거나 만료된 QR이에요");
+ check(await p.evaluate(()=>!localStorage.getItem("maple:shared-window")&&!!localStorage.getItem("mapl_student_link_v1")),"무효 QR로 개인 휴대폰 설정 변경 없음");
+ const declined=await phone.newPage();lastPage=declined;
+ let protectedLogin=false;
+ declined.once("dialog",async d=>{protectedLogin=d.message().includes("공용 태블릿");await d.dismiss()});
+ await declined.goto(base+'?tablet='+secret()+'#'+(await issue(b)).ticket);
+ await wait(declined,"태블릿 연결이 끝났어요");
+ check(protectedLogin&&await p.evaluate(()=>!localStorage.getItem("maple:shared-window")&&!!localStorage.getItem("mapl_student_link_v1")),"유효 QR도 공용 전환 취소 시 개인 로그인 유지");
+ await phone.close();await tablet.close();await fresh.close();
+}
+async function teacher(){
+ stage="teacher";
+ const teacherC=await context(375,840);
+ const link=(tid)=>"tid="+tid+"&tk="+tokens[tid].token;
+ const teacher=await visit(teacherC,base+"?"+link('u1'));
+ await wait(teacher,"내 링크 복사");
+ await named(teacher,"내 링크 복사").click();
+ check(await teacher.evaluate(l=>window.testCopied===l,base+"?"+link("u1"))&&await width(teacher),"검증된 선생님 본인 링크만 복사");
+ const preview=await visit(teacherC,base+"?staffTab=1#"+link("u2"));
+ await wait(preview,"내 링크 복사");
+ check((await body(preview)).includes(teachers[1].name)&&!preview.url().includes(tokens.u2.token)&&await preview.evaluate(()=>JSON.parse(localStorage.getItem('mapl_teacher_link_v1')).tid==='u1'),"계정관리 새 창이 기존 교사 계정 유지");
+ const view=await visit(teacherC,base+'?'+link('u2')+'&id='+a.id);
+ await view.getByText(a.name,{exact:true}).first().waitFor();
+ check(!/내 링크 복사|태블릿에서 열기|출석 QR/.test(await body(view))&&await view.evaluate(()=>JSON.parse(localStorage.getItem('mapl_teacher_link_v1')).tid==='u1'),"교사 학생 열람과 개인 홈 구별");
+ const confirmPage=await teacherC.newPage();
+ let warned=false;
+ confirmPage.on('dialog',async d=>{warned=d.message().includes('공용 태블릿');await d.dismiss()});
+ await confirmPage.goto(base+'?tablet='+secret()+'#'+(await issue(a)).ticket);
+ await wait(confirmPage,"태블릿 연결이 끝났어요");
+ check(warned&&await teacher.evaluate(()=>JSON.parse(localStorage.getItem('mapl_teacher_link_v1')).tid==='u1'),"기존 교사 기기는 공용 전환 취소 가능");
+ check(errors.length===0,"브라우저 예외 없음");
+ await teacherC.close();
+}
+(async()=>{
+ browser=process.env.WEBKIT ? await require("playwright-core").webkit.launch({executablePath:process.env.WEBKIT,headless:true}) : await chromium.launch({executablePath:process.env.CHROME,headless:true});
+ if(!process.env.ONLY||process.env.ONLY==="student")await student();
+ if(!process.env.ONLY||process.env.ONLY==="teacher")await teacher();
+})().catch(async e=>{
+ console.error("FAIL",step+1,stage,e.name,errors);
+ if(lastPage&&!lastPage.isClosed()) console.log("visible",await lastPage.evaluate(()=>[...document.querySelectorAll('button,h2,strong')].slice(0,24).map(n=>n.textContent.replace(/[A-Za-z0-9_]{8,}/g,"*").slice(0,25))).catch(()=>[]));
+ process.exitCode=1;
+}).finally(()=>browser?.close());

@@ -1,3 +1,5 @@
+import { isTablet } from "../../core/tablet.js";
+import { usePrivateFile } from "../../ui/TabletFiles.jsx";
 import { useEffect, useRef, useState } from "react";
 import { IS_STAFF_VIEW } from "../../core/auth.jsx";
 import { getSelfAccessToken } from "../../core/bundle.jsx";
@@ -68,22 +70,24 @@ function TaskDetail({ studentId, task, todayStr, onBack, onTasksChange, onReload
   const [flashNo, setFlashNo] = useState(null);       // "보냈어요 ✓" 잠깐 보여 줄 단어
   const [playingNo, setPlayingNo] = useState(null);   // 보낸 녹음을 듣는 중인 단어
   const [playPos, setPlayPos] = useState(0);
+  const privateAudio = usePrivateFile();
   const playRef = useRef(null);
   const done = isPhonicsDone(task);
   const overdue = isPhonicsOverdue(task, todayStr);
   const canSend = canSendPhonics(task, todayStr);
   const remaining = phonicsRemaining(task);
   useEffect(() => () => { try { playRef.current && playRef.current.pause(); } catch (e) {} }, []);
-  const stopPlay = () => { try { if (playRef.current) { playRef.current.pause(); playRef.current.removeAttribute("src"); playRef.current.load(); } } catch (e) {} setPlayingNo(null); setPlayPos(0); };
-  const togglePlay = (w) => {
+  const stopPlay = () => { privateAudio.clear(); try { if (playRef.current) { playRef.current.pause(); playRef.current.removeAttribute("src"); playRef.current.load(); } } catch (e) {} setPlayingNo(null); setPlayPos(0); };
+  const togglePlay = async (w) => {
     if (playingNo === w.no) { stopPlay(); return; }
     R.stopPreview(); stopPlay();
     const a = playRef.current; if (!a || !w.rec || !w.rec.key || !WORKER_ORIGIN) return;
     try {
-      a.src = `${WORKER_ORIGIN}/files/${w.rec.key}?sid=${encodeURIComponent(studentId)}&t=${encodeURIComponent(getSelfAccessToken())}`;
+      const url = `${WORKER_ORIGIN}/files/${w.rec.key}?sid=${encodeURIComponent(studentId)}&t=${encodeURIComponent(getSelfAccessToken())}`;
+      a.src = isTablet() ? await privateAudio.load(url) : url;
       setPlayingNo(w.no); setPlayPos(0);
       const p = a.play(); if (p && p.catch) p.catch(() => { setPlayingNo(null); setNotice("녹음을 불러오지 못했어요. 잠시 뒤 다시 해 주세요."); });
-    } catch (e) { setPlayingNo(null); }
+    } catch (e) { if (e.name !== "AbortError") { setPlayingNo(null); setNotice("녹음을 불러오지 못했어요."); } }
   };
   // [🎙 녹음] / [다시 녹음] — 다른 단어의 녹음(아직 안 보낸 것)은 버리고 이 단어를 녹음한다
   const startWord = async (w) => {

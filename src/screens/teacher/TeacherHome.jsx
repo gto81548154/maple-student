@@ -1,3 +1,6 @@
+import { staffWindow } from "../../core/tablet.js";
+import { saveTeacherLink } from "../../core/auth.jsx";
+import { MyTeacherLink } from "./MyTeacherLink.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { computeTeacherDayRoster } from "../../domain/teacher.jsx";
 import { fmtDateKR, getTodayStr } from "../../domain/time.jsx";
@@ -76,6 +79,9 @@ export function TeacherHome({ auth }) {
   const canToeic = !!(home && (home.isOwner || home.toeic === true));
   useEffect(() => { setIsOwnerView(canToeic); }, [canToeic]);
   const teacher = home?.teacher || {};
+  useEffect(() => {
+    if (!staffWindow && !auth.master && auth.tid && auth.tk && String(teacher.id) === auth.tid) saveTeacherLink(auth.tid,auth.tk);
+  }, [teacher.id,auth]);
   const today = home?.today || getTodayStr();
   const session = home?.stafftodo?.sessions?.[today] || null;
   const areas = Array.isArray(home?.areas) ? home.areas : [];
@@ -172,7 +178,10 @@ export function TeacherHome({ auth }) {
             사람 수(명)는 원장 지시대로 어디에도 안 띄운다. 이름을 누르면 그 학생 화면이 새 창으로 열린다. */}
         {tab === "home" && !loading && briefDay && !nsOpen && renderTeacherBrief(C)}
 
-        {tab === "home" && !briefDay && !nsOpen && !loading && <StaffAlert auth={auth}/>}
+        {tab === "home" && !briefDay && !nsOpen && !loading && <>
+          <MyTeacherLink auth={auth} teacher={teacher}/>
+          {!staffWindow && <StaffAlert auth={auth}/>}
+        </>}
         {tab === "home" && !briefDay && !nsOpen && (loading ? busyBox : renderTeacherHomeTab(C))}
 
         {/* ── [127차수] 내신 단어 올리기 — 홈의 5번 칸에서 들어온다 ── */}

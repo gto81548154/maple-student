@@ -1,7 +1,7 @@
 
 // [0824 3차수] 배포 확인용 차수 표시 — 원장앱 APP_BUILD와 같은 장치. 학생 화면에는 안 띄우고
 //   마스터 홈(원장 전용) 머리글에만 뜬다(원장 결정). 새 차수 파일을 만들 때마다 이 글자를 같이 바꿀 것.
-export const STUDENT_APP_BUILD = "학생앱 199차수 · 2026-12-17 · 마플 로드맵 5단계";
+export const STUDENT_APP_BUILD = "학생앱 200차수 · 2026-12-17 · 단어 발음과 태블릿 접속";
 // ─── 학생앱 동기화 API ───
 // Worker API(Turso 원본 DB) 단일 경로
 // .env 예시: VITE_STUDENT_SYNC_API_URL=https://mapl-sync-worker.yourname.workers.dev/student-bundle
@@ -13,7 +13,7 @@ if (!STUDENT_SYNC_API_URL) {
   console.error("[CONFIG ERROR] VITE_STUDENT_SYNC_API_URL이 설정되지 않았습니다. 학생앱은 maple-sync /student-bundle Worker URL이 필요합니다.");
 }
 // ─── [단어 TEST] 마플보카 연동 ───────────────────────
-// 마플보카 HTML 파일을 학생앱 public/voca.html 로 넣으면 별도 설정 없이 열립니다.
+// 마플보카 발음은 public/voca.html과 public/voice/를 함께 배포해야 합니다.
 // 다른 곳(R2 등)에 올렸다면 .env 로 주소를 지정하세요.
 // .env 예시: VITE_VOCA_APP_URL=https://example.com/voca.html
 export const VOCA_APP_URL = import.meta.env.VITE_VOCA_APP_URL || "/voca.html";

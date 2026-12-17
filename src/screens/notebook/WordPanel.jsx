@@ -9,7 +9,7 @@ export function WordCard({box, meta, page, events, append, replay, speechNote, c
   const selected=candidates.find(c=>c.base===choice);
   const saved=events.some(e=>e.kind==="word" && e.page===page && normalize(e.surface)===normalize(box.text) && e.base===choice);
   return <section className="nb-word-panel" aria-label="낱말 뜻">
-    <div><strong lang="en">{box.text}</strong> <button onClick={replay} aria-label="발음 다시 듣기">다시 듣기</button>
+    <div><button type="button" onClick={replay}><strong lang="en">{box.text}</strong> 발음 다시 듣기</button>
     {speechNote && <small role="status">{speechNote}</small>}</div>
     {candidates.length>1 ? <label>본문에 맞는 기본형 <select value={choice} onChange={e=>choose(e.target.value)}>
       <option value="">선택해 주세요</option>{candidates.map(c=><option key={c.base} value={c.base}>{c.base} · {c.meaning || "뜻 확인 필요"}</option>)}</select></label> :
@@ -20,7 +20,7 @@ export function WordCard({box, meta, page, events, append, replay, speechNote, c
   </section>;
 }
 
-export function WordList({meta,auth,assignment,events,close,onDenied}) {
+export function WordList({meta,auth,assignment,events,close,onDenied,replay,speechNote}) {
   const [rows,setRows]=useState(null), [error,setError]=useState(false), [reload,setReload]=useState(0);
   useEffect(()=>{
     const c=new AbortController();
@@ -43,7 +43,9 @@ export function WordList({meta,auth,assignment,events,close,onDenied}) {
     {error ? <p role="status">계정 목록을 받지 못했어요. <button onClick={()=>setReload(n=>n+1)}>다시 받기</button></p> :
       !rows ? <p role="status">계정 목록을 읽고 있어요…</p> : null}
     {!unique.size && rows && <p>본문에서 낱말을 누르고 ‘내 단어에 담기’를 눌러 주세요.</p>}
-    <ul>{[...unique].map(([key,r])=><li key={key}><strong lang="en">{r.surface}</strong>
+    {speechNote && <p role="status">{speechNote}</p>}
+    <ul>{[...unique].map(([key,r])=><li key={key}>
+      <button type="button" onClick={()=>replay(r.surface)}><strong lang="en">{r.surface}</strong>발음 듣기</button>{" "}
       {normalize(r.surface)!==r.base && <span>{r.base || "기본형 확인 필요"} · </span>}{r.meaning || "뜻 확인 필요"}
       <small>{r.title} · {r.page}쪽</small></li>)}</ul>
   </section>;

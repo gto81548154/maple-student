@@ -1,3 +1,5 @@
+import { isTablet, studentParams, staffWindow, staffPath } from "./core/tablet.js";
+import { TabletLink } from "./ui/TabletLink.jsx";
 import { matchesVocaTask } from "./domain/vocaCompletion.mjs";
 import RoomBoundary from "./rooms/RoomBoundary.jsx";
 import { ChatEntry, useChatBadge } from "./rooms/chat/Entry.jsx";
@@ -61,7 +63,7 @@ const STUDENT_ROUTE_IDS = ["chat", "home", "tasks", "voca", "videos", "more", "c
 try { if (/^#\/?record(\b|$)/.test(window.location.hash)) window.history.replaceState(window.history.state, "", "#phonics"); } catch (e) {}
 
 export default function App() {
-  const params = new URLSearchParams(window.location.search);
+  const params = studentParams();
   const studentId = params.get("id");
   // [4차] 출석 QR에 들어가는 열쇠값. 없으면 QR을 만들어도 데스크에서 인식이 안 되므로
   //       아예 버튼을 안 띄우고 안내 문구로 바꾼다.
@@ -323,7 +325,7 @@ export default function App() {
           <div style={{ maxWidth: MAX_W, margin: "0 auto", display: "flex", alignItems: "center", gap: 7 }}>
             <span style={{ fontSize: 13, fontWeight: 800, color: "#7fc4ff", flexShrink: 0 }}>보기 전용</span>
             <span style={{ fontSize: 12.5, color: "rgba(255,255,255,0.85)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>· {student.name}</span>
-            <button onClick={() => { const sp = new URLSearchParams(); sp.set("tid", TEACHER_AUTH.tid); sp.set("tk", TEACHER_AUTH.tk); window.location.href = window.location.pathname + "?" + sp.toString(); }}
+            <button onClick={() => { const sp = new URLSearchParams(); sp.set("tid", TEACHER_AUTH.tid); sp.set("tk", TEACHER_AUTH.tk); window.location.href = staffWindow ? staffPath(sp) : window.location.pathname + "?" + sp.toString(); }}
               style={{ minHeight: TAP, marginLeft: "auto", flexShrink: 0, padding: "5px 11px", borderRadius: 8, border: "1px solid rgba(127,196,255,0.5)", background: "rgba(127,196,255,0.14)", color: "#7fc4ff", fontSize: 12, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>선생님 홈</button>
           </div>
         </div>
@@ -341,6 +343,8 @@ export default function App() {
         refreshing={refreshing} onRefresh={() => { try { window.dispatchEvent(new Event("maple:check-update")); } catch (e) {} loadData({ manual: true }); }} lastLoadedAt={lastLoadedAt} syncSource={syncSource}
         updateReady={swUpdate.state === "found" || swUpdate.state === "swapped"} onUpdate={applyAppUpdate} />
 
+      {tab === "home" && !isTablet() && !IS_STAFF_VIEW && student && attToken &&
+        String(student.id) === studentId && <TabletLink key={studentId} id={studentId} token={attToken} />}
       {showAttQr && student && attToken && (
         <AttQrModal
           value={`maple-att:${student.id}:${attToken}`}
