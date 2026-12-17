@@ -1,6 +1,7 @@
 import { TAP } from "../../theme/tokens.jsx";
 import { useEffect, useRef, useState } from "react";
-import { WORKER_ORIGIN } from "../../core/config.jsx";
+import { needsPrivateAudio } from "../../rooms/listen/files.mjs";
+import { AudioStatus, useExamAudio } from "../../rooms/listen/useExamAudio.jsx";
 import { TabletExamNotice } from "./TabletExamNotice.jsx";
 import { fmtMockClock, loadMockSpeed, mockClampSpeed, mockExamDurationMin, mockExamRemainingMs, mockRoundTitle, mockSpeedKey } from "../../domain/mock.jsx";
 
@@ -19,6 +20,8 @@ export function MockTimerScreen({ studentId, round, mode, exam, onExamChange, on
   const [durSec, setDurSec] = useState(0);
   const [audioErr, setAudioErr] = useState("");
   const audioRef = useRef(null);
+  const pending = useRef(null);
+  const started = useRef(false);
 
   // 시계는 0.5초마다 다시 계산 — 값을 저장하지 않고 시작 시각에서 계산만 한다
   useEffect(() => {
@@ -27,6 +30,11 @@ export function MockTimerScreen({ studentId, round, mode, exam, onExamChange, on
   }, []);
 
   const remainMs = running ? mockExamRemainingMs(exam.startedAt, exam.mode, now) : (done ? 0 : durMs);
+  const source = useExamAudio(audioRef, studentId, round.id, round.audioPath, withAudio && remainMs > 0);
+  const ready = source.status === "ready";
+  useEffect(() => {
+    if (!ready) { setPlaying(false); setPosSec(0); setDurSec(0); setAudioErr(""); }
+  }, [ready]);
 
   // 시간이 다 되면 자동으로 "끝" 상태로 넘긴다 (앱을 껐다 켠 사이 끝난 경우도 여기서 잡힘)
   useEffect(() => {
@@ -43,10 +51,12 @@ export function MockTimerScreen({ studentId, round, mode, exam, onExamChange, on
   }, [speed]);
 
   const startExam = () => {
+    if (started.current || running || done) return;
+    started.current = true;
     onExamChange({
       v: 1, roundId: round.id, mode, noListening: mode === "timed50",
       phase: "running", startedAt: Date.now(),
-      snapshot: { id: round.id, year: round.year, month: round.month, grade: round.grade, note: round.note || "", host: round.host || "", hasAudio: !!round.hasAudio, audioPath: round.audioPath || "" },
+      snapshot: { id: round.id, year: round.year, month: round.month, grade: round.grade, note: round.note || "", host: round.host || "", hasAudio: !!round.hasAudio, audioPath: needsPrivateAudio(round.id) ? "" : round.audioPath || "" },
     });
   };
 
@@ -59,15 +69,20 @@ export function MockTimerScreen({ studentId, round, mode, exam, onExamChange, on
 
   const togglePlay = async () => {
     const a = audioRef.current;
-    if (!a) return;
+    if (!a || !source.current?.() || pending.current === source.current) return;
+    if (running && !mockExamRemainingMs(exam.startedAt, mode, Date.now())) return;
     setAudioErr("");
     if (a.paused) {
+      pending.current = source.current;
       try {
         a.playbackRate = speed;
         await a.play();
-        if (!running && !done) startExam(); // 첫 재생 = 70분 시작 (원장 확정)
+        // 이전 화면이나 재시도 전의 재생 응답으로 시험을 시작하지 않는다.
+        if (source.current() && !a.paused && !a.error) startExam();
       } catch (e) {
-        setAudioErr("재생을 시작하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.");
+        if (source.current()) setAudioErr("재생을 시작하지 못했어요. 재생 버튼을 다시 눌러 주세요.");
+      } finally {
+        if (pending.current === source.current) pending.current = null;
       }
     } else {
       a.pause(); // 재생을 멈춰도 시험 시계는 계속 흐른다 (실전과 같게)
@@ -115,20 +130,19 @@ export function MockTimerScreen({ studentId, round, mode, exam, onExamChange, on
           <div style={{ marginTop: 20, borderTop: "1px solid #f0f0f0", paddingTop: 16 }}>
             <audio
               ref={audioRef}
-              src={`${WORKER_ORIGIN}${round.audioPath || `/files/mock-audio/${round.id}.mp3`}`}
               preload="metadata"
               onPlay={() => setPlaying(true)}
               onPause={() => setPlaying(false)}
               onTimeUpdate={(e) => setPosSec(e.target.currentTime || 0)}
               onLoadedMetadata={(e) => { setDurSec(e.target.duration || 0); try { e.target.playbackRate = speed; } catch (err) { /* 무시 */ } }}
-              onError={() => setAudioErr("듣기 파일을 불러오지 못했어요. 인터넷을 확인해 주세요.")}
             />
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 18 }}>
+            <AudioStatus source={source} />
+            <div style={{ display: ready ? "flex" : "none", alignItems: "center", justifyContent: "center", gap: 18 }}>
               <button onClick={() => seekBy(-10)} style={{ border: "1px solid #e5e5e5", background: "#fff", borderRadius: 999, width: 46, height: 46, fontSize: 12, fontWeight: 700, color: "#555", cursor: "pointer" }}>-10초</button>
-              <button onClick={togglePlay} style={{ border: "none", background: "#1C66A5", color: "#fff", borderRadius: "50%", width: 62, height: 62, fontSize: 24, cursor: "pointer" }}>{playing ? "⏸" : "▶︎"}</button>
+              <button aria-label={playing ? "일시정지" : "재생"} onClick={togglePlay} style={{ border: "none", background: "#1C66A5", color: "#fff", borderRadius: "50%", width: 62, height: 62, fontSize: 24, cursor: "pointer" }}>{playing ? "⏸" : "▶︎"}</button>
               <button onClick={() => seekBy(10)} style={{ border: "1px solid #e5e5e5", background: "#fff", borderRadius: 999, width: 46, height: 46, fontSize: 12, fontWeight: 700, color: "#555", cursor: "pointer" }}>+10초</button>
             </div>
-            <div style={{ marginTop: 12 }}>
+            <div hidden={!ready} style={{ marginTop: 12 }}>
               <input
                 type="range" min={0} max={Math.max(1, Math.floor(durSec))} step={1}
                 value={Math.min(Math.floor(posSec), Math.max(1, Math.floor(durSec)))}

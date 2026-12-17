@@ -130,6 +130,7 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
   if (sel && (view === "exam70" || view === "exam50")) {
     return (
       <MockTimerScreen
+        key={JSON.stringify([studentId, sel.id, view])}
         studentId={studentId}
         round={sel}
         mode={view === "exam50" ? "timed50" : "timed70"}

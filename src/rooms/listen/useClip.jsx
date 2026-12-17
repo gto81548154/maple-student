@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 // 한 회차의 audio 하나를 계속 쓴다. 멈춘 뒤 도착하는 이전 play() 응답은 버린다.
 export function useClip(record) {
@@ -17,7 +17,7 @@ export function useClip(record) {
     setPhase("idle");
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const audio = audioRef.current;
     function hide() { if (document.hidden) stop(); }
     document.addEventListener("visibilitychange", hide);
@@ -38,10 +38,10 @@ export function useClip(record) {
     setError("소리를 재생할 수 없어요. 연결을 확인하고 다시 들어 주세요.");
   }
 
-  function play(sentence, plays) {
+  function play(sentence, plays, current) {
     const audio = audioRef.current;
     const now = performance.now();
-    if (!audio || plays >= 2 || now - lastPress.current < 350 || active.current?.pending) return;
+    if (!audio || !current() || plays >= 2 || now - lastPress.current < 350 || active.current?.pending) return;
     lastPress.current = now;
     stop();
     setError("");
@@ -54,11 +54,11 @@ export function useClip(record) {
       else frame.current = requestAnimationFrame(checkEnd);
     }
     try {
-      if (audio.error) audio.load();
       audio.currentTime = sentence.start;
       // 아이폰에서도 play()를 누름 처리 안에서 바로 부른다.
       audio.play().then(async () => {
         if (active.current !== clip) return;
+        if (!current() || audio.paused || audio.error) return stop();
         checkEnd();
         const counted = await record(sentence.id, "play");
         if (active.current !== clip) return;

@@ -25,7 +25,7 @@ export function TabletExamNotice({ minutes = 0, answering = false, remainingMs }
       {idleSoon && <div style={{color:"#a52b19",fontWeight:700}}>이대로 두면 {fmtMockClock(idleMs)} 후 자동 종료돼요.</div>}
       {short && !answering && <div>{minutes}분 시험이 끝나기 전에 접속이 종료돼요. {remainingMs != null
         ? "답은 종이에 남기고 시간도 따로 확인하세요."
-        : "전체 시험은 개인 기기에서 시작하세요."}</div>}
+        : "전체 시험은 개인 기기에서 시작하세요. 공용 기기에서 70분 시험을 이어가려면 시작 전에 선생님께 ‘70분 감독 시험’ QR을 요청하세요."}</div>}
       <div>화면을 벗어나거나 10분 동안 사용하지 않으면 접속이 끝나요. {answering
         ? "제출하지 않은 답은 사라져요. 종이에도 답을 적어 두세요."
         : "종이에만 풀고 있으면 시험 시계도 사라져요."}</div>

@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { prepareWindow } from './core/tablet.js';
+import { enterStudentWindow } from './core/studentWindow.js';
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 function notice(reason) {
@@ -18,11 +18,13 @@ function notice(reason) {
 }
 
 async function start() {
+  const { prepareWindow } = await import("./core/tablet.js");
   if (new URLSearchParams(location.search).has("tablet")) notice("loading");
   const reason = await prepareWindow();
   if (reason) return notice(reason);
   // 인증 모듈은 import할 때 기존 링크를 복원하므로 반드시 연결을 먼저 확정한다.
   const {default:App} = await import("./App");
   root.render(<App />);
+  return true;
 }
-start().catch(() => notice("offline"));
+enterStudentWindow(root, start).catch(() => notice("offline"));

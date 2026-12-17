@@ -6,6 +6,7 @@ import { fileUrl } from "./files.mjs";
 import { emptyRecord, progressKey, readExam, selectItems } from "./logic.mjs";
 import { useProgress } from "./useProgress.jsx";
 import { useClip } from "./useClip.jsx";
+import { AudioStatus, useExamAudio } from "./useExamAudio.jsx";
 
 const green = "#14783f", purple = "#6933ba";
 const card = { background: UI.card, border: "1px solid " + UI.line, borderRadius: 16, padding: 16, color: UI.text };
@@ -30,6 +31,7 @@ function SentenceText({ parts, shown }) {
 function Practice({ studentId, examId, exam, query, back }) {
   const { records, record, reset, storageError } = useProgress(progressKey(studentId, examId));
   const clip = useClip(record);
+  const source = useExamAudio(clip.audioRef, studentId, examId);
   const items = selectItems(exam.items, query);
   const steps = items.flatMap(item => item.sentences.map((sentence, i) => ({ item, sentence, i })));
   const [position, setPosition] = useState(null);
@@ -43,8 +45,9 @@ function Practice({ studentId, examId, exam, query, back }) {
     else { setShown(true); record(step.sentence.id, "reveal"); }
   }
   return <section style={card} aria-label="듣기 빈칸 받아쓰기">
-    <audio ref={clip.audioRef} src={fileUrl(WORKER_ORIGIN, examId, ".mp3")} preload="metadata"
+    <audio ref={clip.audioRef} preload="metadata"
       onLoadedMetadata={clip.onMetadata} onEnded={clip.stop} onPause={event => { if (event.currentTarget.paused) clip.stop(); }} onError={clip.fail} />
+    <AudioStatus source={source} />
     {storageError && <p role="alert">{storageError}</p>}
     {!step ? <>
       {back}
@@ -73,13 +76,13 @@ function Practice({ studentId, examId, exam, query, back }) {
       <p style={{ color: UI.sub }}>{step.sentence.speaker}</p>
       <SentenceText parts={step.sentence.parts} shown={shown} />
       <div style={{ display: "grid", gap: 8 }}>
-        {clip.phase !== "idle" ? <>
+        {source.status !== "ready" ? null : clip.phase !== "idle" ? <>
           <button style={primary} onClick={clip.stop}>{clip.phase === "starting" ? "재생 준비 중 · 취소" : "■ 멈춤"}</button>
-          {clip.phase === "playing" && remaining > 0 && <button style={button} onClick={() => clip.play(step.sentence, entry.plays)}>처음부터 다시 듣기 (남은 {remaining}번)</button>}
+          {clip.phase === "playing" && remaining > 0 && <button style={button} onClick={() => clip.play(step.sentence, entry.plays, source.current)}>처음부터 다시 듣기 (남은 {remaining}번)</button>}
         </> : <button style={{ ...primary, ...(remaining ? {} : { background: "#e4e6e9", color: "#565b63", cursor: "default" }) }}
-          disabled={!remaining} onClick={() => clip.play(step.sentence, entry.plays)}>
+          disabled={!remaining} onClick={() => clip.play(step.sentence, entry.plays, source.current)}>
           {remaining ? "▶ 듣기 (남은 " + remaining + "번)" : "▶ 듣기 (다 들었어요)"}</button>}
-        {clip.error && <p role="alert">{clip.error}</p>}
+        {source.status === "ready" && clip.error && <p role="alert">{clip.error}</p>}
         <button style={{ ...button, ...(shown ? { background: purple, color: "#fff" } : {}) }}
           aria-pressed={shown} onClick={reveal}>{shown ? "정답 숨기기" : "정답 보기"}</button>
         {shown && <p style={{ color: UI.sub, margin: 0 }}>책에 적은 답과 맞춰 보세요.</p>}
