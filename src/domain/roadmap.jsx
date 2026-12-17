@@ -1,12 +1,13 @@
+import { LEVEL_NAMES, fiveLevel, levelLabel } from "./mapleLevels.mjs";
 import { computeTreeProgressForStudent, effectiveTreeDone } from "./progress.jsx";
 
-// ═══ [149차수] 마플 로드맵 — 원장앱 "정규 커리큘럼" 지도(1~7단계)에 내 위치를 찍는다 ═══
+// ═══ [149차수] 마플 로드맵 — 원장앱 "정규 커리큘럼" 지도(5단계)에 내 위치를 찍는다 ═══
 //   curriculum(워커 14단계가 학생 묶음에 실어 준다):
 //     { stages:[{ no:1, name:"1단계", range:"초5~초6" }, …], lanes:[{ key:"voca", name:"단어", color, books:[{ id, name, alias, lessons, stage:2, stageEnd:5 }] }] }
 //   내 책·진도는 진도 맵(progressTree = 원장앱 ptree3)과 숙제 기록에서 지금 "학습 진도"와 같은 규칙으로 계산한다.
 //   책 맞추기: 커리큘럼 책 id = 진도 맵 책 id → 없으면 이름(별칭 포함, 공백·하이픈 무시)으로.
 const norm = (s) => String(s || "").toLowerCase().replace(/[\s\-_·()]/g, "");
-export const stageLabel = (b) => (b.stageEnd && b.stageEnd !== b.stage ? `${b.stage}~${b.stageEnd}단계` : `${b.stage}단계`);
+export const stageLabel = (b) => (b.stageEnd && b.stageEnd !== b.stage ? `${b.stage}~${b.stageEnd}단계` : levelLabel(b.stage));
 // 진도 맵의 책마다 상태(done/current/next/locked)와 done/total — StudentProgressTree 와 같은 판정
 export const computeMyBooks = (student, todos, progressTree) => {
   const sid = student?.id;
@@ -40,22 +41,25 @@ const matchBook = (book, myBooks, byName) => {
 };
 // 로드맵 전체 계산: 단계 목록, 줄마다 책(내 상태 포함), 내 단계
 export const computeRoadmap = ({ curriculum, student, todos, progressTree }) => {
-  const stages = Array.isArray(curriculum?.stages) ? curriculum.stages.filter((s) => s && s.no) : [];
+  const sourceStages = Array.isArray(curriculum?.stages) ? curriculum.stages.filter((s) => s && s.no) : [];
   const lanesIn = Array.isArray(curriculum?.lanes) ? curriculum.lanes : [];
-  if (!stages.length || !lanesIn.length) return null;
+  if (!sourceStages.length || !lanesIn.length) return null;
+  const stages = LEVEL_NAMES.map((range,i)=>({no:i+1,name:levelLabel(i+1),range}));
+  const convert = sourceStages.length===5 ? n=>Number(n)>=1 && Number(n)<=5 ? Number(n) : 0 : fiveLevel;
   const myBooks = computeMyBooks(student, todos, progressTree);
   const byName = {};
   Object.values(myBooks).forEach((b) => { [b.name, ...b.alias.split(",")].map(norm).filter(Boolean).forEach((k) => { if (!byName[k]) byName[k] = b; }); });
   let curStage = 0, doneStage = 0, assignedMin = 0;
   const lanes = lanesIn.map((l) => {
-    const books = (Array.isArray(l.books) ? l.books : []).filter((b) => b && b.name).map((b) => {
+    const books = (Array.isArray(l.books) ? l.books : []).filter((b) => b && b.name && convert(b.stage)).map((b) => {
       const mine = matchBook(b, myBooks, byName);
-      const stage = Number(b.stage) || 1;
+      const stage = convert(b.stage);
+      const stageEnd = Math.max(stage, convert(b.stageEnd));
       const st = mine ? mine.st : "none";   // none = 나한테 배정 안 된 책
       if (st === "current") curStage = Math.max(curStage, stage);
-      if (st === "done") doneStage = Math.max(doneStage, Number(b.stageEnd) || stage);
+      if (st === "done") doneStage = Math.max(doneStage, stageEnd);
       if (mine && (st === "next" || st === "locked")) assignedMin = assignedMin ? Math.min(assignedMin, stage) : stage;
-      return { id: String(b.id ?? b.name), name: String(b.name), lessons: Number(b.lessons) || (mine ? mine.total : 0), stage, stageEnd: Number(b.stageEnd) || 0, st, done: mine ? mine.done : 0, total: mine ? mine.total : 0, pct: mine ? mine.pct : 0 };
+      return { id: String(b.id ?? b.name), name: String(b.name), lessons: Number(b.lessons) || (mine ? mine.total : 0), stage, stageEnd, st, done: mine ? mine.done : 0, total: mine ? mine.total : 0, pct: mine ? mine.pct : 0 };
     }).sort((a, b) => a.stage - b.stage);
     return { key: String(l.key || l.name), name: String(l.name || ""), color: l.color || "", books };
   });
