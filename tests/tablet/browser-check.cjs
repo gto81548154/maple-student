@@ -2,6 +2,8 @@ const {chromium}=require('playwright-core'), fs=require('node:fs'), path=require
 const {PNG}=require("pngjs"), jsQR=require("jsqr");
 const {secret,students,teachers,tokens,env,send,issue,exchange,bundle}=require("./mock.cjs");
 const [a,b]=students,base='https://school.invalid/';
+const canonical=process.env.CANONICAL_VOCA!=="0";
+const vocaPath=canonical?"/voca":"/voca.html";
 let step=0, stage="init", browser,lastPage;
 const seen=[],issues=[],errors=[];
 const check=(v,label)=>{if(!v)throw Error(label);console.log(++step,"PASS",label)};
@@ -20,7 +22,9 @@ async function context(w=390,h=840){
   try{
    const req=route.request(), u=new URL(req.url()), fn=u.pathname;
    if(u.origin===base.slice(0,-1)){
-    const file=path.resolve("dist",'.'+(fn==='/'?'/index.html':fn));
+    // 모의 도메인을 벗어나지 않고 운영 사이트의 확장자 없는 최종 주소를 재현한다.
+    if(canonical&&fn==="/voca.html")return await route.fulfill({contentType:"text/html",body:'<script>location.replace("/voca"+location.search)</script>'});
+    const file=path.resolve("dist",'.'+(fn==='/'?'/index.html':fn==='/voca'?'/voca.html':fn));
     if(file.startsWith(path.resolve('dist')+path.sep)&&fs.existsSync(file))return await route.fulfill({path:file});
    }
    if(u.origin==="https://sync.invalid"){
@@ -80,8 +84,8 @@ async function student(){
  stage="voca";
  await t.getByRole("tab",{name:"단어"}).click();
  await t.frameLocator('iframe[title="단어장"]').locator('body').waitFor();
- const vf=await (await t.locator("iframe[title=단어장]").elementHandle()).contentFrame(); await vf.waitForURL("**/voca.html?tablet=1");
- await vf.waitForLoadState("load"); check(vf&&vf.url()===base+"voca.html?tablet=1"&&await vf.evaluate(()=>typeof STU!=="undefined"&&STU?.id==="s1"&&localStorage===parent.localStorage&&!window.indexedDB),"단어장 프레임 이름·열쇠 없이 분리");
+ const vf=await (await t.locator("iframe[title=단어장]").elementHandle()).contentFrame(); await vf.waitForURL(base.slice(0,-1)+vocaPath+"?tablet=1");
+ await vf.waitForLoadState("load"); check(vf&&vf.url()===base.slice(0,-1)+vocaPath+"?tablet=1"&&await vf.evaluate(()=>typeof STU!=="undefined"&&STU?.id==="s1"&&localStorage===parent.localStorage&&!window.indexedDB),"단어장 프레임 이름·열쇠 없이 분리");
  const voice=await vf.evaluate(async()=>{
   if(typeof window.mapleVoice?.speak!=="function")return false;
   const read=await (await import("./voice/pico.mjs")).loadVoice();
@@ -89,6 +93,10 @@ async function student(){
   return samples.length>4000 && samples.some(x=>Math.abs(x)>.02);
  });
  check(voice,"공용 단어장에서도 예비 음성 파일로 실제 소리 데이터 생성");
+ check(await t.evaluate(()=>["/voca-other","/voca.html/other","/voca/"].every(pathname=>{
+  try{window.mapleTabletVoca({parent:window,location:{origin:location.origin,pathname,search:"?tablet=1"}});return false}
+  catch(e){return e.message==="closed"}
+ })),"비슷한 다른 주소에는 단어장 로그인 전달 안 함");
  await t.getByRole("tab",{name:"홈"}).click();
  stage="switch";
  const ticket=(await issue(b)).ticket;

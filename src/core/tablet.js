@@ -124,8 +124,10 @@ function touch() {
 // 단어장도 같은 메모리만 사용한다. iframe 주소에는 이름·학생 번호·임시 키를 싣지 않는다.
 export function tabletVocaSrc(q) {
   window.mapleTabletVoca = win => {
+    // 운영 사이트는 /voca.html을 /voca로 바꾼다. 두 단어장 주소만 허용한다.
     if (!active || win.parent !== window || win.location.origin !== location.origin ||
-        win.location.pathname !== "/voca.html") throw new Error("closed");
+        !["/voca.html", "/voca"].includes(win.location.pathname) ||
+        win.location.search !== "?tablet=1") throw new Error("closed");
     isolate(win);
     return q.toString();
   };
