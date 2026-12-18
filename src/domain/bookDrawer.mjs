@@ -8,7 +8,7 @@ const labels = {
 const titleKey = s => String(s || "").normalize("NFKC").toLowerCase().replace(/[\s_·\-()[\]]/g, "");
 const sameId = (a, b) => a.areaId === b.areaId && a.bookId != null && String(a.bookId) === String(b.bookId);
 
-function pictures(name, area, row) {
+export function pictures(name, area, row) {
   // 정적 표지표는 이름만 받는다. 서버에서 온 주소나 구매 링크를 이미지로 쓰지 않는다.
   const urls = bookPictures({ name }, labels[area] || "독해");
   const src = row?.coverThumb;

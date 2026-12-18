@@ -33,6 +33,7 @@ import { MoreMenu, MoreSubFrame, StudentHeader, StudentTabBar } from "./ui/Stude
 import { StudentToeicScreen, useStudentToeicOn } from "./screens/toeic/StudentToeic.jsx";
 import { renderHomeTab } from "./screens/home/HomeTab.jsx";
 import { renderTasksTab } from "./screens/tasks/TasksTab.jsx";
+import { BookShelf } from "./screens/books/BookShelf.jsx";
 import { renderVocaTab } from "./screens/voca/VocaTab.jsx";
 import { renderVideosTab } from "./screens/videos/VideosTab.jsx";
 import { useAppBoot } from "./state/useAppBoot.jsx";
@@ -58,7 +59,7 @@ import { renderLoadErrorScreen } from "./screens/status/LoadErrorScreen.jsx";
 // [133차수] 주소(#해시)에 쓰는 학생 화면 이름 — 위 탭 5개 + 더보기 안 화면 9개(146차수: 장학금 reward · 152차수: 🎤 파닉스 phonics — 145차수 녹음 제출 record 를 안에 합침). 모르는 이름은 홈으로.
 const ChatRoom = lazy(() => import("./rooms/chat/index.jsx"));
 const ListenRoom = lazy(() => import("./rooms/listen/index.jsx"));
-const STUDENT_ROUTE_IDS = ["chat", "home", "tasks", "voca", "videos", "more", "cal", "vocabWrong", "mock", "listen", "progress", "notices", "surveys", "examInfo", "settings", "phonics", "reward", "referral", "toeic", "points"];   // [186차수] points = 마플 포인트
+const STUDENT_ROUTE_IDS = ["chat", "home", "tasks", "books", "voca", "videos", "more", "cal", "vocabWrong", "mock", "listen", "progress", "notices", "surveys", "examInfo", "settings", "phonics", "reward", "referral", "toeic", "points"];   // [186차수] points = 마플 포인트
 // [152차수] 옛 주소 #record(녹음 제출)는 #phonics 로 바꿔 읽는다(홈 화면에 추가해 둔 옛 바로가기 대비)
 try { if (/^#\/?record(\b|$)/.test(window.location.hash)) window.history.replaceState(window.history.state, "", "#phonics"); } catch (e) {}
 
@@ -75,8 +76,10 @@ export default function App() {
   const chatAllowed = !IS_STAFF_VIEW && !!studentId && !!attToken;
   const [chatCount, onChatChange] = useChatBadge(chatAllowed && studentId, attToken, lastLoadedAt);
   const routeOn = !!studentId;
-  const [tab, setTabInternal] = useState(() => { if (!routeOn) return "home"; const t = readInitialRoute(STUDENT_ROUTE_IDS, "home"); return (t === "voca" && !VOCA_TAB_ENABLED) ? "home" : t; });
+  const [tab, setTabInternal] = useState(() => { if (!routeOn) return "home"; const t = readInitialRoute(STUDENT_ROUTE_IDS, "home"); return ((t === "voca" || t === "books") && !VOCA_TAB_ENABLED) ? "home" : t; });
   const tabRef = useRef(tab); tabRef.current = tab;
+  const sheetDrafts=useRef(null);
+  if(sheetDrafts.current?.id!==studentId)sheetDrafts.current={id:studentId, drafts:new Map()};
   const [vocaOpenLast, setVocaOpenLast] = useState(false); // [0812] 홈 단어장 카드로 들어왔는지 — 단어장 탭이 열릴 때 한 번 소비
   // [104차수 09-08] 옛 홈 "강의 고르기" 창(videoPicker·pickerMore — 0813-2에 이미 은퇴해 false && 로 잠들어 있던 것)은 새 홈과 함께 지웠다.
   const [vocaOpenTask, setVocaOpenTask] = useState(null); // 마플보카에 보낼 {book, lecs}("이 책을 이 단원 체크한 채 열어줘"). 보내면 비운다. [125차수] 홈 단어 검색의 [단어장 열기]가 쓴다
@@ -113,6 +116,7 @@ export default function App() {
   // [95·97차수] 탭을 떠나기 전 확인 — 같은 탭이면 그냥 통과. 탭 줄과 오답 경고 띠의 [복습하기]가 함께 쓴다.
   const confirmLeaveTab = (nextKey) => {
     if (nextKey === tab) return true;
+    if (tab === "books" && mockBusyRef.current) return false;
     if (tab === "vocabWrong" && vocabTestBusyRef.current) return window.confirm("지금 나가면 푼 게 사라져요.\n그래도 나갈까요?");
     if (tab === "voca" && vocaHwBusyRef.current) return window.confirm("단어 숙제 TEST를 풀던 중이에요.\n지금 나가면 처음부터 다시 풀어요. 그래도 나갈까요?");
     if (tab === "mock" && mockTimedRef.current) return window.confirm("모의고사 시험이 진행 중이에요.\n나가도 시간은 계속 갑니다(돌아오면 이어서 풀 수 있어요). 나갈까요?");   // [135차수 ac]
@@ -261,7 +265,7 @@ export default function App() {
   // 진도, 홈, 단어 탭과 자동 시작에서 다른 범위의 도장을 완료로 보지 않는다.
   const vocaHwRec = matchesVocaTask(dayRecord,taskVoca) ? dayRecord : null;
   const { activeSurveys, attNoticeAll, attWeek, calSub, examDdays, moreGroups, nearestExam, unansweredSurveys, wrongCount } = computeMoreView({pointsPeek, toeicOn, attStatus, curriculum, customHolidays, exams, hasVocabWrong, makeups, phonicsState, phonicsTasks, pinnedMessages, progressTree, roadmapSub: (() => { const rm = computeRoadmap({ curriculum, student, todos, progressTree }); return rm && rm.myStage ? `지금 ${rm.myStage}단계${rm.stageInfo?.range ? ` (${rm.stageInfo.range})` : ""} · 내가 어디까지 왔는지` : ""; })(), student, surveyResponses, surveys, todayStrForTab, vocabWarn, vocabWrongWords });
-  const { allTaskItems, goTab, picker, scrollToVideoCard, topTabOf, watchBySid } = makeTabNav({ confirmLeaveTab, headerRef, setPhonicsOpenTask, setSelectedVideoBook, setTab, setVideosFeaturedId, setVocaExtraBook, setVocaOpenLast, setVocaOpenTask, startVocaHwTest, stepGroups, studentId, studentVideos, tab, taskVoca, toggleVideo, videoWatch, viewingVideo, vocaHwBusyRef, vocaHwRec });
+  const { allTaskItems, goTab, picker, scrollToVideoCard, topTabOf, watchBySid } = makeTabNav({ confirmLeaveTab, headerRef, setPhonicsOpenTask, setSelectedVideoBook, setTab, setVideosFeaturedId, setVocaHwTask, setVocaExtraBook, setVocaOpenLast, setVocaOpenTask, startVocaHwTest, stepGroups, studentId, studentVideos, tab, taskVoca, toggleVideo, videoWatch, viewingVideo, vocaHwBusyRef, vocaHwRec });
   goTabRef.current = goTab; pickerRef.current = picker;
   // [147차수] 첫 자료가 들어온 뒤 한 번만: 급한 것(오답 기한·설문·시험·새 공지·원장 카드)을 카드로 모아 띄운다
   if (!popupDoneRef.current) {
@@ -278,12 +282,11 @@ export default function App() {
     if (card.url && /^https?:\/\//.test(card.url)) { try { window.open(card.url, "_blank", "noopener"); } catch (e) {} return; }
     if (card.tab && STUDENT_ROUTE_IDS.includes(card.tab)) goTab(card.tab);
   };
-  // 위 탭 5개 — 순서·자리 고정(강의가 없는 학생도 강의 탭은 있고 안에서 "등록된 강의가 없어요"). 단어 탭은 VOCA_TAB_ENABLED를 따른다.
-  // [0825 8차수] 단어 숙제가 남아 있는 동안 "단어" 탭은 빨간 칸 — 누르면 바로 숙제 TEST. [94차수] 선생님 화면은 빨간 칸 없음
+  // 교재 탭에 숙제 알림을 유지하고 홈의 단어 바로가기는 종전 경로를 쓴다.
   const topTabs = [
     { key: "home", label: "홈" },
     { key: "tasks", label: "숙제" },
-    ...(VOCA_TAB_ENABLED ? [{ key: "voca", label: "단어", alert: !!(taskVoca && !vocaHwRec && !IS_STAFF_VIEW) }] : []),
+    ...(VOCA_TAB_ENABLED ? [{ key: "books", label: "교재", alert: !!(taskVoca && !vocaHwRec && !IS_STAFF_VIEW) }] : []),
     { key: "videos", label: "강의" },
     { key: "more", label: "더보기" },
   ];
@@ -397,8 +400,8 @@ export default function App() {
       {passQueue.length > 0 && <BookPassCelebration books={passQueue} onClose={() => setPassQueue([])} />}
 
       {/* [103차수] 진행 중 설문 카드는 탭 줄 위에서 더보기 → 공지·설문으로 이사. 홈에는 요약 줄(응답할 설문 n개)만 둔다 */}
-      {/* [103차수 → 141차수] 탭 5개 — 홈·숙제·단어·강의·더보기. 이제 화면 아래 붙박이(StudentTabBar). 더보기 하위 화면에서는 "더보기"가 켜져 보인다(topTabOf). 이동은 goTab 하나로 */}
-      <StudentTabBar tabs={topTabs} activeKey={topTabOf(tab)} onPick={(k) => goTab(k)} />
+      {/* [103차수 → 141차수] 탭 5개 — 홈·숙제·교재·강의·더보기. 이제 화면 아래 붙박이(StudentTabBar). 더보기 하위 화면에서는 "더보기"가 켜져 보인다(topTabOf). 이동은 goTab 하나로 */}
+      <StudentTabBar tabs={topTabs} activeKey={tab==="voca"?"books":topTabOf(tab)} onPick={(k) => goTab(k)} />
 
       {/* [141차수] 본문 아래 여백 = 원래 100px + 아래 탭 줄 높이 + 아이폰 홈바 여백 — 맨 아래 내용이 탭 줄에 가리지 않게 */}
       <div style={{ padding: "16px 16px", paddingBottom: `calc(${100 + TAB_BAR_H}px + env(safe-area-inset-bottom))` }}>
@@ -479,6 +482,8 @@ export default function App() {
           </MoreSubFrame>
         )}
 
+        {VOCA_TAB_ENABLED && tab === "books" && student &&
+          <BookShelf key={String(studentId)} C={C} drafts={sheetDrafts.current.drafts} busyRef={mockBusyRef}/>}
         {VOCA_TAB_ENABLED && tab === "voca" && renderVocaTab(C)}
 
         {tab === "videos" && studentVideos.length === 0 && (

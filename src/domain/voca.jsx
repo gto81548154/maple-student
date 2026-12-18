@@ -213,7 +213,7 @@ export const guessVocaBooks = (progressTree, videos) => {
   return VOCA_BOOK_MATCHERS.filter(m => found.has(m.id)).map(m => m.id);
 };
 
-function vocaBookForTitle(name) {
+export function vocaBookForTitle(name) {
   const text = String(name || "").normalize("NFKC").replace(/[-_·]/g, " ")
     .replace(/word\s*master|위마/ig, "워드마스터");
   if (/^(?:단어)?보카바이블(?:ab)?$/i.test(normVocaName(text))) return "vocabible";

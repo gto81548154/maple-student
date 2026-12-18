@@ -7,7 +7,7 @@ export function scrollStudentTop() {
 
 // [121차수] 탭 이동(goTab)과 강의 고르기 값(최근 본 강의·오늘 숙제 강의) — App.jsx에서 그대로 옮김. 훅이 아니라 보통 함수.
 export function makeTabNav(D) {
-  const { confirmLeaveTab, headerRef, setPhonicsOpenTask, setSelectedVideoBook, setTab, setVideosFeaturedId, setVocaExtraBook, setVocaOpenLast, setVocaOpenTask, startVocaHwTest, stepGroups, studentId, studentVideos, tab, taskVoca, toggleVideo, videoWatch, viewingVideo, vocaHwBusyRef, vocaHwRec } = D;
+  const { confirmLeaveTab, headerRef, setPhonicsOpenTask, setSelectedVideoBook, setTab, setVideosFeaturedId, setVocaHwTask, setVocaExtraBook, setVocaOpenLast, setVocaOpenTask, startVocaHwTest, stepGroups, studentId, studentVideos, tab, taskVoca, toggleVideo, videoWatch, viewingVideo, vocaHwBusyRef, vocaHwRec } = D;
   // ─── [103차수 09-08] 화면 이동은 전부 이 한 함수로 (계획서 5절) ───
   //   위 탭·홈 바로가기·더보기 목록·"‹ 더보기"·[복습하기]가 모두 goTab을 부른다. 그래서
   //   ① 오답 TEST·단어 숙제 TEST 도중의 나가기 확인창(confirmLeaveTab)이 어디서 이동하든 똑같이 걸리고
@@ -29,7 +29,7 @@ export function makeTabNav(D) {
   };
   const goTab = (nextKey, opts = {}) => {
     if (nextKey === tab) {
-      if (nextKey === "home") { scrollStudentTop(); return true; }
+      if (nextKey === "home" || nextKey === "books") { scrollStudentTop(); return true; }
       // [135차수 o] 예외: 단어 탭에 이미 있는데(검색의 [단어장 열기]로 책을 연 상태 등) 빨간 "단어" 탭을 또 누르면 숙제 TEST를 시작한다.
       //   이미 숙제 TEST를 푸는 중이면 예전처럼 아무것도 안 한다(96차수 — 시작 신호를 또 보내지 않음).
       if (nextKey === "voca" && !opts.vocaTask && taskVoca && !vocaHwRec && !IS_STAFF_VIEW && !(vocaHwBusyRef && vocaHwBusyRef.current)) { setVocaOpenTask(null); startVocaHwTest(); }
@@ -41,13 +41,15 @@ export function makeTabNav(D) {
     // [152차수] 🎤 파닉스 — 홈 단추·알림은 숙제 하나를 바로 연다(opts.phonicsTask). 더보기 목록에서 오면 목록부터.
     if (nextKey === "phonics" && setPhonicsOpenTask) setPhonicsOpenTask(opts.phonicsTask ? String(opts.phonicsTask) : null);
     if (nextKey === "voca") {
+      setVocaOpenLast(false);
+      setVocaHwTask(null);
       // [0825 5차수] 단어 숙제가 남아 있으면 숙제 TEST부터, 통과했거나 숙제가 없으면 책장(마지막 책)
       // [94차수 09-05] 선생님 화면(보기 전용)은 도장을 못 읽으므로 늘 책장으로만 — 숙제 TEST를 열지 않는다. [135차수] 마스터 화면도 같음
       // [125차수] 홈 단어 검색의 [단어장 열기] — 그 책을 그 단원에 체크한 채로 연다(숙제 TEST·마지막 책 열기 대신).
       if (opts.vocaTask && opts.vocaTask.book) { setVocaExtraBook(String(opts.vocaTask.book)); setVocaOpenTask(opts.vocaTask); }
       else {
         setVocaOpenTask(null);   // 검색으로 열려다 만 신호가 남아 있으면 지운다(단어 탭을 그냥 누른 것이 우선)
-        if (taskVoca && !vocaHwRec && !IS_STAFF_VIEW) startVocaHwTest();   // [135차수 h] 마스터(원장)가 학생 화면을 볼 때도 숙제 TEST를 띄우지 않는다
+        if (!opts.shelfOnly && taskVoca && !vocaHwRec && !IS_STAFF_VIEW) startVocaHwTest();   // [135차수 h] 마스터(원장)가 학생 화면을 볼 때도 숙제 TEST를 띄우지 않는다
         else setVocaOpenLast(!!opts.openLast);   // 홈 이어보기에서만. 단어 탭은 서랍부터.
       }
     }

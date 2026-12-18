@@ -111,7 +111,8 @@ async function exercise(mode,width,canonical,teacher=mode==="teacher") {
     check(await p.locator('[id^="video-card-"]').count()===7,"all videos");
   }
   step=mode+" voca";
-  await tab("단어");
+  await tab("교재");
+  await p.getByRole("button",{name:/단어장 전체/}).tap();
   const f=p.frameLocator('iframe[title="단어장"]');
   await f.locator(".drawer-card").first().waitFor();
   await checkGrid(f,mode==="other"?3:6);
@@ -157,7 +158,8 @@ async function exercise(mode,width,canonical,teacher=mode==="teacher") {
   await f.locator("#btnChangeBook").tap();
   await book(chosen).waitFor();
   await tab("홈");
-  await tab("단어");
+  await tab("교재");
+  await p.getByRole("button",{name:/단어장 전체/}).tap();
   await f.locator(".drawer-card").first().waitFor();
   check(await f.locator("#scrShelf").isVisible(),"tab returns to drawer");
   if(tablet){
@@ -183,7 +185,8 @@ async function exercise(mode,width,canonical,teacher=mode==="teacher") {
     step="new QR in same browser";
     const next=await ctx.newPage();
     await next.goto(origin+"/?tablet="+secret()+"#"+(await issue(b)).ticket);
-    await next.getByRole("tab",{name:"단어",exact:true}).tap();
+    await next.getByRole("tab",{name:"교재",exact:true}).tap();
+    await next.getByRole("button",{name:/단어장 전체/}).tap();
     const other=next.frameLocator('iframe[title="단어장"]');
     await other.locator('[data-book="wm_sn"]').waitFor();
     check(await other.locator('[data-book="wm_sn26"]').count()===0,"second QR own shelf");

@@ -121,7 +121,8 @@ async function student(){
  check(seen.some(v=>v.id===a.id&&v.tablet)&&!seen.some(v=>v.keyInURL),"학생 번들 인증 헤더 분리");
  check(!/출석 QR|태블릿에서 열기|내 링크 복사/.test(await body(t)),"공용 기기에서 다른 링크 재전달 차단");
  stage="voca";
- await t.getByRole("tab",{name:"단어"}).click();
+ await t.getByRole("tab",{name:"교재"}).click();
+ await t.getByRole("button",{name:/단어장 전체/}).click();
  await t.frameLocator('iframe[title="단어장"]').locator('body').waitFor();
  const vf=await (await t.locator("iframe[title=단어장]").elementHandle()).contentFrame(); await vf.waitForURL(base.slice(0,-1)+vocaPath+"?tablet=1");
  await vf.waitForLoadState("load"); check(vf&&vf.url()===base.slice(0,-1)+vocaPath+"?tablet=1"&&await vf.evaluate(()=>typeof STU!=="undefined"&&STU?.id==="s1"&&localStorage===parent.localStorage&&!window.indexedDB),"단어장 프레임 이름·열쇠 없이 분리");
