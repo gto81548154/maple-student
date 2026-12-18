@@ -1,3 +1,4 @@
+import {MotherFeedback} from "../../ui/MotherFeedback.jsx";
 import {useEffect,useRef,useState} from "react";
 import {getSelfAccessToken} from "../../core/bundle.jsx";
 import {IS_STAFF_VIEW} from "../../core/auth.jsx";
@@ -92,9 +93,8 @@ function Answers({studentId,book,round,reading,busyRef,drafts,back,onBack}){
   }
   if(result)return <section className="ms-books"><small>{title}</small>
     <div className="ms-panel" role="status"><small>제출 완료 · {first}~{count}번</small>
-      <h2>{result.score}점 <small>/ {result.total}점</small></h2>
-      <p>{result.wrong.length?"틀린 번호 "+result.wrong.join(", "):"모두 맞았어요!"}</p>
-      <p>원장님께 채점 결과를 보냈어요.</p>
+      <MotherFeedback attempt={{...result,code,round,first,count:len}}/>
+      <p style={{fontSize:14,color:"#50647c"}}>원장님께 채점 결과를 보냈어요.</p>
       <button className="ms-main" onClick={onBack}>내 교재로</button>
       <button className="ms-link" onClick={back}>다른 회차 풀기</button></div></section>;
   return <section className="ms-books ms-answer" ref={sheet}>
