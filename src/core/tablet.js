@@ -8,6 +8,8 @@ const shared = entry.searchParams.has("tablet");
 export let staffWindow = null;
 export const staffPath = params => location.pathname + "?staffTab=1#" + params.toString();
 const IDLE = 10 * 60 * 1000;
+const RENEW_WITHIN = 30 * 60 * 1000;
+let renewing = false, retryAfter = 0;
 let active = null, generation = "", stopped = false, expires = 0, idle = 0, timer;
 // 공용 브라우저로 연결된 뒤에는 기기에 남았던 자동 로그인과 읽기용 사본만 비운다.
 // 전송 대기 중인 답안·필기, 다른 앱의 저장값, 서버의 개인 링크는 지우지 않는다.
@@ -122,9 +124,31 @@ function check() {
   if (left <= 0 || generation !== readMark()) return endTablet();
   timer = setTimeout(check, left);
 }
+// 화면의 시계나 자동 새로고침은 접속을 연장하지 않는다. 터치·키 입력·실제 강의 재생만 인정한다.
+async function renewOnActivity(current, start) {
+  if (renewing || start < retryAfter || expires - start > RENEW_WITHIN) return;
+  renewing = true;
+  retryAfter = start + 30000;
+  try {
+    const data = await tabletPost("renew", current);
+    check();
+    if (active !== current || stopped || document.hidden) return;
+    if (Number.isFinite(data.ttl) && data.ttl > 0) {
+      expires = start + data.ttl;
+      check(); // 응답이 늦게 와도 마지막 입력 시각을 바꾸지 않는다.
+    }
+  } catch (e) {
+    if (active === current && e.message === "expired") endTablet();
+    // 일시적인 통신 장애면 유효한 연결은 유지하고 다음 학습 동작에서 재시도한다.
+  } finally { renewing = false; }
+}
 function touch() {
   check();
-  if (active) { idle = Date.now() + IDLE; check(); }
+  if (!active || document.hidden) return;
+  const now = Date.now();
+  idle = now + IDLE;
+  check();
+  if (active) void renewOnActivity(active, now);
 }
 
 // 단어장도 같은 메모리만 사용한다. iframe 주소에는 이름·학생 번호·임시 키를 싣지 않는다.
@@ -190,7 +214,7 @@ export async function prepareWindow() {
     const start = Date.now();
     const data = await tabletPost("exchange",{ticket});
     if (stopped || document.hidden || readMark() !== generation || !data.id ||
-        !/^tab_[a-f0-9]{64}$/.test(data.session) || !(data.ttl > 0)) {
+        !/^tab_[a-f0-9]{64}$/.test(data.session) || !Number.isFinite(data.ttl) || data.ttl <= 0) {
       revoke(data);
       return "closed";
     }
@@ -207,7 +231,7 @@ export async function prepareWindow() {
     storage.setItem(MARK,generation);
     if (generation !== readMark()) { revoke(active); active = null; return "closed"; }
     forgetCachedLogins(storage);
-    expires = start + Math.min(data.ttl,3600000);
+    expires = start + data.ttl;
     idle = Date.now() + IDLE;
     check();
     return stopped ? "closed" : "";

@@ -70,7 +70,7 @@ async function tabletExam(){
     await c.close();
     continue;
   }
-  check((await banner.innerText()).includes("70분 시험")&&await width(p),"공용 QR에 시험보다 짧은 접속 안내");
+  check((await banner.innerText()).includes("공부하는 동안 연결 유지")&&await width(p),"공용 QR 학습 중 연장 안내");
   await p.getByText("답 입력",{exact:true}).first().click();
   check((await banner.innerText()).includes("제출하지 않은 답은 사라져요"),"답 입력 화면의 종료 안내");
   await p.getByText("← 회차 메뉴",{exact:true}).click();
@@ -166,6 +166,16 @@ async function student(){
  await idle.clock.install();
  await idle.goto(base+'?tablet='+secret()+'#'+(await issue(a)).ticket);
  await wait(idle,"사용 종료");
+ // 9분마다 입력하며 108분 학습. 두 차례 이상 서버 연장을 확인한다.
+ let renewed=0;
+ idle.on("response",r=>{if(r.url().endsWith("/tablet/renew")&&r.ok())renewed++;});
+ for(let i=1;i<=12;i++){
+   await idle.clock.fastForward(540000);
+   const reply=i%4===0?idle.waitForResponse(r=>r.url().endsWith("/tablet/renew")):null;
+   await idle.mouse.click(4,4);
+   if(reply) await (await reply).finished();
+ }
+ check(renewed===3 && (await body(idle)).includes(a.name),"108분 연속 학습 중 세 차례 연장");
  await idle.clock.fastForward(540000);
  await idle.evaluate(()=>dispatchEvent(new CustomEvent("mapl:yt-tick",{detail:{deltaSec:5}})));
  await idle.clock.fastForward(80000);
