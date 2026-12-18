@@ -1,8 +1,9 @@
-import { vocaRows, vocaPictures } from "./bookDrawer.mjs";
-import { regularTask } from "./vocaCompletion.mjs";
+import { editionFamily, vocabSelection, vocaRows, vocaPictures } from "./bookDrawer.mjs";
+import { regularTask, masterEditions } from "./vocaCompletion.mjs";
 
 // 진도 맵·강의 영상의 교재명에서 이 학생이 배우는 단어장을 추정한다. (정규 커리큘럼 연동)
 // 매칭되는 책이 하나도 없으면 전체(원장 전용 제외)를 보여준다 — 새 학생도 막히지 않게.
+export const masterIds=Object.values(masterEditions);
 const VOCA_BOOK_MATCHERS = [
   // [190차수] 26개정은 "26개정"이 같이 적혀 있을 때만. "수능 2000"만 적혀 있으면 전처럼 22개정(wm_sn). 26개정 줄이 위에 있어야 먼저 걸린다.
   { id: "wm_sn26",  re: /워(드)?\s*마(스터)?[^\n]*수능[^\n]*26\s*개정|워(드)?\s*마(스터)?[^\n]*26\s*개정[^\n]*수능/ },
@@ -32,6 +33,9 @@ const VOCA_BOOK_LABELS = {
   vocabible: { full: "보카바이블 A·B",        short: "보카바이블" },
   toeic_hk:  { full: "해커스 토익 보카",      short: "토익 보카" },   // [150차수] 단어 검색 결과 배지용
 };
+for(const [year,id] of Object.entries(masterEditions)){
+  VOCA_BOOK_LABELS[id] ??= {full:"워드마스터 수능 2000 ("+year+"개정)",short:"워마 수능"+year};
+}
 export const vocaFullLabel = (id) => (VOCA_BOOK_LABELS[id] ? VOCA_BOOK_LABELS[id].full : "");
 export const vocaShortLabel = (id) => (VOCA_BOOK_LABELS[id] ? VOCA_BOOK_LABELS[id].short : "단어장");
 export const VOCA_UNIT_WORDS = { wm_sn: "DAY", wm_sn26: "DAY", wm_basic: "DAY", wm_hi: "DAY", ve_ess: "UNIT", ve_adv: "UNIT", ve_ety: "DAY", dv_core: "DAY", dv_pro: "DAY", vocabible: "강", toeic_hk: "DAY" };   // [150차수] 보카바이블은 "강"
@@ -124,8 +128,8 @@ export function buildVocaAliasIndex(progressTree) {
     if (!names.length) return;
     let book = "";
     for (const nm of names) {
-      const m = VOCA_BOOK_MATCHERS.find(mm => mm.re.test(nm));
-      if (m) { book = m.id; break; }
+      book = vocaBookForTitle(nm);
+      if (book) break;
     }
     if (!book) return;   // 단어장이 아닌 교재(독해·구문·문법)는 건너뛴다
     names.forEach(nm => {
@@ -181,13 +185,14 @@ export function findTaskVocaRange(taskItems, aliasIndex) {
     if (hit) {
       const lecs = parseVocaLecs(hit.rest);
       // [190차수] 별칭("워마 수능")으로 22개정이 잡혔어도 줄에 "26개정"이 적혀 있으면 26개정 책으로
-      const book = (hit.book === "wm_sn" && /26\s*개정/.test(text)) ? "wm_sn26" : hit.book;
+      const book = masterIds.includes(hit.book) && /개정/.test(text) ? vocaBookForTitle(text) : hit.book;
+      if(!book)continue;
       if (lecs.length) return { book, lecs };
       continue;
     }
     if (!/단어/.test(text)) continue;
     const m = VOCA_BOOK_MATCHERS.find(mm => mm.re.test(text));
-    if (!m) continue;
+    if (!m || (masterIds.includes(m.id) && /개정/.test(text))) continue;
     const lecs = parseVocaLecs(text);
     if (!lecs.length) continue;
     return { book: m.id, lecs };
@@ -208,9 +213,9 @@ export const guessVocaBooks = (progressTree, videos) => {
     (l.nodes || []).forEach((n) => texts.push(String(n.label || n.title || n.name || "")));
   });
   (videos || []).forEach((v) => texts.push(String(v.subject || v.bookName || "")));
-  // 같은 줄에 26개정이 있으면 22개정까지 열지 않는다. 두 줄로 배정한 경우는 두 권이다.
+  // 같은 줄에 26개정이 있으면 22개정까지 열지 않는다. 여러 판이 추정되면 아래에서 실제 배정으로 좁힌다.
   const found = new Set(texts.map(vocaBookForTitle));
-  return VOCA_BOOK_MATCHERS.filter(m => found.has(m.id)).map(m => m.id);
+  return [...new Set([...masterIds].reverse().concat(VOCA_BOOK_MATCHERS.map(m=>m.id)))].filter(id=>found.has(id));
 };
 
 export function vocaBookForTitle(name) {
@@ -221,10 +226,28 @@ export function vocaBookForTitle(name) {
     // 숙제의 연도 표기와 맞춘다. 제목의 2000은 판본 연도가 아니다.
     const editions = text.replace(/2000/g, " ").matchAll(/20(\d{2})(?!\d)|(\d{2})\s*(?:(?:년(?:도)?\s*)?개정|년판)/g);
     const years = new Set(Array.from(editions, m => m[1] || m[2]));
-    if (years.size > 1 || (years.size && !years.has("22") && !years.has("26"))) return "";
-    return years.has("26") ? "wm_sn26" : "wm_sn";
+    return years.size>1 ? "" : masterEditions[[...years][0]||22] || "";
   }
   return VOCA_BOOK_MATCHERS.find(m => m.re.test(text))?.id || "";
+}
+
+export const familyOfId=id=>editionFamily(vocaFullLabel(id));
+export function assignedEditions(student,drawer,progressTree) {
+  const rows=vocaRows(student,progressTree,[],drawer);
+  // 진도표는 예전 묶음에서만 사용한다. 새 배정과 다른 옛 영상은 배정 근거가 아니다.
+  const map=vocabSelection(student,drawer).families;
+  for(const row of rows){
+    const family=editionFamily(row.name);
+    if(family&&!map.has(family))map.set(family,row);
+  }
+  return new Map([...map].map(([family,row])=>[family,vocaBookForTitle(row.name)]));
+}
+export function activeTask(task,editions) {
+  const family=familyOfId(task?.book);
+  if(!family||!editions.has(family))return task;
+  const book=editions.get(family);
+  if(!book)return null;
+  return book===task.book?task:{...task,book};
 }
 
 export function studentShelf({student, studentVideos = [], drawer, progressTree, taskVoca, vocaExtraBook}) {
@@ -237,7 +260,7 @@ export function studentShelf({student, studentVideos = [], drawer, progressTree,
   // 같은 교재의 옛 영상 제목은 새 배정이 아니다. ID 없는 강의와 별도 배정은 유지한다.
   const legacy = studentVideos.filter(v => v.areaId !== "vocab" || v.bookId == null ||
     !rows.some(row => String(row.bookId) === String(v.bookId) && vocaBookForTitle(row.name)));
-  const ids = guessVocaBooks(tree, legacy);
+  let ids = guessVocaBooks(tree, legacy);
   // 보카바이블은 실제 배정 또는 iframe의 회독 조건으로만 열린다. 검색은 배정이 아니다.
   if (scoped && rows.some(row => assigned.some(id => String(id) === String(row.bookId)) &&
       vocaBookForTitle(row.name) === "vocabible")) ids.push("vocabible");
@@ -248,6 +271,14 @@ export function studentShelf({student, studentVideos = [], drawer, progressTree,
     // 제목을 아직 해석하지 못한 배정도 빈 books(전체 공개)로 넓히지 않는다.
     if (!ids.length) ids.push("toeic_hk");
   }
+  const editions=assignedEditions(student,drawer,progressTree);
+  // 배정 없는 옛 링크도 숙제, 검색, 진도표 순서로 한 판만 연다.
+  for(const id of [taskVoca?.book,vocaExtraBook,...ids]){
+    const family=familyOfId(id);
+    if(family&&!editions.has(family))editions.set(family,id);
+  }
+  ids=ids.filter(id=>!familyOfId(id)||editions.get(familyOfId(id))===id);
+  if(!ids.length&&scoped)ids.push("toeic_hk");
   const allowed = ids.length ? ids : VOCA_BOOK_MATCHERS.map(m => m.id);
   return { ids, pictures: vocaPictures(rows, allowed, vocaFullLabel, vocaBookForTitle) };
 }

@@ -8,18 +8,22 @@ const books = [
   ["dv_core", /더블보카(?:core|코어)/i, 40],
   ["dv_pro", /더블보카(?:pro|프로)/i, 40],
 ];
-const limits = Object.fromEntries([...books.map(([id,,max]) => [id,max]), ["wm_sn",50], ["wm_sn26",50]]);
+// 실제 단어 파일과 숙제 범위를 확인한 판만 등록한다. 제목 연도만으로 미출간 교재를 열지 않는다.
+export const masterEditions = {22:"wm_sn",26:"wm_sn26"};
+const limits = Object.fromEntries([...books.map(([id,,max]) => [id,max]), ...Object.values(masterEditions).map(id=>[id,50])]);
 const compact = t => String(t || "").toLowerCase().replace(/[\s_./·ㆍ・()（）\[\]\-‐–—]+/g,"");
-const edition = /(?:20)?(22|26)\s*(?:년(?:도)?)?\s*(?:개정판?|년판)|\b20(22|26)(?:년(?:도)?)?(?!\d)/gi;
+const edition = /(?<!\d)(?:20)?((?!00)\d{2})\s*(?:년(?:도)?)?\s*(?:개정판?|년판)|\b20((?!00)\d{2})(?:년(?:도)?)?(?!\d)/gi;
 const appLine = /앱\s*단어/;
 function bookOf(text) {
   const name = compact(text);
   if (/예문|exam/i.test(name)) return null;
   const ids = books.filter(([,re])=>re.test(name)).map(([id])=>id);
   if (/(?:워드마스터|워마|위마|wordmaster).*?(?:수능|2000)|수능2000/.test(name)) {
-    const years = new Set(Array.from(text.matchAll(edition), m=>m[1]||m[2]));
+    const years = new Set(Array.from(text.replace(/2000/g," ").matchAll(edition), m=>m[1]||m[2]));
     if (years.size>1) return null;
-    ids.push(years.has("26") ? "wm_sn26" : "wm_sn");
+    const id=masterEditions[[...years][0]||22];
+    if(!id)return null;
+    ids.push(id);
   }
   return ids.length===1 ? ids[0] : null;
 }
@@ -73,7 +77,9 @@ export function matchesVocaTask(rec,task) {
   if (!rec || !task || (rec.k!=null && rec.k!=="test") || !rec.b) return false;
   // 내신 교과서의 과 → 유닛 변환은 마플보카가 학교표로 처리한다. 정규판 도장을 내신과 섞지 않는다.
   if (task.ns) return !Object.hasOwn(limits,rec.b);
-  if (rec.b!==task.book || !Object.hasOwn(limits,task.book)) return false;
+  // 교체 전 투두와 실제 응시 판이 다를 때만 서버가 assignedAs를 함께 남긴다.
+  const transferred=rec.assignedAs===task.book && [rec.b,task.book].every(id=>/^wm_sn(?:\d{2})?$/.test(id));
+  if ((!transferred && rec.b!==task.book) || !Object.hasOwn(limits,task.book)) return false;
   const a=normalized(task.lecs,limits[task.book]), b=normalized(rec.l,limits[task.book]);
   return !!a && !!b && a.length===b.length && a.every((v,i)=>v===b[i]);
 }

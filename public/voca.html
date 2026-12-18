@@ -1117,12 +1117,15 @@ const progUrl = () => STU
   ? `${STU.api}/voca/progress?id=${encodeURIComponent(STU.id)}&t=${encodeURIComponent(STU.t)}`
   : syncBase() + '/progress';
 const progHeaders = () => STU ? {} : { 'X-Token': CFG.token };
+let progressRevision = null;
 async function pullServer(){
   if (!syncOn()) return null;
   try{
-    const r = await fetch(progUrl(), { headers: progHeaders() });
+    const r = await fetch(progUrl(), { headers: progHeaders(), signal:AbortSignal.timeout(15000) });
     if (!r.ok) return { err: r.status };
-    return { data: await r.json() };
+    const data = await r.json();
+    progressRevision = r.headers.get('X-Voca-Revision');
+    return { data };
   }catch(e){ return { err: 'network' }; }
 }
 /* ───────── [172차수] 서버 기록을 덮어쓰지 않고 "합치기" ─────────
@@ -1192,13 +1195,14 @@ function mergeRoot(a, b){                            // a = 이 기기의 ROOT(�
     mergeLayer(la, rb);
     if (isObj(rbh)){ if (!isObj(la.bh)) la.bh = newLayerState(); mergeLayer(la.bh, rbh); }
   }
+  if (isObj(b.editions) && (!a.editions || Number(b.ts)>Number(a.ts))) a.editions = {...b.editions};
   if (isObj(b.bossSeen)){ if (!isObj(a.bossSeen)) a.bossSeen = {}; for (const k in b.bossSeen) if (b.bossSeen[k]) a.bossSeen[k] = b.bossSeen[k]; }
   for (const k in b) if (!(k in a)) a[k] = b[k];     // 이 기기에 없는 칸은 서버 것을 받는다
 }
 /* 서버에서 받은 기록(remote)과 맞춘다. 돌려주는 값: 'same'(서버가 내가 아는 그대로) · 'adopt'(서버 것을 그대로 받음) · 'merge'(합침 → 올려야 함) */
 function reconcileWith(remote){
   const rts = Number(remote && remote.ts) || 0;
-  if (BASE_TS !== null && rts === BASE_TS) return 'same';
+  if (BASE_TS !== null && rts === BASE_TS && (rts || !remote?.books)) return 'same';
   const m = migrateRoot(remote);
   const localDirty = BASE_TS === null ? !!(ROOT.ts) : (Number(ROOT.ts) || 0) !== BASE_TS;   // 이 기기에 아직 서버로 못 올린 변경이 있나
   setBase(rts);
@@ -1229,19 +1233,26 @@ function pushServer(immediate){
     try{
       if (SYNC_CHECK || Date.now() - SYNC_CHECK_AT > 60000){
         const g = await pullServer();
-        if (!g || g.err || !g.data){ updateSyncStat('err', (g && g.err === 'network') ? '오프라인' : (g && g.err)); return; }   // 서버 기록을 못 봤으면 올리지 않는다
+        if (!g || g.err || (!STU && !g.data)){ updateSyncStat('err', (g && g.err === 'network') ? '오프라인' : (g && g.err)); return; }   // 서버 기록을 못 봤으면 올리지 않는다
         SYNC_CHECK = false; SYNC_CHECK_AT = Date.now();
         afterReconcile(reconcileWith(g.data));
       }
       const sentTs = Number(ROOT.ts) || 0;
       if (BASE_TS !== null && sentTs === BASE_TS){ updateSyncStat('ok'); return; }   // 올릴 것이 없다
-      const r = await fetch(progUrl(), {
+      const target = STU && progressRevision ? progUrl() + '&rev=' + encodeURIComponent(progressRevision) : progUrl();
+      const r = await fetch(target, {
         method: 'PUT',
         headers: { ...progHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify(ROOT),
       });
-      if (r.ok){ setBase(sentTs); CFG.last = Date.now(); cfgSave(); updateSyncStat('ok'); }
-      else updateSyncStat('err', r.status);
+      if (r.ok){
+        progressRevision = r.headers.get('X-Voca-Revision');
+        setBase(sentTs); CFG.last = Date.now(); cfgSave(); updateSyncStat('ok'); }
+      else {
+        SYNC_CHECK = true;
+        if (r.status===409 && !immediate) pushServer(true);
+        updateSyncStat('err',r.status);
+      }
     }catch(e){ updateSyncStat('err', '오프라인'); }
     finally{
       _pushBusy = false;
@@ -1277,8 +1288,8 @@ const DATA_BASE = '';   // 예: 'https://maple-sync.____.workers.dev/files/voca'
 const BOOKS = [
   { id:'vocabible', title:'보카바이블 A·B',        sub:'편입 대비',   unit:'강',   priv:true },  // priv: 히든보스 — 하이스트 2회독 완주로 해금(마스터 홈은 항상 표시)
   { id:'wm_basic',  title:'워드마스터 고등 Basic', sub:'예비고~고1',  unit:'DAY' },
-  { id:'wm_sn',     title:'워드마스터 수능 2000 (22개정)', sub:'고2~고3', unit:'DAY' },   // [11-28] 22개정 판. 26개정 판은 나중에 새 책(새 id)으로 따로 넣는다
-  { id:'wm_sn26',   title:'워드마스터 수능 2000 (26개정)', sub:'고2~고3', unit:'DAY' },   // [11-28] 26개정 판 — 22개정(wm_sn)과 기록이 따로인 새 책
+  { id:'wm_sn',     title:'워드마스터 수능 2000 (22개정)', sub:'고2~고3', unit:'DAY' },   // 기존 22개정 ID 유지
+  { id:'wm_sn26',   title:'워드마스터 수능 2000 (26개정)', sub:'고2~고3', unit:'DAY' },   // 개정판마다 단어 파일 ID는 구분하고, 진도는 inheritVoca에서 이어받는다
   { id:'wm_hi',     title:'워드마스터 하이스트',   sub:'고3 심화',    unit:'DAY' },
   { id:'ve_ess',    title:'어휘끝 중학 필수',      sub:'중1~중2',     unit:'UNIT' },
   { id:'ve_adv',    title:'어휘끝 중학 고난도',    sub:'중2~중3',     unit:'UNIT' },
@@ -1642,6 +1653,8 @@ function shelfStates(){
     if (!stu){ st[b.id] = 'normal'; continue; }             // 원장·마스터: 전부 표시(현행)
     if (b.ns){ st[b.id] = 'normal'; continue; }             // [내신 2차수] 내 학교·이번 범위로 이미 걸러진 책
     if (b.id === 'vocabible'){ st[b.id] = 'hide'; continue; }   // 아래에서 재결정
+    if (!IS_TEACHER_VOCA && !STU.books.length && editionGroup(b) &&
+        BOOKS.find(x=>editionGroup(x)===editionGroup(b))?.id!==b.id){ st[b.id]='hide'; continue; }
     if (STU.books.length && !STU.books.includes(b.id)){ st[b.id] = 'hide'; continue; }
     st[b.id] = 'normal';
   }
@@ -2008,12 +2021,99 @@ async function _loadBookData(b){
     if (timer) clearTimeout(timer);
   }
 }
+// 개정판 인계 시작. 책의 순번과 뜻의 sid는 판마다 달라 반드시 내용으로 다시 찾는다.
+const editionGroup = b => {
+  if (!b || b.ns || b.owner) return '';
+  if (b.editionGroup) return b.editionGroup;
+  if (/^wm_sn(?:\d{2})?$/.test(b.id)) return 'wm_sn';
+  const title = String(b.title || '').normalize('NFKC').toLowerCase().replace(/[\s_.·()（）[\]–—-]+/g,'');
+  const stem = title.replace(/(?:20)?\d{2}(?:(?:년도?)?개정판?|년판)/g,'');
+  return stem !== title ? stem : '';
+};
+function projectEdition(old, from, to, bh) {
+  const clean = x => String(x || '').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+  const index = list => {
+    const byWord = new Map();
+    for (const w of list){
+      if (!!w.k !== bh) continue;
+      const key = clean(w.w);
+      if (key) byWord.set(key, byWord.has(key) ? null : w);
+    }
+    return byWord;
+  };
+  const target = index(to);
+  const mapped = { round:old.round, crowns:old.crowns, cg:{...old.cg}, rs:old.rs,
+    hwDates:{...old.hwDates}, hwAsk:{}, words:{} };
+  for (const [name,a] of index(from)){
+    const b = target.get(name);
+    if (!a || !b) continue;
+    const p = old.words?.[a.id], ask = old.hwAsk?.[a.id];
+    if (!p && !ask) continue;
+    const u = {};
+    let common = false;
+    for (const sense of a.senses || []){
+      const meanings = new Set((sense.m || []).map(clean).filter(Boolean));
+      const matches = (b.senses || []).filter(t => (t.m || []).some(m => meanings.has(clean(m))));
+      if (!matches.length) continue;
+      common = true;
+      if (matches.length === 1 && p?.u?.[sense.sid] != null) {
+        const sid = matches[0].sid;
+        u[sid] = numMax(u[sid],p.u[sense.sid]);
+      }
+    }
+    if (!common) continue;
+    if (p) mapped.words[b.id] = {...p, r:{...p.r}, u};
+    if (ask) mapped.hwAsk[b.id] = ask;
+  }
+  return mapped;
+}
+function inheritLayer(dst,source,from,to,bh,returning) {
+  if (!source) return;
+  const mapped = projectEdition(source,from,to,bh);
+  const reset = Number(dst.rs) || 0;
+  mergeLayer(dst,mapped);
+  if (reset > (Number(source.rs) || 0)) return;
+  for (const [id,word] of Object.entries(mapped.words)){
+    const current = dst.words[id];
+    if (!current) continue;
+    for (const flag of ['s','x']){
+      if (returning) current[flag] = word[flag] || 0;
+      else if (word[flag]) current[flag] = word[flag];
+    }
+  }
+}
+async function inheritVoca(b,list){
+  const family = editionGroup(b);
+  if (!family || !STU || STU.master || IS_TEACHER_VOCA || PICKMODE || !STU.books.includes(b.id)) return false;
+  const prior = ROOT.editions?.[family];
+  if (prior === b.id) return false;
+  const others = BOOKS.filter(x => x.id !== b.id && editionGroup(x) === family && ROOT.books[x.id]);
+  // 레거시에서는 두 판 모두 읽고 이후에는 마지막에 실제 공부한 판만 합친다.
+  const sources = prior && others.some(x=>x.id===prior) ? others.filter(x=>x.id===prior) : others;
+  const pairs = [];
+  for (const old of sources) pairs.push([old, await loadBookData(old)]);
+  const next = ROOT.books[b.id] || newBookState();
+  for (const [old,from] of pairs){
+    const src = ROOT.books[old.id];
+    if (!src) continue;
+    inheritLayer(next,src,from,list,false,!!prior);
+    inheritLayer(layerState(next,'bh'),src.bh,from,list,true,!!prior);
+  }
+  ROOT.books[b.id] = next;
+  ROOT.editions = {...ROOT.editions,[family]:b.id};
+  return true;
+}
+// 개정판 인계 끝
+
 async function openBook(id){
   const b = BOOKS.find(x => x.id === id);
   if (!b) return;
   let list;
   try { list = await loadBookData(b); }
   catch(e){ toast('단어 데이터를 불러오지 못했어요 — 인터넷 연결과 주소를 확인하세요'); return; }
+  let carried = false;
+  try { carried = await inheritVoca(b,list); }
+  catch(e){ toast('이전 판 기록을 확인할 수 없어요. 연결을 확인하고 다시 열어 주세요.'); return; }
   BOOK = b;
   if (b.ns) nsPointTo(b.id, null);                  // [128차수] 내신 책 — 이 책이 보이는 보기로 맞춘다(이미 맞으면 그대로)
   lecListExpanded = false;                          // [107차수] 새 책은 단원 목록을 접힌 상태(10칸)로
@@ -2021,7 +2121,7 @@ async function openBook(id){
   BOOKST = (ROOT.books[b.id] ||= newBookState());
   ALL = list || [];
   setLayer('main');                                // 책을 열 때는 언제나 일반 모드로 시작
-  if (S.total !== roundPool().length){ S.total = roundPool().length; store.save(); }
+  if (carried || S.total !== roundPool().length){ S.total = roundPool().length; store.save(); }
   $('#brandSub').textContent = b.title;
   if (PICKMODE){ renderHome(); await enterPick(); return; }   // [0818 4차수] 선별 탭: 홈을 건너뛰고 바로 유닛 목록
   renderHome(); show('home');
@@ -3245,7 +3345,7 @@ async function sendHwRecord(rec){
   try{
     const u = `${STU.api}/voca/hw-clear?id=${encodeURIComponent(STU.id)}&t=${encodeURIComponent(STU.t)}`;
     const r = await fetch(u, { method:'POST', keepalive: true, headers:{ 'Content-Type':'application/json' },   // [172차수] keepalive = 화면을 닫아도 보내던 것은 끝까지 보낸다
-      body: JSON.stringify({ date: rec.date, book: rec.book, lecs: rec.lecs, n: rec.n, w: rec.w,
+      body: JSON.stringify({ date: rec.date, book: rec.book, assignedAs: rec.assignedAs, lecs: rec.lecs, n: rec.n, w: rec.w,
         deadline: rec.deadline || undefined, doneAt: rec.doneAt || undefined }) });
     const j = await r.json().catch(() => null);
     // [176차수] rejected = 서버가 "이 기록은 못 받는다"고 분명히 답함(400대). 인터넷 문제(fail만)와 구분해서, 다시 보내기 때 이 한 건이 뒤의 것들을 막지 않게 한다.
@@ -3370,7 +3470,7 @@ async function startHwSession(req){
   const words = buildHwWords(lecs, date);   // [0818 회전 3차수] 어떤 단어의 몇 번째 뜻을 낼지(HWSI)도 여기서 정해진다
   if (!words.length){ toast('오늘 숙제 범위의 단어를 찾지 못했어요'); renderHome(); show('home'); return; }
   const orderSeed = `${date}|${STU ? STU.id : ''}|order`;
-  HW = { date, deadline: req.deadline ? String(req.deadline) : '', book: BOOK.id, lecs, total: words.length,
+  HW = { date, deadline: req.deadline ? String(req.deadline) : '', book: BOOK.id, assignedAs:req.assignedAs, lecs, total: words.length,
     rec: words.map(w => ({ id: w.id, lec: w.lec })),      // [0818 회전 2차수] 완료 때 기록할 "이번에 본 단어" 목록
     words, orderSeed };                                   // [찍기 방지 08-30] 처음부터 다시 풀 때 쓸 재료
   hwWrong = 0; hwFirstWrong = 0; hwRedo = 0;
@@ -3439,7 +3539,7 @@ async function finishHw(){
   openModal('#mHwDone');
   // [0818 도장 1차수] 보낼 내용을 한 뭉치로 — 실패하면 이 뭉치를 그대로 폰에 적어둔다
   // [176차수] r(처음부터 다시 푼 횟수)은 이 폰의 완료 창에만 쓴다 — 서버로는 보내지 않기로 했다(원장 결정 11-12).
-  const rec = { date: hw.date, book: hw.book, lecs: hw.lecs, n: hw.total, w: hwWrong, r: hwRedo,
+  const rec = { date: hw.date, book: hw.book, assignedAs: hw.assignedAs, lecs: hw.lecs, n: hw.total, w: hwWrong, r: hwRedo,
     deadline: hw.deadline || '', doneAt: new Date().toISOString() };
   const base = `총 ${hw.total}단어 · 틀린 횟수 ${hwWrong}번` + (hwRedo ? ` · 처음부터 다시 ${hwRedo}번.` : '.');
   // [172차수] 보내기 "전에" 폰에 먼저 적어 둔다. 전에는 실패한 뒤에만 적어서, 보내는 도중 앱을 닫으면 도장이 영영 사라졌다.
@@ -3810,6 +3910,8 @@ function tryOpenLastBook(){
   if (BOOK) return;                                   // 이미 책이 열려 있으면 건드리지 않음
   let id = '';
   id = lastBookGet();
+  const family=editionGroup(BOOKS.find(x=>x.id===id));
+  if (STU && !STU.master && family) id = BOOKS.find(x=>STU.books.includes(x.id)&&editionGroup(x)===family)?.id || id;
   if (!id) return;
   const b = BOOKS.find(x => x.id === id);
   if (!b) return;
@@ -3892,7 +3994,7 @@ window.addEventListener('message', (e) => {
   if (!d || typeof d !== 'object') return;
   if (d.type === 'maplVocaOpenLast'){ OPEN_LAST_PENDING = true; tryOpenLastBook(); return; }
   if (d.type === 'maplVocaOpenTask'){ OPEN_TASK_PENDING = { book: d.book, lecs: d.lecs }; tryOpenTaskBook(); return; }
-  if (d.type === 'maplVocaHwTask'){ OPEN_HW_PENDING = { book: d.book, lecs: d.lecs, ns: d.ns, lessons: d.lessons, date: d.date, deadline: d.deadline }; tryOpenHwBook(); return; }   // [숙제 3차수 · 내신 4차수]
+  if (d.type === 'maplVocaHwTask'){ OPEN_HW_PENDING = { book: d.book, assignedAs: d.assignedAs, lecs: d.lecs, ns: d.ns, lessons: d.lessons, date: d.date, deadline: d.deadline }; tryOpenHwBook(); return; }   // [숙제 3차수 · 내신 4차수]
   if (d.type !== 'maplVis') return;
   EMB = true;
   VIS = { top: Math.max(0, d.top | 0), h: Math.max(200, d.h | 0) };
@@ -4121,18 +4223,24 @@ async function prefetchBooks(){
   if (await checkWithdrawnAndBlock()) return;
   await cfgLoad();
   const saved = await store.load();
+  if (!saved && STU) BASE_TS = null;
   const m = migrateRoot(saved);                 // 옛 단일 형식이면 books.vocabible 로 자동 이전
   if (m) ROOT = Object.assign({ v:3, auto:false, books:{} }, m);
   applyStudentMode();
   await loadBookIndex();                        // 완성된 책만 책장에 올리기
   await Promise.all([loadNaesin(), loadNsIndex()]);   // [내신 2차수] 내 학교 시험범위 단어책 · [128차수] 올린 내신 묶음 목록
   renderShelf(); show('shelf');
-  SHELF_READY = true; tryOpenTodayPick(); tryOpenLastBook(); tryOpenTaskBook(); tryOpenHwBook();        // [0812] 홈 카드 "바로 열기" 신호가 먼저 와 있었으면 지금 연다 · [87차수] 선별 오늘 책이 맨 먼저
+  // 교체 직후에는 서버 기록과 대조하기 전에 빈 판을 열지 않는다.
+  const waitForRecords = STU && !STU.master && !IS_TEACHER_VOCA && BOOKS.some(b=>editionGroup(b)&&STU.books.includes(b.id));
+  const ready = () => { SHELF_READY = true; tryOpenTodayPick(); tryOpenLastBook(); tryOpenTaskBook(); tryOpenHwBook(); };
+  if (!waitForRecords) ready();        // [0812] 홈 카드 "바로 열기" 신호가 먼저 와 있었으면 지금 연다 · [87차수] 선별 오늘 책이 맨 먼저
   setTimeout(prefetchBooks, 1500);              // [0818] 화면이 다 뜬 뒤에 조용히 미리 받기
   setTimeout(hwPendFlush, 2500);                // [0818 도장 2차수] 폰에 남은 완료 도장이 있으면 조용히 재전송
+  if (waitForRecords) scr.shelf.inert = true;
+  try {
   if (syncOn()){
     const r = await pullServer();
-    if (r && !r.err && r.data){
+    if (r && !r.err && (r.data || STU)){
       if (STU && STU.ro){                             // [171차수] 보기 전용: 이 기기에 남은 것 말고 항상 서버의 학생 기록을 보여 준다
         const m = migrateRoot(r.data);
         if (m){ ROOT = Object.assign({ v:3, auto:false, books:{} }, m); rerender(); }
@@ -4146,6 +4254,9 @@ async function prefetchBooks(){
         else { CFG.last = Date.now(); cfgSave(); }
       }
     }
+  }
+  } finally {
+    if (waitForRecords){ scr.shelf.inert = false; ready(); }
   }
 })();
 </script>

@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {IS_STAFF_VIEW} from "../../core/auth.jsx";
 import {shelfFor,shelves} from "../../domain/bookShelves.mjs";
-import {pictures,lectureBooks} from "../../domain/bookDrawer.mjs";
+import {pictures,lectureBooks,vocabSelection} from "../../domain/bookDrawer.mjs";
 import {vocaBookForTitle} from "../../domain/voca.jsx";
 import {MotherSheet} from "./MotherSheet.jsx";
 import "./books.css";
@@ -9,9 +9,10 @@ import "./books.css";
 const labels=Object.fromEntries(shelves);
 function mine(C){
   const rows=[],seen=new Set();
+  const vocabIds=vocabSelection(C.student,C.drawer).ids;
   for(const row of C.drawer){
     const {areaId,bookId,name}=row, key=areaId+"::"+bookId;
-    const ids=C.student.assignedBooks?.[areaId];
+    const ids=areaId==="vocab"?vocabIds:C.student.assignedBooks?.[areaId];
     if(!Array.isArray(ids)||!ids.some(id=>String(id)===String(bookId))||seen.has(key))continue;
     seen.add(key);
     const shelf=shelfFor(areaId,name);

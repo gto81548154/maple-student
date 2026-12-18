@@ -71,7 +71,7 @@ export function VocaFrame({ title, src, pictures, topOffset = 60, openLast = fal
         setH(Math.max(360, Math.ceil(d.h))); queueVis();
         if (hwTaskRef.current) {                                       // [숙제 5차수] 숙제 신호가 최우선
           const req = hwTaskRef.current; hwTaskRef.current = null;      // 두 번 보내지 않기
-          try { el.contentWindow.postMessage({ type: "maplVocaHwTask", book: req.book, lecs: req.lecs, ns: req.ns, lessons: req.lessons, date: req.date, deadline: req.deadline }, "*"); } catch (e) {}
+          try { el.contentWindow.postMessage({ type: "maplVocaHwTask", book: req.book, assignedAs: req.assignedAs, lecs: req.lecs, ns: req.ns, lessons: req.lessons, date: req.date, deadline: req.deadline }, "*"); } catch (e) {}
           if (hwTaskDoneRef.current) hwTaskDoneRef.current();
         } else if (openTaskRef.current) {
           const req = openTaskRef.current; openTaskRef.current = null;   // 두 번 보내지 않기

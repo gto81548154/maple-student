@@ -2,7 +2,7 @@ import { IS_STAFF_VIEW } from "../core/auth.jsx";
 import { HOLIDAYS } from "../data/holidays.jsx";
 import { academyHour24, attEntryForDay } from "../domain/attendance.jsx";
 import { fmtDateShort, isToday } from "../domain/time.jsx";
-import { buildVocaAliasIndex, findTaskVocaRange } from "../domain/voca.jsx";
+import { activeTask, assignedEditions, buildVocaAliasIndex, findTaskVocaRange } from "../domain/voca.jsx";
 import { computeVocabReviewWarning } from "../domain/vocabTest.jsx";
 
 // [121차수] 강의 목록·오답 경고·앱 단어 숙제 값 계산과 [단어 숙제 TEST 시작] — App.jsx에서 그대로 옮김. 훅이 아니라 보통 함수.
@@ -17,7 +17,8 @@ export function computeVocaView(D) {
   // [0813] 오늘 숙제에 적힌 단어장 범위 — 홈 "수업 단어 공부" 카드와 단어장 탭 books 목록에 쓴다
   // [0814] 원장앱 교재명·별칭 표(진도 맵에서 뽑음)를 같이 넘긴다 — 새 훅 없이 그때그때 계산(교재 수십 개라 가볍다)
   const vocaAliasIndex = buildVocaAliasIndex(progressTree);
-  const taskVoca = findTaskVocaRange(stepGroups.flatMap(s => s.items), vocaAliasIndex);
+  const originalTask = findTaskVocaRange(stepGroups.flatMap(s => s.items), vocaAliasIndex);
+  const taskVoca = activeTask(originalTask,assignedEditions(student,D.drawer,progressTree));
   // [108차수 · 검토 4번] 단어 숙제 통과 문구 — 보고 있는 숙제 날짜(activeDate)가 오늘이 아니면 그 날짜를 적는다. 홈 단어 줄·단어 탭 안내가 같이 쓴다.
   const vocaPassLabel = isToday(activeDate) ? "오늘 단어 숙제 통과" : `${fmtDateShort(activeDate)} 단어 숙제 통과`;
   // [0825 5차수] 숙제 TEST 바로 시작 — 예전 홈 2번 카드 안에 있던 코드를 밖으로 꺼내 단어 탭과 같이 쓴다.
@@ -43,8 +44,8 @@ export function computeVocaView(D) {
     } catch (e) { deadline = ""; }
     setVocaHwTask(taskVoca.ns
       ? { ns: true, lessons: taskVoca.lessons, date: activeDate, deadline }   // [내신 4차수]
-      : { book: taskVoca.book, lecs: taskVoca.lecs, date: activeDate, deadline });
+      : { book: taskVoca.book, assignedAs: originalTask?.book, lecs: taskVoca.lecs, date: activeDate, deadline });
     return true;
   };
-  return { hasVocabWrong, startVocaHwTest, studentVideos, taskVoca, vocaPassLabel, vocabWarn };
+  return { hasVocabWrong, startVocaHwTest, studentVideos, originalTask, taskVoca, vocaPassLabel, vocabWarn };
 }

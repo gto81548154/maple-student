@@ -14,14 +14,14 @@ const row={areaId:"vocab",bookId:"x",name,stage:5,coverThumb:photo};
 const cfg={student:{assignedBooks:{vocab:["x"]}},drawer:[row]};
 const pics=name=>bookPictures({name},"독해");
 
-test("같은 ID의 옛 강의명으로 다른 판을 열지 않고 실제 다른 ID·숙제·검색은 보존한다",()=>{
+test("같은 ID의 옛 강의명으로 다른 판을 열지 않고 지난 판의 영상·숙제·검색으로도 배정이 뒤집히지 않는다",()=>{
   const old={areaId:"vocab",bookId:"x",subject:"워마 수능 22개정"};
   const mine={...cfg,studentVideos:[old]};
   assert.deepEqual(studentShelf(mine).ids,["wm_sn26"]);
-  assert.deepEqual(studentShelf({...mine,studentVideos:[{...old,bookId:"y"}]}).ids,["wm_sn26","wm_sn"]);
-  assert.deepEqual(studentShelf({...mine,taskVoca:{book:"wm_sn"},vocaExtraBook:"dv_core"}).ids,["wm_sn26","wm_sn","dv_core"]);
+  assert.deepEqual(studentShelf({...mine,studentVideos:[{...old,bookId:"y"}]}).ids,["wm_sn26"]);
+  assert.deepEqual(studentShelf({...mine,taskVoca:{book:"wm_sn"},vocaExtraBook:"dv_core"}).ids,["wm_sn26","dv_core"]);
   assert.deepEqual(studentShelf({...mine,drawer:[]}).ids,["wm_sn"]);
-  assert.deepEqual(studentShelf({...mine,studentVideos:[{subject:old.subject}]}).ids,["wm_sn26","wm_sn"]);
+  assert.deepEqual(studentShelf({...mine,studentVideos:[{subject:old.subject}]}).ids,["wm_sn26"]);
 });
 
 test("옛 교재명과 연도 표기는 숙제와 같은 워드마스터 판본으로 연결한다",()=>{

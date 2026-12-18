@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { VOCA_TAB_ENABLED, WORKER_ORIGIN } from "../../core/config.jsx";
 import { getWordIndex, startWordIndex, subscribeWordIndex } from "../../core/wordIndex.jsx";
 import { getNaesinVocaParams } from "../../domain/examRange.jsx";
-import { guessVocaBooks } from "../../domain/voca.jsx";
+import { assignedEditions, familyOfId, studentShelf } from "../../domain/voca.jsx";
 import { groupHitsByMean, matchRange, naverDictUrl, pushRecentWord, readRecentWords, searchWords } from "../../domain/wordSearch.jsx";
 import { useWordVoice } from "../../ui/useWordVoice.jsx";
 import { TAP, UI } from "../../theme/tokens.jsx";
@@ -14,7 +14,7 @@ import { TAP, UI } from "../../theme/tokens.jsx";
 const GREEN = UI.okFg, GREEN_BG = UI.okBg, PURPLE = "#5B3FB8", PURPLE_BG = "#EFEAFB";
 const chip = (ns) => ({ display: "inline-block", fontSize: 12, fontWeight: 800, padding: "3px 8px", borderRadius: 7, background: ns ? PURPLE_BG : GREEN_BG, color: ns ? PURPLE : GREEN, whiteSpace: "nowrap" });
 
-export function WordSearch({ student, studentId, examRanges, examDdays, progressTree, studentVideos, goTab }) {
+export function WordSearch({ drawer, student, studentId, examRanges, examDdays, progressTree, studentVideos, goTab }) {
   const { speak, stopVoice, speechNote } = useWordVoice();
   const idx = useSyncExternalStore(subscribeWordIndex, getWordIndex);
   const [q, setQ] = useState("");
@@ -27,7 +27,9 @@ export function WordSearch({ student, studentId, examRanges, examDdays, progress
 
   // 받아 올 범위 — 단어 탭(마플보카)에 넘기는 값과 같은 계산을 쓴다.
   const nsp = getNaesinVocaParams(student, examRanges, examDdays);
-  const myBooks = guessVocaBooks(progressTree, studentVideos);
+  const myBooks = studentShelf({student,drawer,progressTree,studentVideos}).ids;
+  const editions=assignedEditions(student,drawer,progressTree);
+  const canOpen=id=>!editions.has(familyOfId(id))||editions.get(familyOfId(id))===id;
   const spec = { origin: WORKER_ORIGIN, sc: nsp.sc, nsl: nsp.nsl, year: nsp.year || 0, exam: nsp.exam || "", firstBooks: myBooks };
   const specKey = `${nsp.sc}|${nsp.nsl.join(",")}|${nsp.year || ""}|${nsp.exam || ""}`;
   const startedRef = useRef(false);
@@ -167,7 +169,7 @@ export function WordSearch({ student, studentId, examRanges, examDdays, progress
                 {g.hits.map((h) => (
                   <div key={h.srcId + "-" + h.lec} style={{ display: "flex", alignItems: "center", gap: 10, borderTop: `1px solid ${UI.line}`, padding: "6px 0", minHeight: TAP }}>
                     <div style={{ flex: 1, minWidth: 0 }}><span style={chip(h.ns)}>{h.label}</span></div>
-                    {VOCA_TAB_ENABLED && (
+                    {VOCA_TAB_ENABLED && canOpen(h.srcId) && (
                       <button type="button" onClick={() => openBook(h)} aria-label={`${h.label} 단어장 열기`}
                         style={{ flexShrink: 0, border: `1.5px solid ${GREEN}`, background: "#fff", color: GREEN, borderRadius: 10, padding: "0 13px", minHeight: TAP, fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>단어장 열기</button>
                     )}

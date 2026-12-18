@@ -108,7 +108,7 @@ export function renderHomeTab(C) {
               </div>
 
               {/* ② 단어 검색 */}
-              <WordSearch student={student} studentId={studentId} examRanges={C.examRanges} examDdays={C.examDdays} progressTree={progressTree} studentVideos={studentVideos} goTab={goTab} />
+              <WordSearch drawer={C.drawer} student={student} studentId={studentId} examRanges={C.examRanges} examDdays={C.examDdays} progressTree={progressTree} studentVideos={studentVideos} goTab={goTab} />
 
               {/* ③ 카드 [오늘 숙제] — 오른쪽 "검사 n/m" 배지, 숙제 목록, [숙제 전체 보기 ›] */}
               <div style={card}>

@@ -1,3 +1,5 @@
+import {editionSelection} from "./vocaEditions.mjs";
+export {editionFamily} from "./vocaEditions.mjs";
 import { bookPictures } from "./bookPictures.mjs";
 import { fiveLevel } from "./mapleLevels.mjs";
 
@@ -40,6 +42,11 @@ export function lectureBooks(videos, drawer = []) {
 
 // 진도표에는 다른 학생의 교재도 있다. 배정된 ID로만 제목을 가져오고
 // 강의에만 있는 옛 책은 이미 학생별로 걸러진 강의 제목으로 확인한다.
+export function vocabSelection(student,drawer=[]) {
+  const ids=student?.assignedBooks?.vocab;
+  return editionSelection(Array.isArray(ids)?ids:[],drawer.filter(b=>b.areaId==="vocab"));
+}
+
 export function vocaRows(student, progressTree, videos, drawer = []) {
   const ids = student?.assignedBooks?.vocab;
   const wanted = new Set(Array.isArray(ids) ? ids.map(String) : []);
