@@ -10,7 +10,9 @@ export class ExamSession {
     this.release = release;
     this.life = new AbortController();
     this.action = (...args) => this.handle(...args);
-    this.leave = () => this.close("closed");
+    this.leave = () => this.close(this.pendingPicks.size ? "unsaved" :
+      this.busy === "submit" ? "receipt" : "closed");
+    this.pendingPicks = new Map();
     this.mode = "welcome";
     this.offset = 0;
     this.nextCheck = Infinity;
@@ -36,12 +38,14 @@ export class ExamSession {
   }
 
   failure() {
+    if (this.pendingPicks.size) return "unsaved";
     return ({submit:"receipt", save:"unsaved", play:"startUnknown", audio:"audioError"})[this.busy] || "disconnected";
   }
 
   close(reason) {
     if (this.closed) return;
     this.closed = true;
+    this.pendingPicks.clear();
     const root = document.getElementById("root");
     root.style.visibility = "hidden";
     clearInterval(this.timer);
@@ -85,7 +89,8 @@ export class ExamSession {
     if (this.closed) return false;
     if (document.hidden || navigator.onLine === false || !cleanTablet()) this.leave();
     else if (this.time >= this.deadline) this.close(this.busy === "submit" ? "receipt" :
-      this.pair ? "expired" : this.state?.phase === "entry" && this.time >= this.state.entryEndsAt ? "hold" : "closed");
+      this.pair ? "expired" : this.state?.phase === "entry" && this.time >= this.state.entryEndsAt ? "hold" :
+        this.pendingPicks.size ? "unsaved" : "closed");
     return !this.closed;
   }
 
@@ -94,13 +99,23 @@ export class ExamSession {
     const media = this.player?.audio;
     this.render({
       mode:this.cover || this.mode, state:this.cover ? null : this.state, time:this.time,
+      pendingPicks:new Map(this.pendingPicks), moving:!!this.queued,
       until:this.deadline, code:this.code, busy:this.busy, action:this.action,
       ready:this.player?.ready, playing:media && !media.paused, elapsed:media?.currentTime,
       playError:this.playError, confirm:this.confirm, review:this.review, timeUp:this.timeUp
     });
   }
 
-  // 한 번에 하나만 처리한다. 배경 조회가 진행 중일 때의 입력 한 건은 같은 상태에서만 이어받는다.
+  // 요청은 한 번에 하나만 보낸다. 응답을 기다리며 바뀐 답은 새 순번으로 다시 보낸다.
+  async flushPicks() {
+    while (this.pendingPicks.size) {
+      if (!this.live() || this.state.phase !== "entry") return;
+      const [index,value] = this.pendingPicks.entries().next().value;
+      if (this.state.answers[index] !== value) await this.save(index,value,this.state.page);
+      if (this.pendingPicks.get(index) === value) this.pendingPicks.delete(index);
+    }
+  }
+
   run(name, fn) {
     if (!this.live() || this.busy) return;
     this.busy = name;
@@ -108,6 +123,8 @@ export class ExamSession {
     fn().catch(() => this.close(this.failure())).finally(() => {
       this.busy = null;
       if (!this.live()) return;
+      if (name === "state" && this.pendingPicks.size)
+        return this.run("save", () => this.flushPicks());
       const next = this.queued;
       this.queued = null;
       if (next && next.phase === this.state?.phase) this.handle(...next.args);
@@ -323,9 +340,24 @@ export class ExamSession {
     if (!this.live()) return;
     if (name === "end") return this.leave();
     const s = this.state;
+    if (name === "answer") {
+      // 쪽 이동도 save를 쓰므로 문항 저장이 진행 중일 때만 추가 선택을 받는다.
+      if (s?.phase !== "entry" || this.review || this.confirm || this.cover || this.queued) return;
+      if (this.busy && this.busy !== "state" && !(this.busy === "save" && this.pendingPicks.size)) return;
+      const [index,value] = args;
+      const [first,last] = pages[s.page];
+      if (!Number.isInteger(index) || index < first-1 || index >= last ||
+          !Number.isInteger(value) || value < 0 || value > 5) return;
+      this.pendingPicks.delete(index);
+      this.pendingPicks.set(index,value);
+      if (!this.busy) return this.run("save", () => this.flushPicks());
+      return this.draw();
+    }
     if (this.busy) {
-      if (["state","position"].includes(this.busy) && !this.queued)
+      if (["state","position"].includes(this.busy) && !this.queued && !this.pendingPicks.size) {
         this.queued = {phase:s.phase, args:[name,...args]};
+        this.draw();
+      }
       return;
     }
     if (name === "wait" && this.mode === "welcome") return this.run("wait", () => this.wait());
@@ -350,12 +382,6 @@ export class ExamSession {
       if (name === "page" && pages[args[0]]) {
         if (args[0] !== s.page) return this.run("save", () => this.save(-1, 0, args[0]));
         this.review = false;
-      }
-      if (name === "answer" && !this.review) {
-        const [index,value] = args;
-        const [a,b] = pages[s.page];
-        if (index >= a-1 && index < b && s.answers[index] !== value)
-          return this.run("save", () => this.save(index, value, s.page));
       }
     }
     this.draw();

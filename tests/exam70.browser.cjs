@@ -64,7 +64,7 @@ async function request(f,route,action) {
     keys(b,"token");
     return route.fulfill({body:mp3,contentType:"audio/mpeg",headers});
   }
-  if (action === "state") keys(b,"token");
+  if (action === "state") { keys(b,"token"); if (f.checking) await f.checking; }
   else if (action === "prepare") {
     keys(b,"token requestId"); assert(b.requestId);
     f.prepare = b.requestId;
@@ -104,7 +104,7 @@ async function request(f,route,action) {
 }
 
 async function setup(options) {
-  const c = await browser.newContext({serviceWorkers:"block",locale:"ko-KR",
+  const c = await browser.newContext({serviceWorkers:"block",locale:"ko-KR",hasTouch:!!options.touch,isMobile:!!options.touch,
     viewport:{width:options.width||820,height:options.height||1080}});
   c.setDefaultTimeout(5000);
   const f = {c,now:origin,phase:"ready",pair:randomUUID(),token:randomUUID(),calls:[],grades:0,
@@ -198,6 +198,100 @@ async function scenario(name,opts,fn) {
 }
 
 async function cases() {
+  await scenario("태블릿 연속 터치·저장 중 변경과 지우기·재접속", {phase:"entry",touch:true,width:768,height:1024},async(f,p)=>{
+    const tap=(n,v)=>button(p,n+"번 "+v+"번 선택지").tap();
+    let release; f.saving=new Promise(r=>{release=r;});
+    await tap(1,2);await until(()=>f.calls.includes("save"));
+    assert(await button(p,"2번 3번 선택지").isEnabled());
+    await tap(2,3);await tap(3,4);await tap(1,5);await tap(2,3);
+    await see(p,"저장 중…");
+    assert(await button(p,"검산").isDisabled() && await button(p,"다음 쪽").isDisabled());
+    assert.equal(await button(p,"1번 5번 선택지").getAttribute("aria-pressed"),"true");
+    assert.equal(await button(p,"2번 3번 선택지").getAttribute("aria-pressed"),"false");
+    assert.equal(f.calls.filter(x=>x==="save").length,1);
+    release();await see(p,"저장 확인 2 / 45");
+    assert.deepEqual(f.answers.slice(0,3),[5,0,4]);assert.equal(f.rev,3);
+    await tap(2,1);await see(p,"저장 확인 3 / 45");
+    await click(p,"다음 쪽");await button(p,"13번 1번 선택지").waitFor();
+    await click(p,"앞쪽");await see(p,"저장 확인 3 / 45");
+    await click(p,"사용 종료");await until(()=>f.calls.includes("end"));
+    Object.assign(f,{pair:randomUUID(),token:randomUUID()});
+    await approved(f);await see(p,"저장 확인 3 / 45");
+    for (const [i,v] of [5,1,4].entries())
+      assert.equal(await button(p,(i+1)+"번 "+v+"번 선택지").getAttribute("aria-pressed"),"true");
+    assert(!f.grades);
+  });
+  await scenario("저장 중 원래 답으로 복원·쪽 이동 중에는 잠금", {phase:"entry",answers:Array(45).fill(1)},async(f,p)=>{
+    let release; f.saving=new Promise(r=>{release=r;});
+    await click(p,"1번 3번 선택지");await until(()=>f.calls.includes("save"));
+    await click(p,"1번 1번 선택지");await click(p,"2번 2번 선택지");
+    assert(!(await text(p)).includes("저장 확인 45 / 45"));
+    release();await see(p,"저장 확인 45 / 45");
+    assert.deepEqual(f.answers.slice(0,2),[1,2]);assert.equal(f.rev,3);
+    f.saving=new Promise(r=>{release=r;});await click(p,"다음 쪽");await see(p,"저장 중…");
+    assert(await button(p,"1번 5번 선택지").isDisabled());
+    release();await see(p,"저장 확인 45 / 45");
+    assert.equal(f.page,1);assert.equal(f.rev,4);
+  });
+  for (const lostSave of ["after","wrongRev"]) await scenario("연속 입력 중 미확인 저장 "+lostSave,
+    {phase:"entry",lostSave,wrongRev:lostSave==="wrongRev"},async(f,p)=>{
+      let release;f.saving=new Promise(r=>{release=r;});
+      await click(p,"1번 5번 선택지");await until(()=>f.calls.includes("save"));
+      await click(p,"2번 4번 선택지");release();
+      await see(p,"저장을 확인하지 못했어요");await until(()=>f.calls.includes("end"));
+      assert.deepEqual(f.answers.slice(0,2),[5,0]);assert.equal(f.rev,1);
+      assert(!f.grades && !await p.locator("[aria-pressed]").count());
+    });
+  await scenario("상태 조회 중 두 답 수정과 같은 문항 재선택", {phase:"entry",answers:Array(45).fill(1)},async(f,p)=>{
+    let release,save;
+    f.checking=new Promise(r=>{release=r;});
+    f.saving=new Promise(r=>{save=r;});
+    await jump(f,6200);await until(()=>f.calls.includes("state"));
+    await click(p,"1번 2번 선택지");await click(p,"2번 3번 선택지");await click(p,"1번 4번 선택지");
+    await see(p,"저장 대기 중…");
+    assert(await button(p,"검산").isDisabled() && await button(p,"다음 쪽").isDisabled());
+    assert.equal(await button(p,"1번 4번 선택지").getAttribute("aria-pressed"),"true");
+    release();await see(p,"저장 중…");await until(()=>f.calls.includes("save"));
+    await click(p,"1번 5번 선택지");await click(p,"3번 4번 선택지");
+    save(); await see(p,"저장 확인 45 / 45");
+    assert.deepEqual(f.answers.slice(0,3),[5,3,4]);assert.equal(f.rev,3);
+  });
+  await scenario("45문항 전체 연속 입력·마지막 문항 지우기와 제출", {phase:"entry",touch:true,width:1024,height:768},async(f,p)=>{
+    const expected=Array.from({length:45},(_,i)=>1+i%5);
+    let start=0;
+    for (const end of [12,20,24,28,32,36,40,45]) {
+      let release; f.saving=new Promise(r=>{release=r;});
+      for(let i=start;i<end;i++) await button(p,(i+1)+"번 "+expected[i]+"번 선택지").tap();
+      if(end===45) await button(p,"45번 5번 선택지").tap();
+      assert(await button(p,end===45?"답 검산":"다음 쪽").isDisabled());
+      release();await see(p,"저장 확인 "+(end===45?44:end)+" / 45");
+      if(end!==45) {
+        await click(p,"다음 쪽");
+        await button(p,(end+1)+"번 1번 선택지").waitFor();
+      }
+      start=end;
+    }
+    await click(p,"답 검산");assert(await button(p,"원장님께 제출").isDisabled());
+    await click(p,"답 다시 보기");await button(p,"45번 5번 선택지").tap();
+    await see(p,"저장 확인 45 / 45");
+    assert.deepEqual(f.answers,expected);assert.equal(f.rev,52);
+    await click(p,"답 검산");await click(p,"원장님께 제출");await click(p,"제출 확인");
+    await see(p,"제출 완료");assert.equal(f.grades,1);
+  });
+  await scenario("조회 대기 중 지우기와 취소", {phase:"entry"},async(f,p)=>{
+    let release; f.checking=new Promise(r=>{release=r;});
+    await jump(f,6200);await until(()=>f.calls.includes("state"));
+    await click(p,"1번 2번 선택지");await click(p,"1번 2번 선택지");await click(p,"2번 5번 선택지");
+    release();await see(p,"저장 확인 1 / 45");
+    assert.deepEqual(f.answers.slice(0,2),[0,5]); assert.equal(f.rev,1);
+  });
+  await scenario("조회 중 접속이 닫히면 대기 답 전송 금지", {phase:"entry"},async(f,p)=>{
+    let release; f.checking=new Promise(r=>{release=r;});
+    await jump(f,6200);await until(()=>f.calls.includes("state"));
+    await click(p,"1번 2번 선택지");await click(p,"2번 3번 선택지");
+    await click(p,"사용 종료");release();await see(p,"저장을 확인하지 못했어요"); await sleep(150);
+    assert(!f.calls.includes("save"));assert.equal(f.rev,0);
+  });
   await scenario("로그인 흔적 보존·진입 차단",{skip:true},async(f,p)=>{
     for (const key of ["mapl_master_mk","mapl_teacher_link_v1","mapl_student_keys_v1","maple_student_bundle_dummy","mapl_master_legacy"]) {
       await p.goto(site+"?tablet=closed&exam70=1");
@@ -285,10 +379,10 @@ async function cases() {
     await jump(f,3*min-1); await see(p,"0:01"); await jump(f,1);
     await see(p,"선생님 확인이 필요해요"); assert(!f.grades);
   });
-  await scenario("답 한 칸 잠금·지우기·8쪽 45문항·검산·제출",{phase:"entry",width:768,height:1024},async(f,p)=>{
+  await scenario("저장 중 쪽 이동 잠금·지우기·8쪽 45문항·검산·제출",{phase:"entry",width:768,height:1024},async(f,p)=>{
     let unblock; f.saving=new Promise(r=>{unblock=r;});
     await click(p,"1번 2번 선택지"); await see(p,"저장 중…");
-    assert(await button(p,"다음 쪽").isDisabled() && await button(p,"1번 3번 선택지").isDisabled());
+    assert(await button(p,"다음 쪽").isDisabled() && await button(p,"1번 3번 선택지").isEnabled());
     unblock(); await see(p,"저장 확인 1 / 45");
     await click(p,"1번 2번 선택지"); await see(p,"저장 확인 0 / 45");
     await click(p,"검산"); assert(await button(p,"원장님께 제출").isDisabled());
@@ -344,8 +438,10 @@ async function cases() {
   await scenario("저장 중 입력 마감·늦은 응답 차단",{phase:"entry"},async(f,p)=>{
     let unblock; f.saving=new Promise(r=>{unblock=r;});
     await click(p,"1번 1번 선택지"); await until(()=>f.calls.includes("save"));
+    await click(p,"2번 3번 선택지");
     await jump(f,15*min); await see(p,"선생님 확인이 필요해요");
     unblock(); await until(()=>f.calls.includes("end"));
+    assert.equal(f.calls.filter(x=>x==="save").length,1);
     assert(!await p.locator("[aria-pressed]").count() && f.grades===0);
   });
   await scenario("실제 창 포커스 이탈 즉시 가림·음원 정리",{phase:"running"},async(f,p)=>{

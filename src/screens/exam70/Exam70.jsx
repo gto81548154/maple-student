@@ -121,31 +121,33 @@ function Confirm({v:{confirm, action, busy}}) {
   </section>;
 }
 
-function Sheet({v:{state:{answers,page}, busy, action}}) {
+function Sheet({v:{state:{answers,page}, busy, action, pendingPicks, moving}}) {
   const [a,b] = pages[page];
   const saving = busy === "save";
+  const waiting = pendingPicks.size > 0;
+  const locked = saving || waiting || moving;
   const count = answers.filter(Boolean).length;
   const numbers = Array.from({length:b-a+1},(_,i) => a+i);
   return <section className="e-sheet">
     <div className="e-heading">
       <h2>{a}~{b}번 <small>· {page+1} / {pages.length}쪽</small></h2>
-      <b role="status">{saving ? "저장 중…" : "저장 확인 " + count + " / 45"}</b>
+      <b role="status">{saving ? "저장 중…" : waiting ? "저장 대기 중…" : "저장 확인 " + count + " / 45"}</b>
     </div>
     <p>필기를 멈추고 종이 답만 옮기세요. 선택한 답을 다시 누르면 지워져요.</p>
     <div className={"e-rows" + (numbers.length > 6 ? " e-two" : "")} key={page}>
       {numbers.map(n => <div key={n}>
         <strong>{n}</strong>
         {choices.map(k => {
-          const on = answers[n-1] === k;
-          return <button key={k} aria-label={n+"번 "+k+"번 선택지"} aria-pressed={on} disabled={saving}
+          const on = (pendingPicks.get(n-1) ?? answers[n-1]) === k;
+          return <button key={k} aria-label={n+"번 "+k+"번 선택지"} aria-pressed={on} disabled={moving || (saving && !waiting)}
             onClick={() => action("answer",n-1,on ? 0 : k)}>{digits[k-1]}</button>;
         })}
       </div>)}
     </div>
     <div className="e-buttons">
-      <button disabled={saving || !page} onClick={() => action("page",page-1)}>앞쪽</button>
-      {page < pages.length-1 && <button disabled={saving} onClick={() => action("review")}>검산</button>}
-      <button className="e-primary" disabled={saving} onClick={() =>
+      <button disabled={locked || !page} onClick={() => action("page",page-1)}>앞쪽</button>
+      {page < pages.length-1 && <button disabled={locked} onClick={() => action("review")}>검산</button>}
+      <button className="e-primary" disabled={locked} onClick={() =>
         page < pages.length-1 ? action("page",page+1) : action("review")}>
         {page < pages.length-1 ? "다음 쪽" : "답 검산"}
       </button>
