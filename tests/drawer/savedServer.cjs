@@ -1,0 +1,22 @@
+const assert=require("node:assert/strict");
+const {send,issue,exchange,students:[a,b]}=require("../tablet/mock.cjs");
+const request=(s,action="list",w="allow",t=s.appToken,means=["허락하다","인정하다"])=>send("/student-words",{studentId:s.id,t,action,w,means});
+const list=async(s,t)=>(await (await request(s,"list","",t)).json()).words;
+(async()=>{
+ const tablet=await exchange((await issue(a)).ticket);
+ assert.equal((await request(a,"save","allow","")).status,403);
+ assert.equal((await request(a,"save","allow",b.appToken)).status,403);
+ assert.equal((await request(b,"save","allow",tablet.session)).status,403);
+ assert.equal((await request(a,"save","allow",a.appToken,[])).status,400);
+ assert.deepEqual(await list(a),[]);
+ assert.equal((await request(a,"save")).status,200);
+ assert.equal((await request(a,"save"," ALLOW ")).status,200);
+ assert.equal((await list(a,tablet.session)).length,1);
+ const many=await Promise.all(["a.b","children's","take off"].map(w=>request(a,"save",w,tablet.session)));
+ assert.ok(many.every(r=>r.status===200));
+ assert.equal((await list(a)).length,4);
+ assert.deepEqual(await list(b),[]);
+ assert.equal((await request(a,"remove","allow",tablet.session)).status,200);
+ assert.deepEqual((await list(a)).map(e=>e.w).sort(),["a.b","children's","take off"]);
+ console.log("PASS student-only saves, duplicate, missing/foreign credentials, tablet save and remove, concurrent writes");
+})().catch(e=>{console.error(e.message.slice(0,150),e.stack.split("\n").slice(-2));process.exitCode=1});

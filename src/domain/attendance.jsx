@@ -16,10 +16,11 @@ export const academyHour24 = (hh) => {
 export const attEntryForDay = (student, mks, allHol, d, attStatus = {}) => {
   const ds = fmtYMD(d);
   const record = attStatus?.[ds]?.[student.id];   // [124차수] 출결 기록(결석·등원·지각). 기록이 없으면 예전과 같다
-  if(record?.type==="absent")return null;
-  if (allHol[ds] && record?.type!=="present" && record?.type!=="late") return null; // 휴원일 등원 취소 예외 존중
+  const visibleMk = mks.find(m => m.date === ds && !m.isHidden);
+  if(record?.type==="absent" && !(record.autoHoliday && visibleMk))return null;
+  if (!visibleMk && allHol[ds] && record?.type!=="present" && record?.type!=="late") return null; // 휴원일 등원 취소 예외 존중
   const dayKey = DAYS_EN[d.getDay() === 0 ? 6 : d.getDay() - 1];
-  const visibleMk = mks.find(m => m.date === ds && !m.isHidden); // 보충 또는 시간변경
+  // 보강은 휴원일에도 원장앱의 시간표를 따른다.
   if (visibleMk) {
     return { date: ds, dateObj: new Date(d), time: visibleMk.time, isMakeup: visibleMk.isOverride !== true, isVacation: false };
   }

@@ -33,18 +33,52 @@
 .ms-books progress{appearance:none;display:block;height:7px;width:100%;border:none;border-radius:6px;overflow:hidden;accent-color:#00875e}
 .ms-books progress::-webkit-progress-bar{background:#dee7f2}
 .ms-books progress::-webkit-progress-value{background:#00875e}
-.ms-help{font-size:13px;color:#546780;margin:10px 0}
-.ms-sheet{padding:4px 12px;margin-top:8px}
-.ms-sheet>div{display:grid;grid-template-columns:38px repeat(5,minmax(0,1fr));gap:6px;align-items:center;text-align:center;padding:6px 0}
-.ms-sheet>div+div{border-top:1px solid #ebeff5}
-.ms-sheet button{scroll-margin-block:95px 125px;width:100%;max-width:64px;justify-self:center;min-height:54px;border-radius:50px;font-size:21px;padding:0;border:2px solid #d6e1f0}
-.ms-controls{position:sticky;bottom:calc(48px + env(safe-area-inset-bottom));background:#f4f6fa;z-index:2;display:grid;grid-template-columns:1fr auto 1fr;gap:18px;text-align:center;padding:12px 0}
+.ms-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ms-title .ms-link{flex-shrink:0;padding:0}
+.ms-title small{font-size:13px;line-height:1.3;text-align:right;word-break:keep-all}
+.ms-answer .ms-line h2{font-size:21px;margin:4px 0 10px}
+.ms-answer .ms-line strong{font-size:15px;color:#087456;white-space:nowrap}
+.ms-jump{display:flex;gap:6px;margin:16px 0 12px}
+.ms-jump button{flex:1;font-size:15px;white-space:nowrap;min-height:44px;padding:0 2px;color:#526680}
+.ms-jump button.complete{color:#007653;border-color:#a3dfc7;background:#ecfbf5}
+.ms-jump button[aria-current=page]{background:#175bd6;color:white;border-color:#175bd6}
+.ms-spread{display:grid;gap:10px;margin-top:12px}
+.ms-spread.is-pair{align-items:start}
+.ms-sheet{margin:0;padding:0 7px 4px;min-width:0;border-radius:15px;box-shadow:0 3px 8px #1f3c6005}
+.ms-paper-head{display:flex;align-items:center;justify-content:space-between;background:#eff5ff;color:#2251a5;
+  padding:9px 13px;font-size:14px;border-radius:14px 14px 0 0;margin:0 -7px 2px}
+.ms-paper-head span{font-size:13px;font-weight:700;color:#48658c}
+.ms-row{display:grid;grid-template-columns:27px repeat(5,minmax(0,1fr));gap:4px;align-items:center;
+  text-align:center;min-width:0;padding:5px 0;border-bottom:1px solid #edf1f7;scroll-margin-block:84px 128px}
+.ms-row:last-child{border-bottom-color:transparent}
+.ms-row b{font-size:16px;font-variant-numeric:tabular-nums}
+.ms-row button{width:100%;max-width:58px;justify-self:center;min-height:49px;border-radius:50px;
+  font-size:20px;padding:0;border:2px solid #d6e1f0;scroll-margin-block:84px 128px}
+.ms-row button[aria-pressed=true]{border-color:#175bd6;box-shadow:0 2px 5px #165bd526}
+.ms-controls{position:sticky;bottom:calc(48px + env(safe-area-inset-bottom));background:#f4f6fa;z-index:2;display:grid;
+  grid-template-columns:1fr auto 1fr;gap:15px;text-align:center;padding:11px 0}
+.ms-controls b{color:#586d8e;font-size:14px;font-variant-numeric:tabular-nums}
+.ms-controls button,.ms-controls .ms-main{min-height:48px;padding:6px 3px;font-size:16px}
+.ms-help{font-size:13px;color:#546780;text-align:center;margin:0}
+@media(min-width:620px){
+ .ms-spread.is-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ms-rows.is-long{display:grid;grid-template-rows:repeat(6,auto);grid-auto-flow:column;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;position:relative}
+ .ms-rows.is-long:after{content:"";position:absolute;inset:8px auto 8px 50%;border-left:1px solid #e4ebf4}
+ .ms-rows.is-long .ms-row:nth-child(6){border-bottom-color:transparent}
+ .is-pair .ms-row button,.is-long .ms-row button{min-height:46px}
+}
+@media(max-width:619px){
+ .ms-title small{font-size:12px}
+ .ms-jump{gap:4px;margin:12px 0 10px}
+ .ms-jump button{font-size:14px}
+ .ms-row button{min-height:46px}
+ .ms-row{gap:3px;padding:3px 0}
+ .ms-row b{font-size:15px}
+ .ms-spread{margin-top:10px}
+}
 @media(max-width:520px){
  .ms-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
  .ms-panel{padding:13px}
- .ms-sheet{padding:2px 5px}
- .ms-sheet>div{grid-template-columns:26px repeat(5,minmax(0,1fr));gap:3px}
- .ms-sheet button{font-size:19px;min-height:47px}
  .ms-review{grid-template-columns:repeat(4,minmax(0,1fr))}
  .ms-book strong{font-size:14px}
  .ms-cover{height:144px}

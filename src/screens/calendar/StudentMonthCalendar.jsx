@@ -14,17 +14,18 @@ import { TAP, UI } from "../../theme/tokens.jsx";
 //   [141차수] 오늘 칸 = 남색 꽉 채움 + 흰 글씨(홈 요일 줄과 같게). 칸 색과 글자는 [166차수] 규칙(아래 KIND)을 따른다.
 const WEEK_KO = ["일", "월", "화", "수", "목", "금", "토"];
 // [166차수 원장 결정 11-11] 달력 색을 다섯 가지로 다시 나눴다(겹치는 색 없이). 칸 표시 글자는 전부 두 글자.
-//   등원일 = 연파랑 / 보강·변경 = 연보라 + "보강"·"변경" / 시험 = 연노랑 + "시험"(내 영어 시험 날은 "영어시험") / 휴원·방학 = 연회색(휴원은 "휴원" 글자) / 결석 = 연빨강 + "결석"
-//   방학은 휴원과 합쳤다: 방학 중 오는 날은 그냥 등원일(파랑), 안 오는 날은 회색. 칸에는 출석 ✓·지각 △를 그리지 않는다(결석만). 날짜를 누르면 지각·출석 기록은 전처럼 보인다.
+//   등원일 = 연파랑 / 보강·변경 = 연보라 + "보강"·"변경" / 시험 = 연노랑 + "시험"(내 영어 시험 날은 "영어시험") / 휴원 = 원장앱 빨강 / 방학 = 연회색 / 결석 = 연빨강 + "결석"
+//   방학과 휴원을 구분한다. 방학 중 오는 날은 그냥 등원일(파랑), 안 오는 날은 회색. 칸에는 출석 ✓·지각 △를 그리지 않는다(결석만). 날짜를 누르면 지각·출석 기록은 전처럼 보인다.
 const KIND = {
   at: { bg: "#E6F0FF", fg: "" },
   mk: { bg: "#EFE4FB", fg: "#6B3FA0" },
   exam: { bg: "#FFF1B8", fg: "#7A5200" },
+  closed: { bg:"#fff0f0", fg:"#ff4757" },
   off: { bg: "#E9E9EC", fg: "#6B6B70" },
   absent: { bg: "#FCE1DD", fg: "#B3261E" },
   none: { bg: "#fff", fg: "" },
 };
-const kindOf = (info) => (info.attMark?.type === "absent" ? "absent" : (info.hol && info.attendTime == null) ? "off" : info.dayExams.length > 0 ? "exam" : info.visMk ? "mk" : info.attendTime != null ? "at" : info.isVac ? "off" : "none");
+const kindOf = (info) => (info.attMark?.type === "absent" ? "absent" : info.closed ? "closed" : info.dayExams.length > 0 ? "exam" : info.visMk ? "mk" : info.attendTime != null ? "at" : info.isVac ? "off" : "none");
 
 export function StudentMonthCalendar({ student, makeups, customHolidays, exams, attLog, attStatus, frame = "card", folded = false }) {
   const todayObj = new Date(); todayObj.setHours(0, 0, 0, 0);
@@ -56,9 +57,12 @@ export function StudentMonthCalendar({ student, makeups, customHolidays, exams, 
     const hol = allHol[ds];
     const hiddenMk = mks.some((m) => m.date === ds && m.isHidden);
     const visMk = mks.find((m) => m.date === ds && !m.isHidden);
-    const attMark = attStatusOf(ds);
+    const raw = attStatusOf(ds);
+    const autoClosed = raw?.type === "absent" && raw.autoHoliday === true;
+    const attMark = autoClosed ? null : raw;
+    const closed = !!(hol || autoClosed) && !visMk && !["present","late","absent"].includes(attMark?.type);
     let attendTime = null;
-    if ((!hol || attMark?.type === "present" || attMark?.type === "late") && !hiddenMk && attMark?.type !== "absent") {
+    if (!closed && (!hiddenMk || visMk) && attMark?.type !== "absent") {
       if (visMk) attendTime = visMk.time || "";
       else {
         const dayKey = DAYS_EN[dObj.getDay() === 0 ? 6 : dObj.getDay() - 1];
@@ -69,7 +73,7 @@ export function StudentMonthCalendar({ student, makeups, customHolidays, exams, 
     const periodExams = examsOf(ds);
     const engExams = engExamsOf(ds);
     const dayExams = periodExams.concat(engExams.filter((ex) => !periodExams.includes(ex)));
-    return { hol, hiddenMk, visMk, attendTime, isVac: !!getStudentVacation(student, ds), att: attOf(ds), attMark, dayExams, engExam: engExams.length > 0 };
+    return { hol:hol || (autoClosed ? raw.holidayName || raw.reason || "휴원" : null), closed, hiddenMk, visMk, attendTime, isVac: !!getStudentVacation(student, ds), att: attOf(ds), attMark, dayExams, engExam: engExams.length > 0 };
   };
 
   // 접힘: 오늘이 든 주(일요일 시작) + 다음 주 = 14칸. 펼침: 그 달 전부(앞뒤 빈칸은 전달·다음달 날짜).
@@ -122,27 +126,27 @@ export function StudentMonthCalendar({ student, makeups, customHolidays, exams, 
           const isToday = ds === todayStr;
           const kind = kindOf(info);
           const K = KIND[kind];
-          const label = kind === "absent" ? "결석" : (kind === "off" && info.hol) ? "휴원" : kind === "exam" ? (info.engExam ? "영어시험" : "시험") : kind === "mk" ? (info.visMk.isOverride ? "변경" : "보강") : "";
-          const numColor = isToday ? "#fff" : out ? "#b6bac4" : kind === "off" ? "#77777C" : dObj.getDay() === 0 ? "#D2402E" : dObj.getDay() === 6 ? "#2A6FDB" : "#333";
+          const label = kind === "absent" ? "결석" : kind === "closed" ? "휴원" : kind === "exam" ? (info.engExam ? "영어시험" : "시험") : kind === "mk" ? (info.visMk.isOverride ? "변경" : "보강") : "";
+          const numColor = info.closed ? KIND.closed.fg : isToday ? "#fff" : out ? "#b6bac4" : kind === "off" ? "#77777C" : dObj.getDay() === 0 ? "#D2402E" : dObj.getDay() === 6 ? "#2A6FDB" : "#333";
           return (
             <button key={ds} type="button" data-student-calendar-date={ds} data-kind={kind} onClick={() => { if (out) setYm({ y: dObj.getFullYear(), m: dObj.getMonth() }); setSelDate(isSel ? null : ds); }} style={{
               minHeight: 52, padding: "5px 1px 4px", borderRadius: 9, cursor: "pointer", fontFamily: "inherit",
               opacity: out ? 0.5 : 1,
               border: isSel ? "1.8px solid #2A6FDB" : isToday ? `1.5px solid ${UI.navy}` : "1px solid transparent",
-              background: isToday ? UI.navy : K.bg,
+              background: isToday && !info.closed ? UI.navy : K.bg,
               display: "flex", flexDirection: "column", alignItems: "center", gap: 2, boxSizing: "border-box", minWidth: 0,
             }}>
               <span style={{ fontSize: 12.5, fontWeight: isToday ? 800 : 600, color: numColor }}>{dObj.getDate()}</span>
               {label && (
                 /* 칸이 좁아도 두 줄로 안 꺾이게 — "영어시험"만 글자를 살짝 줄인다 */
-                <span style={{ fontSize: label.length > 2 ? 9.5 : 11, fontWeight: 800, color: isToday ? "#fff" : K.fg, lineHeight: 1.15, whiteSpace: "nowrap", letterSpacing: label.length > 2 ? -0.2 : 0, maxWidth: "100%", overflow: "hidden" }}>{label}</span>
+                <span style={{ fontSize: label.length > 2 ? 9.5 : 11, fontWeight: 800, color: isToday && !info.closed ? "#fff" : K.fg, lineHeight: 1.15, whiteSpace: "nowrap", letterSpacing: label.length > 2 ? -0.2 : 0, maxWidth: "100%", overflow: "hidden" }}>{label}</span>
               )}
             </button>
           );
         })}
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 10, padding: "8px 4px 0", borderTop: "1px solid #f2efe9" }}>
-        {[[KIND.at.bg, "등원일"], [KIND.mk.bg, "보강·변경"], [KIND.exam.bg, "시험"], [KIND.off.bg, "휴원·방학"], [KIND.absent.bg, "결석"]].map(([c, label]) => (
+        {[[KIND.at.bg, "등원일"], [KIND.mk.bg, "보강·변경"], [KIND.exam.bg, "시험"], [KIND.closed.bg, "휴원"], [KIND.off.bg, "방학"], [KIND.absent.bg, "결석"]].map(([c, label]) => (
           <span key={label} style={legendItem}>
             <span style={{ width: 10, height: 10, borderRadius: 3, background: c, border: "1px solid rgba(0,0,0,0.06)", display: "inline-block" }} />{label}
           </span>
@@ -153,7 +157,7 @@ export function StudentMonthCalendar({ student, makeups, customHolidays, exams, 
 
   const detailRows = sel && (() => {
     const rows = [];
-    if (sel.hol) rows.push(["휴원", holName(sel.hol), "#6B6B70"]);
+    if (sel.closed) rows.push(["휴원", holName(sel.hol), KIND.closed.fg]);
     sel.dayExams.forEach((ex) => {
       const { start, end } = getExamStartEndForDday(ex);
       const period = start && end && start !== end ? `${String(start).slice(5, 10)} ~ ${String(end).slice(5, 10)}` : "";

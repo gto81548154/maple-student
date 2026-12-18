@@ -70,10 +70,10 @@ export function renderTeacherCalTab(C) {
                         minHeight: 52, padding: "5px 2px 4px", borderRadius: 9, cursor: "pointer",
                         opacity: out ? 0.5 : 1,
                         border: isSel ? `1.8px solid ${UI.blue}` : isToday ? "1.5px solid #b9cff2" : w && w.kind === "추가" ? "1.5px solid #F2C14E" : "1px solid transparent",
-                        background: hol ? "#FDF0EE" : w ? UI.blueBg : "#fff",
+                        background: hol ? "#fff0f0" : w ? UI.blueBg : "#fff",
                         display: "flex", flexDirection: "column", alignItems: "center", gap: 2,
                       }}>
-                        <span style={{ fontSize: 12.5, fontWeight: isToday ? 800 : 600, color: out ? "#b6bac4" : hol ? "#D2402E" : dObj.getDay() === 0 ? "#D2402E" : dObj.getDay() === 6 ? UI.blue : "#333" }}>{dObj.getDate()}</span>
+                        <span style={{ fontSize: 12.5, fontWeight: isToday ? 800 : 600, color: out ? "#b6bac4" : hol ? "#ff4757" : dObj.getDay() === 0 ? "#D2402E" : dObj.getDay() === 6 ? UI.blue : "#333" }}>{dObj.getDate()}</span>
                         {/* [12차수 원장 지시] 칸에 사람 수를 적지 않는다 — 근무일이면 "출근"만 */}
                         <span style={{ minHeight: 12, fontSize: 11, fontWeight: 800, color: w ? UI.blue : "#c8cdd8", lineHeight: 1 }}>{w ? "출근" : ""}</span>
                       </button>
@@ -81,7 +81,7 @@ export function renderTeacherCalTab(C) {
                   })}
                 </div>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 10, padding: "8px 4px 0", borderTop: "1px solid #f2efe9" }}>
-                  {[[UI.blueBg, "근무일"], ["#FDF0EE", "휴원"]].map(([c, label]) => (
+                  {[[UI.blueBg, "근무일"], ["#fff0f0", "휴원"]].map(([c, label]) => (
                     <span key={label} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: UI.sub, fontWeight: 600 }}>
                       <span style={{ width: 10, height: 10, borderRadius: 3, background: c, border: "1px solid #e0dcd4", display: "inline-block" }} />{label}
                     </span>
@@ -99,7 +99,7 @@ export function renderTeacherCalTab(C) {
                   <div style={{ fontSize: 14.5, fontWeight: 800, color: UI.text }}>{fmtDateKR(calSel)}</div>
                   {calSel === today && <span style={{ fontSize: 11, fontWeight: 800, color: "#0c5a9e", background: UI.blueBg, borderRadius: 999, padding: "2px 8px" }}>오늘</span>}
                 </div>
-                {selHol && <div style={{ fontSize: 13, fontWeight: 700, color: "#D2402E", marginBottom: 7 }}>휴원 · {holName(selHol)}</div>}
+                {selHol && <div style={{ fontSize: 13, fontWeight: 700, color: "#ff4757", marginBottom: 7 }}>휴원 · {holName(selHol)}</div>}
                 <div style={{ fontSize: 13.5, fontWeight: 700, color: selWork ? UI.blue : UI.dim, marginBottom: 10 }}>
                   {selWork ? `${selWork.kind === "추가" ? "추가 근무" : "근무"} · ${selWork.time ? `${fmtTime(selWork.time)} 출근` : "시간 미정"}` : "근무일이 아닙니다"}
                 </div>

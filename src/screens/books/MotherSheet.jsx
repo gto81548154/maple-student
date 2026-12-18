@@ -3,23 +3,24 @@ import {getSelfAccessToken} from "../../core/bundle.jsx";
 import {IS_STAFF_VIEW} from "../../core/auth.jsx";
 import {WORKER_ORIGIN} from "../../core/config.jsx";
 import {fetchWithTimeout} from "../../core/net.jsx";
+import {motherPages,pageOf} from "./motherPages.mjs";
 import {isTablet} from "../../core/tablet.js";
 
 const top=()=>window.scrollTo({top:0,behavior:"auto"});
-const size=8;
+
 const list=n=>Array.from({length:n},(_,i)=>i+1);
 
 export function MotherSheet({studentId,book,busyRef,onBack,drafts}){
   const {rounds,count}=book.omr;
   const [round,setRound]=useState(null);
-  const [reading,setReading]=useState(count===45);
+  const [reading,setReading]=useState(false);
   if(round)return <Answers key={round} {...{studentId,book,round,reading,busyRef,drafts}}
     back={()=>{setRound(null);top();}} onBack={onBack}/>;
   return <section className="ms-books">
     <button className="ms-link" onClick={onBack}>‹ 내 교재</button>
     <h2>{book.name}</h2>
     <div className="ms-panel"><h3>풀어 온 범위</h3>
-      {count===45?<div className="ms-modes">{[true,false].map(v=>
+      {count===45?<div className="ms-modes">{[false,true].map(v=>
         <button key={String(v)} aria-pressed={v===reading} onClick={()=>setReading(v)}>
           {v?"독해만":"듣기 포함"}<span>{v?"18~45번":"1~45번"}</span></button>)}</div>:<p>1~{count}번</p>}
       <h3>회차를 선택하세요</h3>
@@ -41,13 +42,29 @@ function Answers({studentId,book,round,reading,busyRef,drafts,back,onBack}){
     }catch{}
     return {answers:Array(len).fill(0),id:crypto.randomUUID()};
   });
-  const [page,move]=useState(()=>draft.answers.includes(0)?Math.floor(draft.answers.indexOf(0)/size):Math.ceil(len/size));
+  const spreads=motherPages(count,reading);
+  const [page,move]=useState(()=>pageOf(spreads,first+draft.answers.indexOf(0)));
+  const focusNumber=useRef(0),sheet=useRef(null);
+  useEffect(()=>{
+    const number=focusNumber.current;
+    if(!number)return;
+    focusNumber.current=0;
+    const row=sheet.current?.querySelector('[data-number="'+number+'"]');
+    if(row){
+      row.scrollIntoView({block:"center"});
+      (row.querySelector('[aria-pressed="true"]')||row.querySelector("button"))?.focus({preventScroll:true});
+    }
+  },[page]);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[result,setResult]=useState(null);
   const flight=useRef(false);
   useEffect(()=>()=>{busyRef.current=false;},[busyRef]);
-  const title=book.name+" · "+round+"회",pages=Math.ceil(len/size);
+  const title=book.name+" · "+round+"회",pages=spreads.length,spread=spreads[page];
   const {answers}=draft,marked=answers.filter(Boolean).length;
-  const go=p=>{move(p);top();};
+  const go=p=>{if(flight.current)return;move(p);top();};
+  function editNumber(n){
+    focusNumber.current=n;
+    go(pageOf(spreads,n));
+  }
   function mark(i,value){
     if(flight.current)return;
     const next={answers:answers.map((a,j)=>j===i?(a===value?0:value):a),id:crypto.randomUUID()};
@@ -80,34 +97,56 @@ function Answers({studentId,book,round,reading,busyRef,drafts,back,onBack}){
       <p>원장님께 채점 결과를 보냈어요.</p>
       <button className="ms-main" onClick={onBack}>내 교재로</button>
       <button className="ms-link" onClick={back}>다른 회차 풀기</button></div></section>;
-  return <section className="ms-books">
-    <button className="ms-link" disabled={busy} onClick={back}>‹ 회차 선택</button>
-    <small>{title}</small>
-    <div className="ms-line"><h2>{page===pages?"제출 전 확인":"OMR 답안지"}</h2>
+  return <section className="ms-books ms-answer" ref={sheet}>
+    <div className="ms-title">
+      <button className="ms-link" disabled={busy} onClick={back}>‹ 회차 선택</button>
+      <small>{title}</small>
+    </div>
+    <div className="ms-line"><h2>{page===pages?"제출 전 확인":count===45?(reading?"독해만 OMR":"듣기 포함 OMR"):"OMR 답안지"}</h2>
       <strong aria-live="polite">{marked} / {len}개</strong></div>
     <progress max={len} value={marked} aria-label="입력한 답"/>
     {page===pages?<div className="ms-panel">
       <p>{first}~{count}번 · 번호를 누르면 답을 고칠 수 있어요.</p>
       <div className="ms-review">{answers.map((v,i)=>
-        <button key={i} disabled={busy} onClick={()=>go(Math.floor(i/size))} className={!v?"missing":""}>
+        <button key={i} disabled={busy} onClick={()=>editNumber(i+first)} className={!v?"missing":""}>
           {i+first}번<b>{v||"미입력"}</b></button>)}</div>
       {error&&<p role="alert">{error}</p>}
       {IS_STAFF_VIEW?<p>선생님 화면에서는 제출할 수 없어요.</p>:marked===len?
         <button className="ms-main" disabled={busy} onClick={send}>{busy?"채점 중…":"제출하고 채점하기"}</button>:
-        <button className="ms-main" onClick={()=>go(Math.floor(answers.indexOf(0)/size))}>빈칸 {len-marked}개 채우기</button>}
+        <button className="ms-main" onClick={()=>editNumber(first+answers.indexOf(0))}>빈칸 {len-marked}개 채우기</button>}
     </div>:<>
-      <p className="ms-help">답을 눌러 표시하세요. 같은 답을 다시 누르면 지워져요.</p>
-      <div className="ms-sheet">{answers.slice(page*size,page*size+size).map((ans,offset)=>{
-        const i=page*size+offset,n=i+first;
-        return <div role="group" aria-label={n+"번"} key={n}><b>{n}</b>
-          {[1,2,3,4,5].map(v=><button type="button" key={v} aria-label={n+"번 답 "+v} aria-pressed={ans===v}
-            onClick={()=>mark(i,v)}>{v}</button>)}</div>;
-      })}</div>
+      {count===45&&<nav className="ms-jump" aria-label="OMR 쪽 선택">
+        {spreads.map((s,i)=>{
+          const complete=answers.slice(s.start-first,s.end-first+1).every(Boolean);
+          return <button key={s.label} type="button" aria-current={i===page?"page":undefined}
+            aria-label={s.label+" "+s.start+"~"+s.end+"번"+(complete?" 입력 완료":"")}
+            className={complete?"complete":""} onClick={()=>go(i)}>{s.label}</button>;
+        })}
+      </nav>}
+      <div className={"ms-spread"+(spread.parts.length===2?" is-pair":"")} key={page}>
+        {spread.parts.map(({page:printed,start,end})=>
+          <section className="ms-sheet" aria-label={printed+"쪽"} key={printed}>
+            <div className="ms-paper-head">
+              <strong>{printed}쪽</strong><span>{start}~{end}번</span>
+            </div>
+            <div className={"ms-rows"+(end-start===11?" is-long":"")}>
+              {list(end-start+1).map(j=>{
+                const n=start+j-1,i=n-first;
+                return <div className="ms-row" role="group" aria-label={n+"번"} key={n} data-number={n}>
+                  <b>{n}</b>
+                  {[1,2,3,4,5].map(v=><button type="button" key={v} aria-label={n+"번 답 "+v} aria-pressed={answers[i]===v}
+                    onClick={()=>mark(i,v)}>{v}</button>)}
+                </div>;
+              })}
+            </div>
+          </section>)}
+      </div>
       <div className="ms-controls">
         <button disabled={!page} onClick={()=>go(page-1)}>이전</button>
-        <b>{page+1} / {pages}</b>
-        <button className="ms-main" onClick={()=>go(page+1)}>{page+1===pages?"답안 확인":"다음"}</button>
+        <b aria-live="polite">{page+1} / {pages}</b>
+        <button className="ms-main" onClick={()=>go(page+1)}>{page+1===pages?"답안 확인":"다음 OMR"}</button>
       </div>
+      <p className="ms-help">같은 답을 한 번 더 누르면 지워져요.</p>
     </>}
   </section>;
 }
