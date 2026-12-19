@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // [142차수] 빌드 번호 = 빌드(또는 dev 서버) 시작 시각(ISO 문자열).
@@ -8,12 +8,14 @@ import { join } from 'node:path';
 //   · [212차수] 배포본에는 첫 화면에 필요한 파일 목록도 넣는다. HTML과 파일이 준비돼야 자동 적용한다.
 //   · public/version.json 은 빌드마다 새로 만들어지는 파일이라 깃에 넣지 않는다(.gitignore).
 const BUILD_ID = new Date().toISOString();
+const edition = Number(readFileSync('src/core/config.jsx','utf8').match(/STUDENT_APP_BUILD\s*=\s*"학생앱 (\d+)차수/)?.[1]);
+if (!edition) throw new Error('Missing student edition');
 function versionJsonPlugin() {
   return {
     name: 'maple-version-json',
     buildStart() {
       mkdirSync('public', { recursive: true });
-      writeFileSync('public/version.json', JSON.stringify({ build: BUILD_ID }) + '\n');
+      writeFileSync('public/version.json', JSON.stringify({ build: BUILD_ID, edition }) + '\n');
     },
     transformIndexHtml() {
       return [{ tag: 'meta', attrs: { name: 'maple-build', content: BUILD_ID }, injectTo: 'head' }];
@@ -36,7 +38,7 @@ function versionJsonPlugin() {
       if (![...assets].some(p => p.startsWith('/assets/App-') && p.endsWith('.js'))) {
         throw new Error('Missing App startup bundle');
       }
-      writeFileSync(join(dir, 'version.json'), JSON.stringify({ build: BUILD_ID, assets: [...assets] }) + '\n');
+      writeFileSync(join(dir, 'version.json'), JSON.stringify({ build: BUILD_ID, edition, assets: [...assets] }) + '\n');
     },
   };
 }
