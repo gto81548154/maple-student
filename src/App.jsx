@@ -146,7 +146,7 @@ export default function App() {
   };
   const { passQueue, setPassQueue } = usePassQueue({ progressTree, student, todos });
   const personal = !!studentId && !!student && String(student.id) === studentId && !IS_STAFF_VIEW && !isTablet();
-  const { applyAppUpdate, reloadAppHard, swUpdate } = useAppUpdate({
+  const { applyAppUpdate, reloadAppHard, swUpdate, checkUpdateRef } = useAppUpdate({
     personal, tab, loading, error, offlineNotice, refreshing, popupCards, passQueue, showAttQr, labOpen, viewingVideo,
     mockBusyRef, mockTimedRef, recordBusyRef, viewingVideoRef, vocaHwBusyRef, vocabTestBusyRef,
     sheetDrafts, flushingRef, videoSaveInFlightRef, shared: isTablet() || !!staffWindow,
@@ -154,7 +154,7 @@ export default function App() {
   // 문제를 풀 때 갑자기 띠가 끼어들지 않게 한다. 설정에서는 수동 적용도 가능하다.
   const showUpdate = !isTablet() && !staffWindow && (!personal || (tab === "home" && swUpdate.via !== "version"));
   const reportPresence = !IS_STAFF_VIEW && !staffWindow && !error && student && String(student.id) === studentId;
-  useAppPresence(reportPresence ? studentId : null, attToken, isTablet());
+  useAppPresence(reportPresence ? studentId : null, attToken, isTablet(), checkUpdateRef);
   usePushSync({ student });
   // [152차수] 파닉스 숙제 목록 — 홈 단추·더보기 설명·🎤 파닉스 화면이 같이 본다(앱 켤 때 한 번 받고, 파닉스 화면에서 다시 받는다)
   const { phonicsTasks, setPhonicsTasks, phonicsState, reloadPhonics } = usePhonicsTasks({ studentId, enabled: routeOn });

@@ -5,7 +5,7 @@ import { watchPresence } from "./appPresence.mjs";
 
 const edition=Number(STUDENT_APP_BUILD.match(/학생앱 (\d+)차수/)?.[1]);
 
-export function useAppPresence(id,t,shared) {
+export function useAppPresence(id,t,shared,checkUpdateRef) {
   useEffect(()=>{
     if (!id || !t || !edition || !APP_BUILD_ID || !WORKER_ORIGIN || !window.crypto?.getRandomValues) return;
     return watchPresence({
@@ -25,7 +25,7 @@ export function useAppPresence(id,t,shared) {
           if (data.success===true) return data.target;
         } finally {clearTimeout(timer);}
       },
-      onUpdate:()=>window.dispatchEvent(new Event("maple:check-update"))
+      onUpdate:target=>checkUpdateRef.current?.(target)
     });
-  },[id,t,shared]);
+  },[id,t,shared,checkUpdateRef]);
 }

@@ -12,6 +12,7 @@ export function useAppUpdate(D) {
   const setSw = (next) => { swUpdateRef.current = next; setSwUpdate(next); };
   const [release, setRelease] = useState(null);
   const checking = useRef(false);
+  const checkUpdateRef = useRef(null);
   const home = D.tab === "home";
   const wasHome = useRef(home);
   const autoReady = safeStudentHome(D) && !shared && swUpdate.state !== "applying";
@@ -36,24 +37,30 @@ export function useAppUpdate(D) {
   useEffect(() => {
     if (!APP_BUILD_ID || shared) return;
     let dead = false;
-    const check = async () => {
-      if (dead || checking.current || document.hidden || navigator.onLine === false) return;
+    const check = async (target) => {
+      if (dead || checking.current || document.hidden || navigator.onLine === false) return false;
       checking.current = true;
-      setRelease(null);
       try {
         const { resp, text } = await fetchTextWithTimeout("/version.json?t=" + Date.now(), publicRead);
-        if (dead || !resp.ok) return;
+        if (dead || !resp.ok) return false;
         const next = JSON.parse(text);
+        if (typeof target === "string" && !(Date.parse(next?.build) >= Date.parse(target))) return false;
         const current = swUpdateRef.current;
         if (isNewerRelease(APP_BUILD_ID, next)) {
           if (current.state !== "applying") {
             setSw({ state: "found", msg: "", via: "version" });
             setRelease(next);
+            return true;
           }
-        } else if (current.via === "version") setSw({ state: "", msg: "" });
-      } catch { /* 실패해도 현재 화면을 그대로 쓴다. */ }
+        } else {
+          setRelease(null);
+          if (current.via === "version") setSw({ state: "", msg: "" });
+        }
+        return false;
+      } catch { return false; }
       finally { checking.current = false; }
     };
+    checkUpdateRef.current = check;
     check();
     document.addEventListener("visibilitychange", check);
     window.addEventListener("online", check);
@@ -61,6 +68,7 @@ export function useAppUpdate(D) {
     const timer = setInterval(check, VERSION_CHECK_MS);
     return () => {
       dead = true;
+      checkUpdateRef.current = null;
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("online", check);
       window.removeEventListener("maple:check-update", check);
@@ -217,5 +225,5 @@ export function useAppUpdate(D) {
       setSw({ state: "failed", msg: "" });
     }
   };
-  return { applyAppUpdate, reloadAppHard: hardReload, swUpdate };
+  return { applyAppUpdate, reloadAppHard: hardReload, swUpdate, checkUpdateRef };
 }

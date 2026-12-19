@@ -2,7 +2,7 @@
 export function watchPresence({ win, doc, send, build, onUpdate, interval=30000 }) {
   const bytes = win.crypto.getRandomValues(new Uint8Array(16));
   const key = Array.from(bytes,n=>n.toString(16).padStart(2,"0")).join("");
-  let stopped=false, shown, seq=0, timer, lastTarget;
+  let stopped=false, shown, seq=0, timer, lastTarget, pending, attempts=0;
   async function report(visible, force=false) {
     if (stopped || (!force && shown===visible)) return;
     clearTimeout(timer);
@@ -11,12 +11,15 @@ export function watchPresence({ win, doc, send, build, onUpdate, interval=30000 
     if (visible) timer=setTimeout(()=>report(!doc.hidden,true),interval);
     try {
       const target=await send({win:key,seq:current,visible});
-      if (!stopped && current===seq && shown && !doc.hidden && typeof target==="string" &&
-          Date.parse(target)>Date.parse(build) && target!==lastTarget) {
-        lastTarget=target;
-        // 기존 업데이트 코드가 배포본과 현재 학습 상태를 한 번 더 확인한다.
-        onUpdate();
-      }
+      if (stopped || current!==seq || !shown || doc.hidden) return;
+      if (target===null) { pending=lastTarget=undefined; attempts=0; return; }
+      if (typeof target!=="string" || !(Date.parse(target)>Date.parse(build)) || target===lastTarget) return;
+      if (pending!==target) { pending=target; attempts=0; }
+      // 새 버전을 실제로 확인할 때까지 기존 접속 신호에서 두 번 더 확인한다. 새 타이머나 전체 요청은 만들지 않는다.
+      if (attempts>=3) return;
+      attempts++;
+      const accepted=await onUpdate(target);
+      if (!stopped && pending===target && accepted===true) lastTarget=target;
     } catch { /* 연결이 끊겨도 학습은 계속한다. 다음 신호에서 다시 확인한다. */ }
   }
   const change=()=>report(!doc.hidden);
