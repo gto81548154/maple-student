@@ -1,51 +1,91 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APP_BUILD_ID, clearCachesAndReload } from "../core/buildId.jsx";
+import { fetchTextWithTimeout } from "../core/net.jsx";
+import { draftsSaved, isNewerRelease, publicRead, releaseReady, safeStudentHome, updateHeld, waitForIdleUpdate } from "./autoUpdate.mjs";
 
-// [120차수] 앱 새 판(서비스워커) 알아채기와 [업데이트] 단추 — App.jsx에서 그대로 옮김.
-// [142차수] 서비스워커(sw.js)는 푸시용이라 배포 때 거의 안 바뀌어 띠가 안 떴다 → /version.json(빌드 번호)도 같이 본다.
-//   켜질 때·화면이 다시 보일 때·30분마다 읽어 내 빌드 번호(__BUILD_ID__)와 다르면 "found"(via: "version").
-//   그렇게 찾은 새 판은 [지금 적용]에서 캐시를 전부 비우고 새로고침한다(서비스워커 길은 전과 같다).
 const VERSION_CHECK_MS = 30 * 60 * 1000;
 export function useAppUpdate(D) {
-  const { mockBusyRef, recordBusyRef, viewingVideoRef, vocaHwBusyRef, vocabTestBusyRef } = D;
-  // [98차수→101차수] 앱 새 판(서비스워커) 감지.
-  //   상태: "" 없음 / "found" 새 판 발견(대기 중) / "applying" 적용 중 / "swapped" 이미 교체됨(새로고침만 하면 됨) / "failed" 적용 실패
-  //   98차수는 새 워커를 보자마자 SKIP_WAITING을 보내고 "준비 완료"라고 띄웠다. 이제는
-  //     · 발견만 하고 스스로 바꾸지 않는다(학생이 [업데이트]를 눌러야 적용) · 자동 새로고침 없음
-  //     · 설치 중(installing)·설치 발견(updatefound)·상태 바뀜(statechange)까지 지켜본다
-  //     · 첫 설치(controller 없음→생김)는 새 판이 아니다. 그 뒤 또 바뀌면 그때가 새 판이다(hadController를 고정하지 않는다)
-  //     · 서비스워커 등록이 나중에(푸시 준비 뒤) 생겨도 따라간다(ready로 기다림, 15초 상한)
-  //   참고: 지금 sw.js는 설치되자마자 스스로 교체되는 구조(skipWaiting·claim)라 실제로는 "swapped"가 대부분이고,
-  //         "found"·"applying"은 sw.js가 나중에 기다리는 구조로 바뀔 때를 위한 것이다.
+  const { mockBusyRef, mockTimedRef, recordBusyRef, viewingVideoRef, vocaHwBusyRef, vocabTestBusyRef,
+    sheetDrafts, flushingRef, videoSaveInFlightRef, shared } = D;
   const [swUpdate, setSwUpdate] = useState({ state: "", msg: "" });
-  const swUpdateRef = useRef({ state: "", msg: "" });
+  const swUpdateRef = useRef(swUpdate);
   const setSw = (next) => { swUpdateRef.current = next; setSwUpdate(next); };
-  // [142차수] 빌드 번호 비교 — 오프라인·실패는 조용히 무시. 이미 다른 상태(found/applying/…)면 건드리지 않는다.
+  const [release, setRelease] = useState(null);
+  const checking = useRef(false);
+  const home = D.tab === "home";
+  const wasHome = useRef(home);
+  const autoReady = safeStudentHome(D) && !shared && swUpdate.state !== "applying";
+
+  const appUpdateBusyMsg = () => {
+    if (shared) return "다음에 새로 접속하면 업데이트돼요.";
+    if (vocabTestBusyRef.current || vocaHwBusyRef.current || mockBusyRef.current || mockTimedRef.current ||
+        viewingVideoRef.current || recordBusyRef.current || updateHeld(document)) {
+      return "진행 중인 공부나 입력을 마친 뒤 업데이트해 주세요.";
+    }
+    if (flushingRef.current || videoSaveInFlightRef.current) return "학습 기록을 저장하고 있어요. 잠시 후 다시 시도해 주세요.";
+    if (sheetDrafts.current.drafts.size) {
+      let saved = false;
+      try { saved = draftsSaved(sheetDrafts.current.drafts, window.sessionStorage); } catch {}
+      if (!saved) return "저장되지 않은 마더텅 답안이 있어요. 제출 후 업데이트해 주세요.";
+    }
+    if (navigator.onLine === false) return "인터넷에 연결한 뒤 업데이트해 주세요.";
+    return "";
+  };
+
+  // 기존 버전 확인 주기는 유지한다. 홈 복귀와 연결 복구 때도 새 판을 확인한다.
   useEffect(() => {
-    if (!APP_BUILD_ID) return;
+    if (!APP_BUILD_ID || shared) return;
     let dead = false;
-    let busy = false;
     const check = async () => {
-      if (dead || busy || document.hidden) return;
-      busy = true;
+      if (dead || checking.current || document.hidden || navigator.onLine === false) return;
+      checking.current = true;
+      setRelease(null);
       try {
-        const r = await fetch("/version.json?t=" + Date.now(), { cache: "no-store" });
-        if (!r.ok) return;
-        const j = await r.json();
-        const remote = j && typeof j.build === "string" ? j.build : "";
-        if (!dead && remote && remote !== APP_BUILD_ID && swUpdateRef.current.state === "") setSw({ state: "found", msg: "", via: "version" });
-      } catch (e) { /* 오프라인·서버 오류 — 조용히 */ }
-      finally { busy = false; }
+        const { resp, text } = await fetchTextWithTimeout("/version.json?t=" + Date.now(), publicRead);
+        if (dead || !resp.ok) return;
+        const next = JSON.parse(text);
+        const current = swUpdateRef.current;
+        if (isNewerRelease(APP_BUILD_ID, next)) {
+          if (current.state !== "applying") {
+            setSw({ state: "found", msg: "", via: "version" });
+            setRelease(next);
+          }
+        } else if (current.via === "version") setSw({ state: "", msg: "" });
+      } catch { /* 실패해도 현재 화면을 그대로 쓴다. */ }
+      finally { checking.current = false; }
     };
-    const onVis = () => { if (!document.hidden) check(); };
-    // [148차수] 머리글 ↻ 새로고침을 누를 때도 새 판을 같이 확인한다(App이 이 이벤트를 쏜다)
-    const onManual = () => check();
     check();
-    document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("maple:check-update", onManual);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("online", check);
+    window.addEventListener("maple:check-update", check);
     const timer = setInterval(check, VERSION_CHECK_MS);
-    return () => { dead = true; document.removeEventListener("visibilitychange", onVis); window.removeEventListener("maple:check-update", onManual); clearInterval(timer); };
-  }, []);
+    return () => {
+      dead = true;
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("online", check);
+      window.removeEventListener("maple:check-update", check);
+      clearInterval(timer);
+    };
+  }, [shared]);
+  useEffect(() => {
+    if (!wasHome.current && home) window.dispatchEvent(new Event("maple:check-update"));
+    wasHome.current = home;
+  }, [home]);
+
+  // 홈을 떠나거나 창이 뜨는 즉시 대기 중인 전환을 취소한다. 자동 적용은 캐시나 학생 저장값을 지우지 않는다.
+  useLayoutEffect(() => {
+    if (!release || !autoReady) return;
+    let storage;
+    try { storage = window.sessionStorage; } catch { return; }
+    return waitForIdleUpdate({
+      release, doc: document, storage,
+      ready: () => !checking.current && !document.hidden && swUpdateRef.current.state !== "applying" && !appUpdateBusyMsg(),
+      prepare: next => releaseReady(next, fetchTextWithTimeout),
+      reload: () => window.location.reload(),
+    });
+  }, [release, autoReady]);
+
+  // 푸시용 서비스워커 교체만으로는 자동 새로고침하지 않는다.
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     let dead = false;
@@ -115,24 +155,24 @@ export function useAppUpdate(D) {
       timers.forEach((t) => clearTimeout(t));
     };
   }, []);
-  // [101차수] 학생이 [업데이트]를 눌렀을 때만 적용한다. 진행 중 작업이 있으면 안내만 하고 멈춘다.
-  const appUpdateBusyMsg = () => {
-    // [145차수] 녹음 중에도 새 판을 적용하지 않는다(녹음이 날아가지 않게)
-    if (vocabTestBusyRef.current || vocaHwBusyRef.current || mockBusyRef.current || viewingVideoRef.current || (recordBusyRef && recordBusyRef.current)) {
-      return "진행 중인 시험·영상·녹음을 마친 뒤 업데이트해 주세요.";
-    }
-    return "";
+  // 수동 단추도 캐시 정리 전후에 확인한다. 막혔다가 다시 눌렀을 때 적용 경로(via)를 보존한다.
+  const hardReload = async () => {
+    const previous = swUpdateRef.current;
+    if (previous.state === "applying") return;
+    const busy = appUpdateBusyMsg();
+    if (busy) { setSw({ ...previous, state: previous.state || "failed", msg: busy }); return; }
+    setSw({ state: "applying", msg: "" });
+    const done = await clearCachesAndReload(() => !appUpdateBusyMsg());
+    if (!done) setSw({ ...previous, state: previous.state || "failed", msg: appUpdateBusyMsg() || "잠시 후 다시 시도해 주세요." });
   };
   const applyAppUpdate = async () => {
     const cur = swUpdateRef.current.state;
     const busyMsg = appUpdateBusyMsg();
-    if (busyMsg) { setSw({ state: cur, msg: busyMsg }); return; }
+    if (busyMsg) { setSw({ ...swUpdateRef.current, msg: busyMsg }); return; }
     if (cur === "applying") return;
     // [142차수] 빌드 번호 차이로 찾은 새 판(또는 서비스워커가 아예 없는 폰) = 캐시를 비우고 새로고침
     if ((cur === "found" && swUpdateRef.current.via === "version") || !("serviceWorker" in navigator)) {
-      setSw({ state: "applying", msg: "" });
-      await clearCachesAndReload();
-      return;
+      return hardReload();
     }
     // 이미 새 controller로 바뀐 상태면 메시지를 다시 보낼 필요 없이 새로고침만(학생이 눌렀으니 이건 사용자 요청의 후속 동작).
     if (cur === "swapped") { try { window.location.reload(); } catch (e) {} return; }
@@ -140,7 +180,7 @@ export function useAppUpdate(D) {
       const reg = await navigator.serviceWorker.getRegistration();
       // [102차수] 등록을 기다리는 사이에도 시험·영상이 시작됐을 수 있다 — 기다린 뒤 한 번 더 본다. (1차 검토 지적 4번)
       const busyAfterWait = appUpdateBusyMsg();
-      if (busyAfterWait) { setSw({ state: cur, msg: busyAfterWait }); return; }
+      if (busyAfterWait) { setSw({ ...swUpdateRef.current, msg: busyAfterWait }); return; }
       const waiting = reg && reg.waiting;
       if (!waiting) {
         // 대기 중인 워커가 없다 = 이미 바뀌었거나(→ 새로고침) 아직 안 왔다(→ 실패 안내)
@@ -177,11 +217,5 @@ export function useAppUpdate(D) {
       setSw({ state: "failed", msg: "" });
     }
   };
-  // [142차수] 더보기 > 앱 설정 [앱 새로고침] — 캐시 비우고 새로고침. 시험·영상 중이면 안내만.
-  const reloadAppHard = async () => {
-    const busyMsg = appUpdateBusyMsg();
-    if (busyMsg) { setSw({ state: swUpdateRef.current.state, msg: busyMsg, via: swUpdateRef.current.via }); return; }
-    await clearCachesAndReload();
-  };
-  return { applyAppUpdate, reloadAppHard, swUpdate };
+  return { applyAppUpdate, reloadAppHard: hardReload, swUpdate };
 }

@@ -99,7 +99,7 @@ function Answers({studentId,book,round,reading,busyRef,drafts,back,onBack}){
       <p style={{fontSize:14,color:"#50647c"}}>원장님께 채점 결과를 보냈어요.</p>
       <button className="ms-main" onClick={onBack}>내 교재로</button>
       <button className="ms-link" onClick={back}>다른 회차 풀기</button></div></section>;
-  return <section className="ms-books ms-answer" ref={sheet}>
+  return <section className="ms-books ms-answer" data-update-hold="" ref={sheet}>
     <div className="ms-title">
       <button className="ms-link" disabled={busy} onClick={back}>‹ 회차 선택</button>
       <small>{title}</small>

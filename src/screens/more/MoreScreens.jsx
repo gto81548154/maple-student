@@ -1,4 +1,4 @@
-import { isTablet } from "../../core/tablet.js";
+import { isTablet, staffWindow } from "../../core/tablet.js";
 import { getExamRangeTextForStudent, getStudentSchoolCodeForRange } from "../../domain/examRange.jsx";
 import { fmtDateShort } from "../../domain/time.jsx";
 import { StudentExamDdaySection, StudentExamRangeCard } from "../exam/ExamCards.jsx";
@@ -66,9 +66,11 @@ export function ExamInfoScreen({ student, items, examRanges }) {
 export function AppSettingsScreen({ student, swUpdate, onApplyUpdate, onHardReload }) {
   const st = swUpdate?.state || "";
   const buildLabel = fmtBuildLabel();
+  const shared = isTablet() || !!staffWindow;
   let updBody;
-  if (!st) updBody = <SettingStatus tone="ok">지금 최신 화면이에요</SettingStatus>;
-  else if (st === "failed") updBody = <SettingStatus tone="warn">업데이트를 적용하지 못했어요 — 아래 [앱 새로고침]을 눌러 보고, 그래도 안 되면 이 앱의 다른 창을 모두 닫고 다시 열어 주세요</SettingStatus>;
+  if (shared) updBody = null;
+  else if (!st) updBody = <SettingStatus tone="ok">지금 최신 화면이에요</SettingStatus>;
+  else if (st === "failed") updBody = <SettingStatus tone="warn">{swUpdate.msg || "업데이트를 적용하지 못했어요. 잠시 후 [앱 새로고침]을 눌러 주세요."}</SettingStatus>;
   else updBody = (
     <>
       <SettingStatus tone="dim">{st === "applying" ? "업데이트 준비 중…" : "업데이트가 있어요"}</SettingStatus>
@@ -81,16 +83,15 @@ export function AppSettingsScreen({ student, swUpdate, onApplyUpdate, onHardRelo
       {!isTablet() && <><PushSettingCard student={student} /><PwaInstallCard /></>}
       <div style={SETTING_CARD}>
         <div style={SETTING_TITLE}>🆕 앱 업데이트</div>
-        <div style={SETTING_DESC}>새 판이 나오면 여기와 위쪽 띠에 [지금 적용] 단추가 나와요. 시험·영상 중에는 적용되지 않아요.</div>
+        <div style={SETTING_DESC}>{shared ? "연결을 유지하기 위해 다음에 새로 접속할 때 최신 버전을 받아요." : "학생앱은 공부를 마치고 홈으로 돌아오면 자동으로 업데이트돼요. 여기서 직접 적용할 수도 있어요."}</div>
         {updBody}
       </div>
-      {/* [142차수] 항상 보이는 [앱 새로고침] — 캐시를 비우고 새로고침(옛 화면이 남을 때 학생이 스스로 풀 수 있게). 지금 보는 판 번호(빌드 시각)도 작게 */}
-      <div style={SETTING_CARD}>
+      {!shared && <div style={SETTING_CARD}>
         <div style={SETTING_TITLE}>🔄 앱 새로고침</div>
         <div style={SETTING_DESC}>화면이 이상하거나 옛날 화면이 보이면 눌러 주세요</div>
         <div><button type="button" onClick={onHardReload} data-testid="app-hard-reload" style={{ minHeight: TAP, ...SETTING_BTN }}>앱 새로고침</button></div>
         {buildLabel && <div style={{ fontSize: 11, color: UI.dim, marginTop: 10 }}>지금 보는 판: {buildLabel}</div>}
-      </div>
+      </div>}
     </div>
   );
 }

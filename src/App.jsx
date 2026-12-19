@@ -112,7 +112,6 @@ export default function App() {
   const vocabTestBusyRef = useRef(false);
   // [97차수 09-05] 마플보카 단어 숙제 TEST가 진행 중인지(마플보카가 maplVocaHwState로 알려준다) — 위 탭 줄로 나갈 때 확인창
   const vocaHwBusyRef = useRef(false);
-  const { applyAppUpdate, reloadAppHard, swUpdate } = useAppUpdate({ mockBusyRef, recordBusyRef, viewingVideoRef, vocaHwBusyRef, vocabTestBusyRef });
   // [95·97차수] 탭을 떠나기 전 확인 — 같은 탭이면 그냥 통과. 탭 줄과 오답 경고 띠의 [복습하기]가 함께 쓴다.
   const confirmLeaveTab = (nextKey) => {
     if (nextKey === tab) return true;
@@ -145,6 +144,14 @@ export default function App() {
     setTab("listen", { e: examId });
   };
   const { passQueue, setPassQueue } = usePassQueue({ progressTree, student, todos });
+  const personal = !!studentId && !!student && String(student.id) === studentId && !IS_STAFF_VIEW && !isTablet();
+  const { applyAppUpdate, reloadAppHard, swUpdate } = useAppUpdate({
+    personal, tab, loading, error, offlineNotice, refreshing, popupCards, passQueue, showAttQr, labOpen, viewingVideo,
+    mockBusyRef, mockTimedRef, recordBusyRef, viewingVideoRef, vocaHwBusyRef, vocabTestBusyRef,
+    sheetDrafts, flushingRef, videoSaveInFlightRef, shared: isTablet() || !!staffWindow,
+  });
+  // 문제를 풀 때 갑자기 띠가 끼어들지 않게 한다. 설정에서는 수동 적용도 가능하다.
+  const showUpdate = !isTablet() && !staffWindow && (!personal || (tab === "home" && swUpdate.via !== "version"));
   usePushSync({ student });
   // [152차수] 파닉스 숙제 목록 — 홈 단추·더보기 설명·🎤 파닉스 화면이 같이 본다(앱 켤 때 한 번 받고, 파닉스 화면에서 다시 받는다)
   const { phonicsTasks, setPhonicsTasks, phonicsState, reloadPhonics } = usePhonicsTasks({ studentId, enabled: routeOn });
@@ -344,7 +351,7 @@ export default function App() {
       {/* [103차수] 작은 머리글 — 아바타·시험 D-Day·시험 범위·고정 공지는 더보기(시험 정보 / 공지·설문)로 이사(계획서 4절) */}
       <StudentHeader chatEntry={tab === "home" && chatAllowed && <ChatEntry compact count={chatCount} onClick={() => goTab("chat")} />} innerRef={headerRef} student={student} attToken={attToken} onQr={() => setShowAttQr(true)}
         refreshing={refreshing} onRefresh={() => { try { window.dispatchEvent(new Event("maple:check-update")); } catch (e) {} loadData({ manual: true }); }} lastLoadedAt={lastLoadedAt} syncSource={syncSource}
-        updateReady={swUpdate.state === "found" || swUpdate.state === "swapped"} onUpdate={applyAppUpdate} />
+        updateReady={showUpdate && (swUpdate.state === "found" || swUpdate.state === "swapped")} onUpdate={applyAppUpdate} />
 
       {tab === "home" && !isTablet() && !IS_STAFF_VIEW && student && attToken &&
         String(student.id) === studentId && <TabletLink key={studentId} id={studentId} token={attToken} />}
@@ -371,9 +378,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {/* [98차수→101차수] 앱 새 판 안내 — 학생이 [지금 적용]을 눌러야 바뀐다. 시험·영상 중이면 안내만 하고 안 바꾼다. 자동 새로고침 없음
-          [142차수] 글 "🆕 업데이트가 있어요" + 단추 [지금 적용]. 빌드 번호(version.json) 차이로 찾은 새 판은 캐시를 비우고 새로고침 */}
-      {!!swUpdate.state && (
+      {showUpdate && !!swUpdate.state && (
         <div style={{ padding: "10px 24px", background: swUpdate.state === "failed" ? "#fff4e5" : "#e8f4ff", borderBottom: "1px solid " + (swUpdate.state === "failed" ? "#f5d3a6" : "#b9dcff"), color: swUpdate.state === "failed" ? "#8a4b00" : "#1c4f8a", fontSize: 12, fontWeight: 700 }}>
           <div style={{ maxWidth: MAX_W, margin: "0 auto", display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ flex: 1 }}>

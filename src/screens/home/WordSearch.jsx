@@ -105,7 +105,7 @@ function WordSearchForStudent({ drawer, student, studentId, examRanges, examDday
 
   if(box.open)return <SavedWords box={box}/>;
   return (
-    <div ref={boxRef} role="search" data-testid="word-search" style={{ background: UI.card, border: `1.5px solid ${focused || open ? GREEN : UI.line}`, borderRadius: 16, overflow: "hidden" }}>
+    <div ref={boxRef} data-update-hold={focused || q || picked || box.busy ? "" : undefined} role="search" data-testid="word-search" style={{ background: UI.card, border: `1.5px solid ${focused || open ? GREEN : UI.line}`, borderRadius: 16, overflow: "hidden" }}>
       {/* 검색 칸 */}
       <div className="sw-input" style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 6px 0 14px", minHeight: 52 }}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={focused ? GREEN : UI.dim} strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0 }}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.6-3.6" /></svg>

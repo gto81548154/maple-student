@@ -14,12 +14,13 @@ export const fmtBuildLabel = (iso = APP_BUILD_ID) => {
 
 // 브라우저 캐시 저장소(caches)를 전부 비운 뒤 새로고침. 캐시 API가 없거나 실패해도 새로고침은 한다.
 //   (옛 index.html 이 캐시에 남아 옛 화면이 보이는 것을 학생이 스스로 풀 수 있게 — 더보기 > 앱 설정 [앱 새로고침], 띠의 [지금 적용])
-export const clearCachesAndReload = async () => {
+export const clearCachesAndReload = async (stillReady = () => true) => {
   try {
     if (typeof caches !== "undefined" && caches && caches.keys) {
       const keys = await caches.keys();
       await Promise.all(keys.map((k) => caches.delete(k)));
     }
   } catch (e) { /* 캐시를 못 비워도 새로고침은 한다 */ }
-  try { window.location.reload(); } catch (e) {}
+  if (!stillReady()) return false;
+  try { window.location.reload(); return true; } catch (e) { return false; }
 };

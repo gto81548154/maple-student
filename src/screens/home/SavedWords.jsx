@@ -92,7 +92,7 @@ export function SavedWords({box}){
     if(!value.trim()){input.current?.focus();return;}
     judge(match(value)===match(current.w));
   }
-  return <section className="sw-panel" ref={panel} aria-label="내 단어장">
+  return <section className="sw-panel" data-update-hold="" ref={panel} aria-label="내 단어장">
     <div className="sw-head">
       <button className="sw-back" type="button" onClick={quiz?()=>move(null):close}>‹ {quiz?"내 단어장":"단어 검색"}</button>
       {quiz?<b>단어 TEST</b>:<b>내 단어장 {words?.length??0}개</b>}
