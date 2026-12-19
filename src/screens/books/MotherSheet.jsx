@@ -3,7 +3,8 @@ import {useEffect,useRef,useState} from "react";
 import {getSelfAccessToken} from "../../core/bundle.jsx";
 import {IS_STAFF_VIEW} from "../../core/auth.jsx";
 import {WORKER_ORIGIN} from "../../core/config.jsx";
-import {fetchWithTimeout} from "../../core/net.jsx";
+import {restoreDraft,markAnswer,submissionId,validGrade} from "./motherSubmission.mjs";
+import {fetchTextWithTimeout} from "../../core/net.jsx";
 import {motherPages,pageOf} from "./motherPages.mjs";
 import {isTablet} from "../../core/tablet.js";
 
@@ -39,9 +40,8 @@ function Answers({studentId,book,round,reading,busyRef,drafts,back,onBack}){
   const [draft,update]=useState(()=>{
     try{
       const v=drafts.get(storageKey)||(canStore&&JSON.parse(sessionStorage.getItem(storageKey)));
-      if(v?.answers?.length===len&&v.answers.every(x=>Number.isInteger(x)&&x>=0&&x<=5)&&v.id)return v;
-    }catch{}
-    return {answers:Array(len).fill(0),id:crypto.randomUUID()};
+      return restoreDraft(v,len);
+    }catch{return restoreDraft(null,len);}
   });
   const spreads=motherPages(count,reading);
   const [page,move]=useState(()=>pageOf(spreads,first+draft.answers.indexOf(0)));
@@ -68,7 +68,7 @@ function Answers({studentId,book,round,reading,busyRef,drafts,back,onBack}){
   }
   function mark(i,value){
     if(flight.current)return;
-    const next={answers:answers.map((a,j)=>j===i?(a===value?0:value):a),id:crypto.randomUUID()};
+    const next=markAnswer(draft,i,value);
     setError("");update(next);drafts.set(storageKey,next);
     if(canStore)try{sessionStorage.setItem(storageKey,JSON.stringify(next));}catch{}
   }
@@ -76,14 +76,16 @@ function Answers({studentId,book,round,reading,busyRef,drafts,back,onBack}){
     if(IS_STAFF_VIEW||flight.current||marked!==len||result)return;
     flight.current=busyRef.current=true;setBusy(true);setError("");
     try{
-      const response=await fetchWithTimeout(WORKER_ORIGIN+"/mother/grade",{
+      const id=await submissionId(draft);
+      const {resp,text}=await fetchTextWithTimeout(WORKER_ORIGIN+"/mother/grade",{
         method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({studentId,t:getSelfAccessToken(),bookId:String(book.bookId),code,
-          round,readingOnly:reading,answers,id:draft.id})
-      },20000);
-      const data=await response.json().catch(()=>null);
-      if(!response.ok||!data?.success||!Array.isArray(data.result?.wrong)){
-        setError(data?.error||"제출을 확인하지 못했어요. 답은 그대로 있으니 다시 눌러 주세요.");return;
+          round,readingOnly:reading,answers,id})
+      },20000,"마더텅 채점");
+      let data;
+      try{data=JSON.parse(text);}catch{}
+      if(!resp.ok||data?.success!==true||!validGrade(data.result,first,len)){
+        setError(typeof data?.error==="string"&&data.error?data.error:"채점 결과를 확인하지 못했어요. 답은 그대로 있으니 다시 제출해 주세요.");return;
       }
       drafts.delete(storageKey);
       if(canStore)try{sessionStorage.removeItem(storageKey);}catch{}
