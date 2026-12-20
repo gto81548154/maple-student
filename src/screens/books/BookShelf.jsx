@@ -46,7 +46,7 @@ export function BookShelf({C,busyRef,drafts}){
     window.scrollTo(0,0);
   }
   const back=()=>{choose("");window.scrollTo(0,0);};
-  if(selected?.omr)return <MotherSheet key={selected.key+selected.omr.code} studentId={C.studentId}
+  if(selected?.omr)return <MotherSheet key={JSON.stringify([C.studentId,selected.key,selected.omr.code])} studentId={C.studentId}
     book={selected} drafts={drafts} busyRef={busyRef} onBack={back}/>;
   if(selected)return <section className="ms-books">
     <button className="ms-link" onClick={back}>‹ 내 교재</button>

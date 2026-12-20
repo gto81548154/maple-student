@@ -1,4 +1,5 @@
 import {MotherFeedback} from "../../ui/MotherFeedback.jsx";
+import {MotherReview} from "./MotherReview.jsx";
 import {useEffect,useRef,useState} from "react";
 import {getSelfAccessToken} from "../../core/bundle.jsx";
 import {IS_STAFF_VIEW} from "../../core/auth.jsx";
@@ -25,6 +26,7 @@ export function MotherSheet({studentId,book,busyRef,onBack,drafts}){
       {count===45?<div className="ms-modes">{[false,true].map(v=>
         <button key={String(v)} aria-pressed={v===reading} onClick={()=>setReading(v)}>
           {v?"독해만":"듣기 포함"}<span>{v?"18~45번":"1~45번"}</span></button>)}</div>:<p>1~{count}번</p>}
+      <MotherReview studentId={studentId} book={book} first={reading?18:1}/>
       <h3>회차를 선택하세요</h3>
       <div className="ms-rounds">{list(rounds).map(n=><button key={n}
         onClick={()=>{setRound(n);top();}}>{n}회</button>)}</div>
@@ -102,6 +104,7 @@ function Answers({studentId,book,round,reading,busyRef,drafts,back,onBack}){
     <div className="ms-panel" role="status"><small>제출 완료 · {first}~{count}번</small>
       <MotherFeedback attempt={{...result,code,round,first,count:len}}/>
       <p style={{fontSize:14,color:"#50647c"}}>원장님께 채점 결과를 보냈어요.</p>
+      <MotherReview studentId={studentId} book={book} first={first}/>
       <button className="ms-main" onClick={onBack}>내 교재로</button>
       <button className="ms-link" onClick={back}>다른 회차 풀기</button></div></section>;
   return <section className="ms-books ms-answer" data-update-hold="" ref={sheet}>

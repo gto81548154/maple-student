@@ -13,6 +13,13 @@ import { IS_STAFF_VIEW } from "../../core/auth.jsx";
 export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
   const [mode, setMode] = useState("list"); // list | test | done
   const [active, setActive] = useState(null);
+  // 공식 응시 목록은 그대로 두고 연습 문제만 따로 좁힌다.
+  const [practiceWords, setPracticeWords] = useState(null);
+  const practice = practiceWords !== null;
+  const words = practiceWords ?? active?.words ?? [];
+  const [official, setOfficial] = useState(null);
+  const session = useRef(0);
+  const finished = useRef(false);
   const [idx, setIdx] = useState(0);
   const [input, setInput] = useState("");
   const [revealed, setRevealed] = useState(false);
@@ -31,10 +38,10 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
   useEffect(()=>{
-    if(mode!=="test")return;
+    if(mode!=="test" || practice)return;
     setTabletExam("wrong",true);
     return ()=>setTabletExam("wrong",false);
-  },[mode]);
+  },[mode,practice]);
   const inProgress = mode === "test" && (idx > 0 || revealed);
   useEffect(() => {
     if (onProgressRef.current) onProgressRef.current(inProgress);
@@ -72,14 +79,22 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
     .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
 
   const resetProgress = () => {
+    finished.current = false;
     setIdx(0);
     setInput("");
     setRevealed(false);
     setJudged(null); setCloseMatch("");
     setAnswers([]);
     setSummary(null);
-    setSendStatus("");
     setAskLeave(false); // [3차 ③] 새로 시작하거나 목록으로 돌아갈 때 확인 카드는 항상 닫아둔다
+  };
+
+  const resetSession = () => {
+    session.current++;
+    setOfficial(null);
+    setPracticeWords(null);
+    setSendStatus("");
+    resetProgress();
   };
 
   const startTest = (m) => {
@@ -87,32 +102,48 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
     // [95차수 09-05] 단추를 누른 손가락 동작 안에서 화면을 바로 그리고 입력칸에 커서를 둔다(폰 자판이 바로 뜨게)
     flushSync(() => {
       setActive(m);
-      resetProgress();
+      resetSession();
       setStartedAt(new Date().toISOString());
       setMode("test");
     });
     focusInput();
   };
 
+  const startPractice = () => {
+    if (!summary?.wrongItems.length || !official) return;
+    flushSync(() => {
+      setPracticeWords(summary.wrongItems);
+      resetProgress();
+      setMode("test");
+    });
+    focusInput();
+  };
+  const showOfficial = () => {
+    setPracticeWords(null);
+    setAskLeave(false);
+    setSummary(official);
+    setMode("done");
+  };
+
   const backToList = () => {
     setMode("list");
     setActive(null);
-    resetProgress();
+    resetSession();
     setStartedAt(null);
   };
 
   const buildFinalSummary = (finalAnswers) => {
-    const words = active?.words || [];
     const wrongItems = words.filter((w, i) => finalAnswers[i] && finalAnswers[i].correct === false);
     const wrongWordKeys = wrongItems.map(w => w.wordKey || String(w.word || "").trim().toLowerCase()).filter(Boolean);
     const wrongLabels = wrongItems.map(w => w.word || w.wordKey).filter(Boolean);
     const total = words.length;
     const wrong = wrongWordKeys.length;
     const { accuracy, result } = judgeVocabTest(total, wrong);
-    return { total, correct: Math.max(0, total - wrong), wrong, accuracy, result, wrongWordKeys, wrongLabels };
+    return { total, correct: Math.max(0, total - wrong), wrong, accuracy, result, wrongWordKeys, wrongLabels, wrongItems };
   };
 
   const sendResult = async (finalSummary) => {
+    const currentSession = session.current;
     const completedAt = new Date().toISOString();
     const payload = {
       attemptId: makeVocabAttemptId(studentId, active?.monthKey),
@@ -131,6 +162,7 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
     };
     if (IS_STAFF_VIEW) { setSendStatus("선생님·원장 화면에서는 결과가 저장되지 않습니다."); return; }   // [135차수] 보기 전용 — 학생 기록에 남기지도, 대기열에 쌓지도 않음
     const ok = await postVocabTestResult(payload);
+    if (session.current !== currentSession) return;
     setSendStatus(ok ? "원장앱에 결과가 저장되었습니다." : "인터넷 연결 후 원장앱으로 자동 전송됩니다.");
   };
 
@@ -174,34 +206,40 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
       <div>
         <button onClick={backToList} style={{ minHeight: TAP, padding: "4px 10px 4px 0", border: "none", background: "transparent", color: "#777", fontSize: 14, cursor: "pointer", marginBottom: 4, fontFamily: "inherit" }}>← 월별 목록</button>
         <div style={{ background: "#fff", border: "1px solid #eceef2", borderRadius: 14, padding: 24, textAlign: "center" }}>
-          {pass ? (
+          {practice ? (
+            <div style={{fontSize:14,fontWeight:800,color:"#2466D9",marginBottom:8}}>틀린 단어 연습</div>
+          ) : pass ? (
             <div aria-hidden="true" style={{ width: 64, height: 64, margin: "0 auto 14px", borderRadius: "50%", border: "3px solid #E24B4A", color: "#E24B4A", display: "flex", alignItems: "center", justifyContent: "center", transform: "rotate(-10deg)", fontWeight: 900, fontSize: 15, letterSpacing: 1 }}>PASS</div>
           ) : (
             <div style={{ fontSize: 34, marginBottom: 10 }}>⭐</div>
           )}
-          <div style={{ fontSize: 20, fontWeight: 900, color: pass ? "#0b7a5c" : "#c0392b", marginBottom: 6 }}>{pass ? "통과!" : "재시험 필요"}</div>
-          <div style={{ fontSize: 13, color: "#777", marginBottom: 18 }}>{monthLabel(active?.monthKey)} 오답 단어 TEST 결과입니다.</div>
+          <div style={{ fontSize: 20, fontWeight: 900, color: practice ? "#182848" : pass ? "#0b7a5c" : "#c0392b", marginBottom: 6 }}>{practice ? (summary.wrong ? "연습을 마쳤어요" : "모두 맞혔어요!") : pass ? "통과!" : "재시험 필요"}</div>
+          <div style={{ fontSize: 13, color: "#647084", marginBottom: 18 }}>{practice ? "연습은 성적과 통과 기록에 반영되지 않아요." : monthLabel(active?.monthKey)+" 오답 단어 TEST 결과입니다."}</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
             <div style={{ padding: 12, borderRadius: 12, background: "#f2f3f6" }}><b>{summary.total}</b><br/><span style={{ fontSize: 12, color: "#777" }}>전체</span></div>
             <div style={{ padding: 12, borderRadius: 12, background: "#eefaf3", color: "#0b7a5c" }}><b>{summary.correct}</b><br/><span style={{ fontSize: 12 }}>정답</span></div>
             <div style={{ padding: 12, borderRadius: 12, background: "#fdf0ef", color: "#E24B4A" }}><b>{summary.wrong}</b><br/><span style={{ fontSize: 12 }}>오답</span></div>
           </div>
-          <div style={{ fontSize: 14, color: pass ? "#0b7a5c" : "#c0392b", fontWeight: 800, marginBottom: 10 }}>정답률 {summary.accuracy}% · 기준 90%</div>
-          {!pass && summary.wrongLabels.length > 0 && (
+          {!practice && <div style={{ fontSize: 14, color: pass ? "#0b7a5c" : "#c0392b", fontWeight: 800, marginBottom: 10 }}>정답률 {summary.accuracy}% · 기준 90%</div>}
+          {summary.wrongLabels.length > 0 && (
             <div style={{ marginTop: 12, marginBottom: 16, textAlign: "left" }}>
               <div style={{ fontSize: 13, color: "#777", marginBottom: 6 }}>이번에 틀린 단어</div>{/* [96차수] 제목이 "별표된 어려운 단어"였는데 실제 목록은 이번에 틀린 단어라 문구를 맞춤 */}
-              {summary.wrongLabels.map(w => <span key={w} style={{ display: "inline-block", margin: "0 6px 6px 0", padding: "4px 10px", borderRadius: 8, background: "#fdf0ef", color: "#b3564c", fontSize: 13 }}>{w}</span>)}
+              {summary.wrongLabels.map((w,i) => <span key={i} style={{ display: "inline-block", margin: "0 6px 6px 0", padding: "4px 10px", borderRadius: 8, background: "#fdf0ef", color: "#b3564c", fontSize: 13 }}>{w}</span>)}
             </div>
           )}
-          {sendStatus && <div style={{ fontSize: 12, color: "#777", marginBottom: 12 }}>{sendStatus}</div>}
-          <button onClick={() => startTest(active)} style={{ minHeight: TAP, width: "100%", padding: "12px 0", borderRadius: 10, border: "none", background: "#182848", color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer", marginBottom: 8 }}>다시 풀기</button>
+          {!practice && sendStatus && <div style={{ fontSize: 12, color: "#647084", marginBottom: 12 }}>{sendStatus}</div>}
+          {summary.wrongItems.length > 0 && <>
+            <button onClick={startPractice} style={{minHeight:TAP,width:"100%",padding:12,borderRadius:10,border:"none",background:"#2466D9",color:"white",fontWeight:800,fontSize:16,cursor:"pointer"}}>틀린 {summary.wrongItems.length}개만 연습</button>
+            <div style={{fontSize:13,color:"#526680",margin:"6px 0 16px"}}>성적에 반영되지 않아요.</div>
+          </>}
+          {practice && <button onClick={showOfficial} style={{minHeight:TAP,width:"100%",borderRadius:10,border:"none",background:"#eef3fc",color:"#2454a1",fontWeight:800,cursor:"pointer",marginBottom:8}}>처음 시험 결과 보기</button>}
+          <button onClick={() => startTest(active)} style={{ minHeight: TAP, width: "100%", padding: "12px 0", borderRadius: 10, border: "none", background: "#182848", color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer", marginBottom: 8 }}>전체 다시 응시 · {active.words.length}개</button>
           <button onClick={backToList} style={{ minHeight: TAP, width: "100%", padding: "12px 0", borderRadius: 10, border: "1px solid #e5e7ec", background: "#fff", color: "#33373d", fontWeight: 800, fontSize: 15, cursor: "pointer" }}>월별 목록으로</button>
         </div>
       </div>
     );
   }
 
-  const words = active?.words || [];
   const current = words[idx];
   const correctAnswers = current?.correctAnswers || [];
   // [08-04] 정답이 "[명] 1. 주소 2. 연설 [동] …"처럼 한 덩어리로 저장돼 있어도
@@ -231,11 +269,16 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
       finalAnswers[idx] = { word: current.word || "", wordKey: current.wordKey || "", input, correct: judged === "correct" };
     }
     if (idx + 1 >= words.length) {
+      if (finished.current) return;
+      finished.current = true;
       const finalSummary = buildFinalSummary(finalAnswers);
       setAnswers(finalAnswers);
       setSummary(finalSummary);
       setMode("done");
-      sendResult(finalSummary);
+      if (!practice) {
+        setOfficial(finalSummary);
+        sendResult(finalSummary);
+      }
       return;
     }
     // [95차수 09-05] 다음 단어를 바로 그리고 입력칸에 커서를 둔다 — 예전엔 단어마다 입력칸을 다시 눌러야 자판이 떴다
@@ -253,16 +296,17 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
     <div>
       <div style={{ display: "flex", alignItems: "center", marginBottom: 12 }}>
         {/* [3차 ③] 아직 아무것도 안 풀었으면 그냥 나가고, 하나라도 풀었으면 확인 카드를 띄운다 */}
-        <button onClick={() => { if (idx === 0 && !revealed) backToList(); else setAskLeave(true); }} style={{ minHeight: TAP, padding: "4px 10px 4px 0", border: "none", background: "transparent", color: "#777", fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>← 목록</button>
+        <button onClick={() => { if (idx === 0 && !revealed) practice ? showOfficial() : backToList(); else setAskLeave(true); }} style={{ minHeight: TAP, padding: "4px 10px 4px 0", border: "none", background: "transparent", color: "#777", fontSize: 14, cursor: "pointer", fontFamily: "inherit" }}>{practice ? "← 시험 결과" : "← 목록"}</button>
         <div style={{ marginLeft: "auto", fontSize: 13, color: "#777", fontWeight: 700 }}>{idx + 1} / {words.length}</div>
       </div>
+      {practice && <div style={{padding:12,borderRadius:12,background:"#e9f1ff",color:"#214f9e",fontSize:14,marginBottom:12}}><b>오답 연습</b> · 성적에 반영되지 않아요.</div>}
       {askLeave && (
         <div style={{ background: "#fff", border: "1.5px solid #fecaca", borderRadius: 14, padding: 16, marginBottom: 12 }}>
           <div style={{ fontSize: 14.5, fontWeight: 800, color: "#c0392b", marginBottom: 4 }}>지금 나가면 푼 게 사라져요</div>
           <div style={{ fontSize: 13, color: "#777", marginBottom: 12 }}>{idx + 1}번째까지 풀었어요. 그래도 나갈까요?</div>
           <div style={{ display: "flex", gap: 8 }}>
             <button onClick={() => setAskLeave(false)} style={{ minHeight: TAP, flex: 1, padding: "11px 0", borderRadius: 10, border: "none", background: "#182848", color: "#fff", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>계속 풀기</button>
-            <button onClick={() => { setAskLeave(false); backToList(); }} style={{ minHeight: TAP, flex: 1, padding: "11px 0", borderRadius: 10, border: "1px solid #e0e0e0", background: "#fff", color: "#c0392b", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>나가기</button>
+            <button onClick={practice ? showOfficial : backToList} style={{ minHeight: TAP, flex: 1, padding: "11px 0", borderRadius: 10, border: "1px solid #e0e0e0", background: "#fff", color: "#c0392b", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>나가기</button>
           </div>
         </div>
       )}

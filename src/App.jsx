@@ -506,7 +506,7 @@ export default function App() {
         {tab === "videos" && studentVideos.length > 0 && renderVideosTab(C)}
         {tab === "vocabWrong" && (
           <MoreSubFrame title="오답 복습" onBack={backToMore}>
-            <VocabWrongTab vocabWrongWords={vocabWrongWords} studentId={studentId}
+            <VocabWrongTab key={studentId} vocabWrongWords={vocabWrongWords} studentId={studentId}
               onProgress={(busy) => { vocabTestBusyRef.current = !!busy; }} />
           </MoreSubFrame>
         )}
