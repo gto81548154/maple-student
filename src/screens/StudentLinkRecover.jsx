@@ -60,7 +60,7 @@ export function StudentLinkRecover({ apiBase }) {
       <div style={{ width: "100%", maxWidth: 340, textAlign: "center" }}>
         <div style={{ fontSize: 40, marginBottom: 10 }}>👋</div>
         <div style={{ fontSize: 19, fontWeight: 800, color: "#222", marginBottom: 6 }}>처음 한 번만 확인할게요</div>
-        <div style={{ fontSize: 13.5, color: "#888", lineHeight: 1.6, marginBottom: 22 }}>이름과 전화번호 뒷 4자리를 입력하면<br />다음부터 바로 열려요<br /><span style={{ fontSize: 12.5, color: "#a8aeb8" }}>선생님도 같은 방법으로 들어옵니다</span></div>
+        <div style={{ fontSize: 13.5, color: "#888", lineHeight: 1.6, marginBottom: 22 }}>카카오톡이나 다른 브라우저에서 연결했어도 홈 화면 아이콘을 처음 열면 본인 확인이 필요할 수 있어요.<br />이름과 전화번호 뒷 4자리를 입력해 주세요.<br /><span style={{ fontSize: 12.5, color: "#a8aeb8" }}>선생님도 같은 방법으로 들어옵니다</span></div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10, textAlign: "left" }}>
           <div>
             <label style={{ fontSize: 12, fontWeight: 700, color: "#666", display: "block", marginBottom: 5 }}>이름</label>

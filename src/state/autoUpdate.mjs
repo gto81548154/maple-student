@@ -52,11 +52,11 @@ export async function releaseReady(release, read) {
 }
 
 // 같은 탭에서 같은 판을 두 번 자동 적용하지 않는다. 저장소가 막힌 환경은 수동 적용만 허용한다.
-export function waitForIdleUpdate({ release, doc, storage, ready, prepare, reload, report = () => {}, delay = 2000 }) {
+export function waitForIdleUpdate({ release, doc, storage, ready, prepare, reload, report = () => {}, delay = 2000, maxRetries = 5 }) {
   const noop = () => {};
   try { if (storage.getItem(AUTO_KEY) === release.build) { report("stale"); return noop; } }
   catch { report("storage"); return noop; }
-  let stopped = false, timer, verified, startedAt;
+  let stopped = false, timer, verified, startedAt, retries=0;
   const options = { capture: true, passive: true };
   const events = ["pointerdown", "keydown", "input", "focusin", "focusout", "scroll"];
   function stop() {
@@ -65,20 +65,30 @@ export function waitForIdleUpdate({ release, doc, storage, ready, prepare, reloa
     events.forEach(name => doc.removeEventListener(name, schedule, options));
   }
   function schedule() {
+    if(stopped)return;
     clearTimeout(timer);
     timer = setTimeout(attempt, delay);
   }
+  function retry() {
+    if(stopped||timer)return;
+    if(retries++ < maxRetries)return schedule();
+    stop();
+    report("pending");
+  }
   async function attempt() {
     timer = null;
-    if (stopped || !ready()) return;
+    if(stopped)return;
+    if(!ready())return retry();
     try {
       // 준비 도중 터치하면 다시 조용해질 때까지 기다린다. 실패 시 다음 확인 기회까지 현재 화면을 유지한다.
       if (!verified || Date.now() - startedAt > 30000) {
         startedAt = Date.now();
-        verified = prepare(release);
+        verified = Promise.resolve().then(()=>prepare(release)).catch(()=>false);
       }
       if (!await verified) { if (!stopped) report("assets"); return stop(); }
-      if (stopped || timer || !ready() || storage.getItem(AUTO_KEY) === release.build) return;
+      if (stopped || timer) return;
+      if (!ready())return retry();
+      if (storage.getItem(AUTO_KEY) === release.build){stop();report("stale");return;}
       storage.setItem(AUTO_KEY, release.build);
       if (storage.getItem(AUTO_KEY) !== release.build) { report("storage"); return stop(); }
       stop();

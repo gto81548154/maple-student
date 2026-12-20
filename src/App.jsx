@@ -152,7 +152,7 @@ export default function App() {
     sheetDrafts, flushingRef, videoSaveInFlightRef, shared: isTablet() || !!staffWindow,
   });
   // 문제를 풀 때 갑자기 띠가 끼어들지 않게 한다. 설정에서는 수동 적용도 가능하다.
-  const showUpdate = !isTablet() && !staffWindow && (!personal || (tab === "home" && swUpdate.via !== "version"));
+  const showUpdate = !isTablet() && !staffWindow && (!personal || (tab === "home" && (swUpdate.via !== "version" || swUpdate.manual)));
   const reportPresence = !IS_STAFF_VIEW && !staffWindow && !error && student && String(student.id) === studentId;
   const presenceReport=useAppPresence(reportPresence ? studentId : null, attToken, isTablet(), checkUpdateRef);
   usePushSync({ student });

@@ -93,6 +93,31 @@ test("leaving home removes activity listeners and pending work", async () => {
   assert.equal(s.count(), 0);
 });
 
+test("resume without a touch after work ends, including during preflight",async()=>{
+ for(const pause of [1,2]){
+   let checks=0;
+   const s=scenario({ready:()=>++checks!==pause});
+   const stop=s.start(); await wait(45);stop();
+   assert.equal(s.count(),1);
+ }
+});
+test("busy retries are bounded and stale timers cannot navigate",async()=>{
+ const issues=[];let checks=0;
+ const s=scenario({ready:()=>{checks++;return false},maxRetries:2,report:x=>issues.push(x)});
+ const stop=s.start();await wait(40);
+ assert.equal(checks,3);assert.deepEqual(issues,["pending"]);
+ assert.equal(getEventListeners(s.doc,"pointerdown").length,0);
+ stop();assert.equal(s.count(),0);
+});
+test("report why manual action is needed",async()=>{
+ for(const [issue,opts] of [["assets",{prepare:async()=>{throw Error()}}],["storage",{storage:null}],
+    ["stale",{storage:{getItem:()=>release.build}}],["apply",{reload:()=>{throw Error()}}]]){
+   const log=[];
+   const s=scenario({...opts,report:x=>log.push(x)});
+   const stop=s.start();await wait(25);stop();
+   assert.deepEqual(log,[issue]);
+ }
+});
 test("a stale browser cannot enter a reload loop on the same build", async () => {
   const s = scenario();
   s.start(); await wait(15);

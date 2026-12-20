@@ -41,8 +41,8 @@ const setupTeacherPwa = () => {
     ensure('meta[name="apple-mobile-web-app-title"]', () => { const m = document.createElement("meta"); m.name = "apple-mobile-web-app-title"; m.content = "마플영어"; return m; });
   } catch (e) { console.warn("선생님 PWA 셋업 실패:", e?.message || e); }
 };
-// manifest(학생별 start_url 포함)와 아이콘 메타를 런타임 주입한다.
-// index.html을 안 건드리기 위한 방식 — 설치된 아이콘을 누르면 "그 학생 링크"로 열린다.
+// index.html의 공통 manifest를 우선한다. 아이콘은 개인 주소를 저장하지 않는다.
+// 홈 화면의 저장 공간이 빈 경우 StudentLinkRecover에서 본인을 확인한다.
 export const setupStudentPwa = () => {
   if (isTablet() || staffWindow) return;
   try {
@@ -56,8 +56,7 @@ export const setupStudentPwa = () => {
     const head = document.head;
     const ensure = (sel, make) => { if (!head.querySelector(sel)) head.appendChild(make()); };
     const u = new URL(window.location.href);
-    u.searchParams.delete("ts"); // 일회성 파라미터 제거 (id, t는 유지)
-    const startUrl = u.origin + u.pathname + u.search;
+    const startUrl = u.origin + u.pathname;
     ensure('link[rel="manifest"]', () => {
       const l = document.createElement("link");
       l.rel = "manifest";

@@ -15,6 +15,8 @@ export function useAppUpdate(D) {
   const checking = useRef(false);
   const checkUpdateRef = useRef(null);
   const home = D.tab === "home";
+  const homeRef=useRef(D.tab);
+  homeRef.current=D.tab;
   const wasHome = useRef(home);
   const autoReady = safeStudentHome(D) && !shared && swUpdate.state !== "applying";
 
@@ -55,7 +57,8 @@ export function useAppUpdate(D) {
         if (isNewerRelease(APP_BUILD_ID, next)) {
           if (current.state !== "applying") {
             updateIssue("pending");
-            setSw({ state: "found", msg: "", via: "version" });
+            setSw({ state: "found", msg: "", via: "version", build:next.build,
+              manual:current.build===next.build && current.manual===true });
             setRelease(next);
             return true;
           }
@@ -91,10 +94,19 @@ export function useAppUpdate(D) {
   // 홈을 떠나거나 창이 뜨는 즉시 대기 중인 전환을 취소한다. 자동 적용은 캐시나 학생 저장값을 지우지 않는다.
   useLayoutEffect(() => {
     if (!release || !autoReady) return;
+    const report=issue=>{
+      updateIssue(issue);
+      const current=swUpdateRef.current;
+      if(current.via!=="version"||current.build!==release.build||current.state==="applying")return;
+      const message={assets:"새 파일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        pending:"공부와 저장을 마친 뒤 업데이트해 주세요.",storage:"자동 업데이트를 사용할 수 없어요. 직접 적용해 주세요.",
+        stale:"아직 이전 버전이에요. 잠시 후 직접 적용해 주세요.",apply:"자동 적용이 멈췄어요. 직접 적용해 주세요."};
+      setSw({...current,manual:true,msg:message[issue]||"직접 업데이트해 주세요."});
+    };
     let storage;
-    try { storage = window.sessionStorage; } catch { updateIssue("storage"); return; }
+    try { storage = window.sessionStorage; } catch { report("storage"); return; }
     return waitForIdleUpdate({
-      release, doc: document, storage, report:updateIssue,
+      release, doc: document, storage, report,
       ready: () => !checking.current && !document.hidden && swUpdateRef.current.state !== "applying" && !appUpdateBusyMsg(),
       prepare: next => releaseReady(next, fetchTextWithTimeout),
       reload: () => window.location.reload(),
@@ -188,6 +200,16 @@ export function useAppUpdate(D) {
     if (cur === "applying") return;
     // [142차수] 빌드 번호 차이로 찾은 새 판(또는 서비스워커가 아예 없는 폰) = 캐시를 비우고 새로고침
     if ((cur === "found" && swUpdateRef.current.via === "version") || !("serviceWorker" in navigator)) {
+      const original=swUpdateRef.current;
+      if(original.via==="version"&&release){
+        setSw({...original,state:"applying",msg:""});
+        const valid=await releaseReady(release,fetchTextWithTimeout);
+        if(swUpdateRef.current.build!==release.build)return;
+        const held=appUpdateBusyMsg();
+        const paused=document.hidden||homeRef.current!==D.tab;
+        setSw({...original,manual:true,msg:!valid?"새 파일을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.":held});
+        if(!valid||held||paused)return;
+      }
       return hardReload();
     }
     // 이미 새 controller로 바뀐 상태면 메시지를 다시 보낼 필요 없이 새로고침만(학생이 눌렀으니 이건 사용자 요청의 후속 동작).
