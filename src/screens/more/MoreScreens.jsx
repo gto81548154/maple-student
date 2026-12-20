@@ -63,7 +63,7 @@ export function ExamInfoScreen({ student, items, examRanges }) {
   );
 }
 // 더보기 → 앱 설정: 알림 · 홈 화면 추가 · 앱 업데이트. 마플보카 학습 설정(초기화·캐시)은 단어 화면 안에 그대로 둔다(계획서 10절).
-export function AppSettingsScreen({ student, swUpdate, onApplyUpdate, onHardReload }) {
+export function AppSettingsScreen({ presenceReport, student, swUpdate, onApplyUpdate, onHardReload }) {
   const st = swUpdate?.state || "";
   const buildLabel = fmtBuildLabel();
   const shared = isTablet() || !!staffWindow;
@@ -86,6 +86,12 @@ export function AppSettingsScreen({ student, swUpdate, onApplyUpdate, onHardRelo
         <div style={SETTING_DESC}>{shared ? "연결을 유지하기 위해 다음에 새로 접속할 때 최신 버전을 받아요." : "학생앱은 공부를 마치고 홈으로 돌아오면 자동으로 업데이트돼요. 여기서 직접 적용할 수도 있어요."}</div>
         {updBody}
       </div>
+      {presenceReport&&!shared&&<div style={SETTING_CARD}>
+        <div style={SETTING_TITLE}>이 창의 접속 보고</div>
+        <div style={SETTING_DESC}>{presenceReport.message}{presenceReport.status?" · 응답 "+presenceReport.status:""}</div>
+        <div style={SETTING_DESC}>마지막 정상 보고 {presenceReport.lastOK?new Date(presenceReport.lastOK).toLocaleString("ko-KR"):"아직 없음"}</div>
+        <div style={SETTING_DESC}>연결이 계속 안 되면 이 화면의 응답 번호와 시각을 선생님께 알려 주세요.</div>
+      </div>}
       {!shared && <div style={SETTING_CARD}>
         <div style={SETTING_TITLE}>🔄 앱 새로고침</div>
         <div style={SETTING_DESC}>화면이 이상하거나 옛날 화면이 보이면 눌러 주세요</div>
