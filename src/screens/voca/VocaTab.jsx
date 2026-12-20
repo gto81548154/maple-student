@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { studentParams, isTablet, tabletVocaSrc } from "../../core/tablet.js";
+import { studentParams, isTablet, tabletVocaSrc, setTabletExam } from "../../core/tablet.js";
 import { IS_STAFF_VIEW, IS_TEACHER_MODE } from "../../core/auth.jsx";
 import { VOCA_APP_URL, WORKER_ORIGIN } from "../../core/config.jsx";
 import { getNaesinVocaParams } from "../../domain/examRange.jsx";
@@ -62,7 +62,7 @@ export function renderVocaTab(C) {
               {/* [107차수] 마플보카가 학생앱 안에서는 같은 배경색(새 디자인)을 쓰므로 흰 테두리 상자를 없애고 그대로 이어 붙인다 */}
               <div style={{ margin: "0 -16px" }}>
                 <StudyFrame key={studentId} scope={frameKey} title="단어장" pictures={pictures} src={src} topOffset={TAB_BAR_H + 12} openLast={vocaOpenLast} onOpenLastDone={() => setVocaOpenLast(false)}
-                onHwState={(busy) => { vocaHwBusyRef.current = !!busy; }}
+                onHwState={(busy) => { vocaHwBusyRef.current = !!busy; setTabletExam("vocab",!!busy); }}
                   openTask={vocaOpenTask} onOpenTaskDone={() => setVocaOpenTask(null)}
                   hwTask={vocaHwTask} onHwTaskDone={() => setVocaHwTask(null)} />
               </div>

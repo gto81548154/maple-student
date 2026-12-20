@@ -104,7 +104,7 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
   if (sel && view === "answer") {
     return (
       <>
-      <TabletExamNotice answering />
+      <TabletExamNotice answering active />
       <MockAnswerScreen
         studentId={studentId}
         round={sel}

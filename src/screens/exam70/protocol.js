@@ -66,9 +66,8 @@ export function readState(data, prior) {
   if(prior)requireValid(untilEntry===!!prior.untilEntry);
   const supervised=untilEntry && phase!=="ready";
   if(supervised)requireValid(stamp(entryEndsAt) && entryEndsAt>=endsAt && entryEndsAt<=endsAt+15*minute);
-  // 승인된 시험만 시작 시 한 번 접속 시한을 바꾼다. 조기 종료하면 짧아진 입력 마감을 따른다.
-  const cap=supervised?Math.min(entryEndsAt,prior?.phase==="ready"?Infinity:prior?.expiresAt??Infinity)
-    :prior?.expiresAt??now+80*minute;
+  // 서버가 준 첫 연결 시한과 입력 마감 중 빠른 쪽을 지킨다.
+  const cap=Math.min(prior?.expiresAt??now+80*minute,supervised?entryEndsAt:Infinity);
   const state = {phase, roundId, title, startedAt, endsAt, entryEndsAt, untilEntry,
     expiresAt:Math.min(expiresAt,cap),
     idleAt:Math.min(idleAt,supervised?cap:now+10*minute)};

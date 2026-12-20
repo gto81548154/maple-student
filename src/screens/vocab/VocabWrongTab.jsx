@@ -1,4 +1,5 @@
 import { TAP } from "../../theme/tokens.jsx";
+import { setTabletExam } from "../../core/tablet.js";
 import { useEffect, useRef, useState } from "react";
 // [95차수 09-05] 오답 TEST에서 "다음 단어"를 누르는 손가락 동작 안에서 화면을 바로 그리고 입력칸에 커서를 두기 위해(폰 자판이 뜨려면 이 순서여야 한다)
 import { flushSync } from "react-dom";
@@ -29,6 +30,11 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
   //   이 화면이 사라질 때(탭 이동)는 반드시 "진행 중 아님"으로 되돌린다.
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
+  useEffect(()=>{
+    if(mode!=="test")return;
+    setTabletExam("wrong",true);
+    return ()=>setTabletExam("wrong",false);
+  },[mode]);
   const inProgress = mode === "test" && (idx > 0 || revealed);
   useEffect(() => {
     if (onProgressRef.current) onProgressRef.current(inProgress);

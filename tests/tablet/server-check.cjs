@@ -7,12 +7,12 @@ function check(v,n){if(!v)throw Error(n);console.log(++step,"PASS",n);}
  check(r.ttl===90000&&r.ticket&&!JSON.stringify(r).includes(a.appToken),"QR 기한과 비공개");
  const both=await Promise.all([exchange(r.ticket),exchange(r.ticket)]);
  const live=both.find(v=>v.success);
- check(live?.id===a.id&&both.filter(v=>v.success).length===1&&live.ttl===3600000,"동시 스캔 한 번만 연결");
+ check(live?.id===a.id&&both.filter(v=>v.success).length===1&&live.ttl===4800000,"동시 스캔 한 번만 연결");
  const renew=(session,id=a.id)=>send("/tablet/renew",{id,session});
  db.exec("UPDATE maple_tablet SET session_until=unixepoch()*1000+90000");
  check((await renew(live.session,b.id)).status===403,"다른 학생 연장 금지");
  const extended=await (await renew(live.session)).json();
- check(extended.success&&extended.ttl===live.ttl&&db.prepare("SELECT session_until>unixepoch()*1000+3500000 ok FROM maple_tablet").get().ok,"공부 중 같은 연결 연장");
+ check(extended.success&&extended.ttl<=90000&&extended.ttl>0&&db.prepare("SELECT session_until<=unixepoch()*1000+90000 ok FROM maple_tablet").get().ok,"남은 시간 확인 시 마감 연장 금지");
  const stored=JSON.stringify(db.prepare("SELECT * FROM maple_tablet").all());
  check([a.appToken,live.session,r.ticket].every(v=>!stored.includes(v)),"DB 원문 저장 없음");
  const own=await bundle(a,live.session),obj=await own.json();

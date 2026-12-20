@@ -43,7 +43,7 @@ function Main({v}) {
     </section> : mode === "welcome" ? <section className="e-center">
       <b>공용 태블릿 · 듣기 포함 70분</b>
       <h1>모의고사 시험 대기</h1>
-      <p>종이 답안지를 준비하고 선생님과 함께 시작하세요.<br/>같은 시험을 이어갈 때도 새 짝 번호가 필요해요.</p>
+      <p>종이 답안지를 준비하고 선생님과 함께 시작하세요.<br/>접속은 한 번에 80분이에요. 같은 시험을 이어갈 때도 새 짝 번호가 필요해요.</p>
       <button className="e-primary" disabled={!!busy} onClick={() => action("wait")}>
         {busy ? "연결 중…" : "짝 번호 받기"}
       </button>
@@ -77,10 +77,13 @@ function Clocks({v:{state:s, time, until}}) {
       <div className={until-time <= 120000 ? "e-alert" : ""}>
         <span>접속 남은 시간</span>
         <strong>{fmtMockClock(until-time)}</strong>
-        <small>{s.untilEntry&&!ready ? "제출 또는 입력 마감 시 종료" : until === s.idleAt ? "미사용 시 종료" : "화면 자동 종료"}</small>
+        <small>{s.untilEntry&&!ready ? (until<s.entryEndsAt?"접속 "+kst(until)+" 종료":"입력 마감 시 종료") : until === s.idleAt ? "미사용 시 종료" : "화면 자동 종료"}</small>
       </div>
     </div>
-    {until-time <= 120000 && until < deadline && <p className="e-alert">
+    {s.untilEntry&&!ready&&until<s.entryEndsAt&&<p className={until-time<=300000?"e-alert":""}>
+      {kst(until)}에 접속이 끝나요. 답 입력이 남으면 새 짝 번호로 선생님에게 다시 승인받으세요. 입력 마감은 {kst(s.entryEndsAt)}이에요.
+    </p>}
+    {!s.untilEntry&&until-time <= 120000 && until < deadline && <p className="e-alert">
       화면이 곧 닫혀요. {entry ? "종이를 보관하고 선생님을 불러 주세요." : "풀이 시간은 계속 흘러요. 답은 종이에 적으세요."}
     </p>}
   </div>;
