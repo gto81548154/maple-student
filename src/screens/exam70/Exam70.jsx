@@ -77,7 +77,7 @@ function Clocks({v:{state:s, time, until}}) {
       <div className={until-time <= 120000 ? "e-alert" : ""}>
         <span>접속 남은 시간</span>
         <strong>{fmtMockClock(until-time)}</strong>
-        <small>{until === s.idleAt ? "미사용 시 종료" : "화면 자동 종료"}</small>
+        <small>{s.untilEntry&&!ready ? "제출 또는 입력 마감 시 종료" : until === s.idleAt ? "미사용 시 종료" : "화면 자동 종료"}</small>
       </div>
     </div>
     {until-time <= 120000 && until < deadline && <p className="e-alert">

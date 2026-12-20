@@ -30,11 +30,12 @@ const mp3 = Buffer.alloc(417*100);
 for (let i=0;i<100;i++) mp3.set([255,251,144,0],i*417); // 무음 2.6초
 
 function state(f) {
+  if(f.untilEntry && f.startedAt)f.expiresAt=f.idleAt=f.endsAt+15*min;
   const {now, startedAt, endsAt, expiresAt, idleAt, position, audioDone, rev, page} = f;
   if (f.phase === "running" && now >= endsAt) f.phase = "entry";
   if (f.phase === "entry" && now >= endsAt+15*min) f.phase = "hold";
   return {success:true, phase:f.phase, roundId:"trial", title:"가상 모의고사", now,
-    startedAt, endsAt, entryEndsAt:endsAt ? endsAt+15*min : 0, expiresAt, idleAt,
+    untilEntry:!!f.untilEntry,startedAt, endsAt, entryEndsAt:endsAt ? endsAt+15*min : 0, expiresAt, idleAt,
     position, audioDone, rev, page, answers:f.phase === "entry" ? f.answers.slice() : undefined};
 }
 
@@ -354,7 +355,14 @@ async function cases() {
     await jump(f,f.idleAt-f.now-1); await see(p,"0:01");
     await jump(f,1); await see(p,"접속이 끝났어요"); assert(!f.calls.includes("position"));
   });
-  await scenario("60분 상한·기한은 서버 고정",{},async(f,p)=>{
+  await scenario("감독 승인 후 손대지 않고 70분과 입력 15분",{untilEntry:true,expiresAt:origin+80*min},async(f,p)=>{
+    await click(p,"듣기 시작"); await see(p,"70:00"); await see(p,"85:00");
+    await jump(f,61*min); await see(p,"9:00");
+    await jump(f,9*min); await see(p,"답 옮기기"); await see(p,"15:00");
+    await jump(f,11*min); await click(p,"1번 2번 선택지"); await see(p,"저장 확인 1 / 45");
+    await jump(f,4*min); await see(p,"선생님 확인이 필요해요"); assert(!f.grades);
+  });
+  await scenario("기존 서버가 보낸 60분 상한 유지",{},async(f,p)=>{
     await click(p,"듣기 시작"); await see(p,"70:00");
     for (let n=1;n<=7;n++) {
       await p.evaluate(v=>{trialAudio.currentTime=v;},100*n);

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { APP_BUILD_ID, clearCachesAndReload } from "../core/buildId.jsx";
 import { fetchTextWithTimeout } from "../core/net.jsx";
+import { updateIssue } from "./appDiagnostics.mjs";
 import { draftsSaved, isNewerRelease, publicRead, releaseReady, safeStudentHome, updateHeld, waitForIdleUpdate } from "./autoUpdate.mjs";
 
 const VERSION_CHECK_MS = 30 * 60 * 1000;
@@ -9,7 +10,7 @@ export function useAppUpdate(D) {
     sheetDrafts, flushingRef, videoSaveInFlightRef, shared } = D;
   const [swUpdate, setSwUpdate] = useState({ state: "", msg: "" });
   const swUpdateRef = useRef(swUpdate);
-  const setSw = (next) => { swUpdateRef.current = next; setSwUpdate(next); };
+  const setSw = (next) => { if(next.state==="failed") updateIssue("apply"); swUpdateRef.current = next; setSwUpdate(next); };
   const [release, setRelease] = useState(null);
   const checking = useRef(false);
   const checkUpdateRef = useRef(null);
@@ -42,22 +43,29 @@ export function useAppUpdate(D) {
       checking.current = true;
       try {
         const { resp, text } = await fetchTextWithTimeout("/version.json?t=" + Date.now(), publicRead);
-        if (dead || !resp.ok) return false;
-        const next = JSON.parse(text);
-        if (typeof target === "string" && !(Date.parse(next?.build) >= Date.parse(target))) return false;
+        if (dead) return false;
+        if (!resp.ok) { updateIssue("http"); return false; }
+        let next;
+        try {
+          next = JSON.parse(text);
+          if (typeof next?.build !== "string" || new Date(next.build).toISOString() !== next.build) throw Error();
+        } catch { updateIssue("format"); return false; }
+        if (typeof target === "string" && Date.parse(next.build)<Date.parse(target)) { updateIssue("lag"); return false; }
         const current = swUpdateRef.current;
         if (isNewerRelease(APP_BUILD_ID, next)) {
           if (current.state !== "applying") {
+            updateIssue("pending");
             setSw({ state: "found", msg: "", via: "version" });
             setRelease(next);
             return true;
           }
         } else {
+          updateIssue(Date.parse(next.build)<Date.parse(APP_BUILD_ID) ? "lag" : "ok");
           setRelease(null);
           if (current.via === "version") setSw({ state: "", msg: "" });
         }
         return false;
-      } catch { return false; }
+      } catch { if (!dead) updateIssue("network"); return false; }
       finally { checking.current = false; }
     };
     checkUpdateRef.current = check;
@@ -84,9 +92,9 @@ export function useAppUpdate(D) {
   useLayoutEffect(() => {
     if (!release || !autoReady) return;
     let storage;
-    try { storage = window.sessionStorage; } catch { return; }
+    try { storage = window.sessionStorage; } catch { updateIssue("storage"); return; }
     return waitForIdleUpdate({
-      release, doc: document, storage,
+      release, doc: document, storage, report:updateIssue,
       ready: () => !checking.current && !document.hidden && swUpdateRef.current.state !== "applying" && !appUpdateBusyMsg(),
       prepare: next => releaseReady(next, fetchTextWithTimeout),
       reload: () => window.location.reload(),

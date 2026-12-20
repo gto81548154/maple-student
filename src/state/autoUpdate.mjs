@@ -52,10 +52,10 @@ export async function releaseReady(release, read) {
 }
 
 // 같은 탭에서 같은 판을 두 번 자동 적용하지 않는다. 저장소가 막힌 환경은 수동 적용만 허용한다.
-export function waitForIdleUpdate({ release, doc, storage, ready, prepare, reload, delay = 2000 }) {
+export function waitForIdleUpdate({ release, doc, storage, ready, prepare, reload, report = () => {}, delay = 2000 }) {
   const noop = () => {};
-  try { if (storage.getItem(AUTO_KEY) === release.build) return noop; }
-  catch { return noop; }
+  try { if (storage.getItem(AUTO_KEY) === release.build) { report("stale"); return noop; } }
+  catch { report("storage"); return noop; }
   let stopped = false, timer, verified, startedAt;
   const options = { capture: true, passive: true };
   const events = ["pointerdown", "keydown", "input", "focusin", "focusout", "scroll"];
@@ -77,13 +77,13 @@ export function waitForIdleUpdate({ release, doc, storage, ready, prepare, reloa
         startedAt = Date.now();
         verified = prepare(release);
       }
-      if (!await verified) return stop();
+      if (!await verified) { if (!stopped) report("assets"); return stop(); }
       if (stopped || timer || !ready() || storage.getItem(AUTO_KEY) === release.build) return;
       storage.setItem(AUTO_KEY, release.build);
-      if (storage.getItem(AUTO_KEY) !== release.build) return stop();
+      if (storage.getItem(AUTO_KEY) !== release.build) { report("storage"); return stop(); }
       stop();
-      reload();
-    } catch { stop(); }
+      try { reload(); } catch { report("apply"); }
+    } catch { if (!stopped) report("storage"); stop(); }
   }
   events.forEach(name => doc.addEventListener(name, schedule, options));
   schedule();

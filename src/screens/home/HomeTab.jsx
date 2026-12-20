@@ -20,6 +20,7 @@ export function renderHomeTab(C) {
           // 카드 안 "검사 n/m" = 이 카드의 항목 기준(재시는 분모·분자에서 제외 — 숙제 탭 진행률과 같은 규칙). 5단계 전체 숫자와 섞지 않는다.
           const step1Countable = step1Items.filter(it => !isFailed(it));
           const step1Done = step1Countable.filter(it => isCheckedView(it)).length;
+          const failedCount = step1Items.length-step1Countable.length;
           const dateIsToday = isToday(activeDate);
           const dateIsPast = !dateIsToday && activeDate < todayStrForTab;
           const dateIsFuture = !dateIsToday && activeDate > todayStrForTab;
@@ -56,13 +57,13 @@ export function renderHomeTab(C) {
                 ? taskVideosList.filter(v => watchPctOf(watchBySid[v.id]) < TASK_VIDEO_DONE_PCT).length
                 : (picker?.main?.kind === "task" && watchPctOf(watchBySid[picker.main.video.id]) < TASK_VIDEO_DONE_PCT ? 1 : 0))
             : 0;
-          const vocabWrongRemaining = hasVocabWrong ? 1 : 0;
+          const vocabWrongRemaining = dateIsToday && hasVocabWrong ? 1 : 0;
           // [152차수] 파닉스 숙제 — 안 끝난 것(덜 보낸 것, 마감 뒤 7일 안)만. 마감 가까운 것이 앞. 선생님·원장 보기 화면에서는 단추를 안 띄운다(녹음을 못 보내므로)
           const phonicsPending = IS_STAFF_VIEW ? [] : pendingPhonicsTasks(phonicsTasks, todayStrForTab);
           const phonicsFirst = phonicsPending[0] || null;
           const phonicsRemainingN = dateIsToday ? phonicsPending.length : 0;   // 파닉스는 날짜와 상관없는 숙제라 "오늘" 요약에만 더한다(지난·다음 날짜 숫자에는 안 더함)
-          const totalRemainingN = uncheckedHwCount + vocaRemaining + videoRemaining + vocabWrongRemaining + phonicsRemainingN;
-          const hasAnyTodayWork = step1Items.length > 0 || !!(VOCA_TAB_ENABLED && taskVoca) || taskVideosList.length > 0 || picker?.main?.kind === "task" || hasVocabWrong || phonicsRemainingN > 0;
+          const totalRemainingN = uncheckedHwCount + failedCount + vocaRemaining + videoRemaining + vocabWrongRemaining + phonicsRemainingN;
+          const hasAnyTodayWork = step1Items.length > 0 || !!(VOCA_TAB_ENABLED && taskVoca) || taskVideosList.length > 0 || picker?.main?.kind === "task" || vocabWrongRemaining > 0 || phonicsRemainingN > 0;
 
           // ── 모양 (토스 스타일: 흰 둥근 카드 22px, 테두리·그림자 최소, 남색·초록·보라·회색·경고빨강만) ──
           const GREEN = UI.okFg, GREEN_BG = UI.okBg, PURPLE = "#5B3FB8", PURPLE_BG = "#EFEAFB";
@@ -107,6 +108,23 @@ export function renderHomeTab(C) {
                 </div>
               </div>
 
+              <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10}}>
+                <button type="button" onClick={()=>goTab("tasks")}
+                  style={{...card,marginBottom:0,padding:"13px 14px",textAlign:"left",cursor:"pointer",fontFamily:"inherit",border:0,color:UI.text}}>
+                  <span style={{fontWeight:700,fontSize:13,color:UI.sub}}>{hwCardTitle} ›</span>
+                  <strong style={{display:"block",marginTop:5,fontSize:17}}>검사 전 {uncheckedHwCount}개</strong>
+                  {!!failedCount&&<span style={{fontSize:13,color:UI.warnFg}}>다시 할 숙제 {failedCount}개</span>}
+                </button>
+                <button type="button" disabled={!hasVocabWrong} onClick={()=>goTab("vocabWrong")}
+                  style={{...card,marginBottom:0,padding:"13px 14px",textAlign:"left",cursor:hasVocabWrong?"pointer":"default",
+                    fontFamily:"inherit",border:0,background:hasVocabWrong?PURPLE_BG:"white",color:hasVocabWrong?PURPLE:UI.sub}}>
+                  <span style={{fontSize:13,fontWeight:700}}>단어 오답 복습{hasVocabWrong?" ›":""}</span>
+                  <strong style={{display:"block",marginTop:5,fontSize:17}}>{hasVocabWrong?wrongCount+"개":"복습할 단어 없음"}</strong>
+                  {hasVocabWrong&&vocabWarn.overdue>0?<span style={{fontSize:13,color:UI.warnFg}}>기한 지난 단어 {vocabWarn.overdue}개</span>:
+                    hasVocabWrong&&vocabWarn.dueThisWeek>0?<span style={{fontSize:13}}>이번 주까지 {vocabWarn.dueThisWeek}개</span>:null}
+                </button>
+              </div>
+
               {/* ② 단어 검색 */}
               <WordSearch drawer={C.drawer} student={student} studentId={studentId} examRanges={C.examRanges} examDdays={C.examDdays} progressTree={progressTree} studentVideos={studentVideos} goTab={goTab} />
 
@@ -129,7 +147,8 @@ export function renderHomeTab(C) {
                   <div style={{ padding: "6px 18px 14px", fontSize: 13.5, color: UI.dim, lineHeight: 1.5 }}>이 날짜에 등록된 숙제가 없어요 — 단어 TEST·오늘 수업 등은 아래 [숙제 전체 보기]에서 확인해요</div>
                 ) : (
                   <div style={{ padding: "0 18px" }}>
-                    {step1Items.map((item, i) => {
+                    {(()=>{
+                      const renderItem = (item, i) => {
                       const st = isFailed(item) ? "fail" : isCheckedView(item) ? "done" : "none";   // [0825 5차수] 앱 단어 자동 완료 포함
                       const reason = st === "fail" && getFailReason ? getFailReason(item) : "";
                       const parts = String(item.text || "").split(/\s*(?:->|→)\s*/);
@@ -146,7 +165,16 @@ export function renderHomeTab(C) {
                           {statusChip(st)}
                         </div>
                       );
-                    })}
+                      };
+                      const pending=step1Items.filter(item=>isFailed(item)||!isCheckedView(item));
+                      return <>
+                        {pending.map(renderItem)}
+                        {!!step1Done&&<details key={String(studentId)+"-"+activeDate}>
+                          <summary style={{color:GREEN,fontWeight:700,fontSize:14,padding:"12px 0",cursor:"pointer"}}>검사 완료 {step1Done}개</summary>
+                          {step1Countable.filter(item=>isCheckedView(item)).map(renderItem)}
+                        </details>}
+                      </>;
+                    })()}
                   </div>
                 )}
                 <div style={{ padding: "8px 18px 18px" }}>
