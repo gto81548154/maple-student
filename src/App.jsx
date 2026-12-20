@@ -352,12 +352,10 @@ export default function App() {
         </div>
       )}
       {/* [103차수] 작은 머리글 — 아바타·시험 D-Day·시험 범위·고정 공지는 더보기(시험 정보 / 공지·설문)로 이사(계획서 4절) */}
-      <StudentHeader chatEntry={tab === "home" && chatAllowed && <ChatEntry compact count={chatCount} onClick={() => goTab("chat")} />} innerRef={headerRef} student={student} attToken={attToken} onQr={() => setShowAttQr(true)}
+      <StudentHeader home={tab === "home"} chatEntry={tab === "home" && chatAllowed && <ChatEntry compact count={chatCount} onClick={() => goTab("chat")} />} innerRef={headerRef} student={student} attToken={attToken} onQr={() => setShowAttQr(true)}
         refreshing={refreshing} onRefresh={() => { try { window.dispatchEvent(new Event("maple:check-update")); } catch (e) {} loadData({ manual: true }); }} lastLoadedAt={lastLoadedAt} syncSource={syncSource}
         updateReady={showUpdate && (swUpdate.state === "found" || swUpdate.state === "swapped")} onUpdate={applyAppUpdate} />
 
-      {tab === "home" && !isTablet() && !IS_STAFF_VIEW && student && attToken &&
-        String(student.id) === studentId && <TabletLink key={studentId} id={studentId} token={attToken} />}
       {showAttQr && student && attToken && (
         <AttQrModal
           value={`maple-att:${student.id}:${attToken}`}
@@ -412,13 +410,12 @@ export default function App() {
       <StudentTabBar tabs={topTabs} activeKey={tab==="voca"?"books":topTabOf(tab)} onPick={(k) => goTab(k)} />
 
       {/* [141차수] 본문 아래 여백 = 원래 100px + 아래 탭 줄 높이 + 아이폰 홈바 여백 — 맨 아래 내용이 탭 줄에 가리지 않게 */}
-      <div style={{ padding: "16px 16px", paddingBottom: `calc(${100 + TAB_BAR_H}px + env(safe-area-inset-bottom))` }}>
+      <div style={{ padding: tab === "home" ? "0 16px 16px" : "16px 16px", paddingBottom: `calc(${100 + TAB_BAR_H}px + env(safe-area-inset-bottom))` }}>
         <div style={{ maxWidth: MAX_W, margin: "0 auto" }}>
-        {/* ═══ [104차수 09-08 디자인 개편] 홈 — 시안 images/01-home.png, 계획서 6절 ═══
-            순서: 등원+D-Day 칸(109차수: 아래에 7일 줄) → "오늘 할 일" 제목+날짜 → 오늘 숙제 카드(1단계 항목 전부) → 이어서 할 공부(단어/강의/오답) → 공지·시험 정보·수업 일정·학습 진도 바로가기.
-            데이터는 전부 이미 계산된 것 재사용(stepGroups·taskVoca·vocaHwRec·buildVideoPickerV2·vocabWarn·pinnedMessages·examDdays). 서버 추가 요청 없음.
-            학생이 눌러서 완료하는 체크박스는 없다 — 상태(확인 전/확인 완료/재시)만 보여준다. 모든 이동은 goTab. */}
-        {tab === "home" && renderHomeTab(C)}
+        {/* 221차수 · 태블릿 연결은 기존 본인 휴대폰 조건을 유지한다. */}
+        {tab === "home" && renderHomeTab({ ...C, vocabWrongWords,
+          tabletLink: !isTablet() && !IS_STAFF_VIEW && student && attToken && String(student.id) === studentId && <TabletLink compact key={studentId} id={studentId} token={attToken} />
+        })}
         {tab === "chat" && <RoomBoundary><Suspense fallback={<p>대화를 여는 중이에요.</p>}>
           <ChatRoom id={studentId} token={chatAllowed ? attToken : ""} onChange={onChatChange}
             onBack={() => readHistIdx() > 0 ? goBackRoute() : goTab("home")} />

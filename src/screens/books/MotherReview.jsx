@@ -50,7 +50,7 @@ function Report({plan}){
   </>;
 }
 
-function ReviewBody({studentId,bookId,code,first,last}){
+export function ReviewBody({studentId,bookId,code,first,last}){
   const [state,set]=useState({});
   const [retry,refresh]=useState(0);
   useEffect(()=>{

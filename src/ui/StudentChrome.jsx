@@ -19,11 +19,11 @@ function TabletLeft(){
     남은 {Math.floor(secs/60)}:{String(secs%60).padStart(2,"0")}
   </span>;
 }
-export function StudentHeader({ chatEntry, innerRef, student, attToken, onQr, refreshing, onRefresh, updateReady, onUpdate }) {
+export function StudentHeader({ home, chatEntry, innerRef, student, attToken, onQr, refreshing, onRefresh, updateReady, onUpdate }) {
   const schoolLine = [student?.school, student?.grade].filter(Boolean).join(" ");
   return (
-    <div ref={innerRef} data-student-header="" style={{
-      position: "sticky", top: 0, zIndex: 9, background: UI.bg, color: UI.text,
+    <div ref={innerRef} data-student-header="" className={home ? "mh-header" : undefined} style={{
+      position: "sticky", top: 0, zIndex: 9, background: home ? UI.card : UI.bg, color: UI.text,
       paddingTop: "calc(12px + env(safe-area-inset-top, 0px))", paddingBottom: 10,
       paddingLeft: "calc(16px + env(safe-area-inset-left, 0px))",
       paddingRight: "calc(16px + env(safe-area-inset-right, 0px))",
@@ -32,7 +32,7 @@ export function StudentHeader({ chatEntry, innerRef, student, attToken, onQr, re
       <style>{`@media(max-width:430px){[data-student-header] .mp-mark{display:none!important}}@media(max-width:370px){[data-student-header] .mp-refresh{display:none}[data-student-header] button[aria-label="새로고침"]{min-width:44px;justify-content:center}}`}</style>
       <div style={{ maxWidth: MAX_W, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 6, overflow: "hidden" }}>
-          <span className="mp-mark" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 24, height: 20, borderRadius: 5, background: UI.navy, color: "#fff", fontSize: 12, fontWeight: 900, letterSpacing: -0.5, flexShrink: 0 }}>MP</span>
+          <span className="mp-mark" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 24, height: 20, borderRadius: 5, background: UI.navy, color: "#fff", fontSize: 12, fontWeight: 900, letterSpacing: -0.5, flexShrink: 0 }}>{home ? <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg> : "MP"}</span>
           <div style={{ minWidth: 0, lineHeight: 1.35 }}>
             <div style={{ fontSize: 15, fontWeight: 800, color: UI.navy, letterSpacing: -0.3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{student?.name || ""}</div>
             {schoolLine && <div style={{ fontSize: 12, fontWeight: 600, color: UI.sub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{schoolLine}</div>}
@@ -77,10 +77,20 @@ export function StudentHeader({ chatEntry, innerRef, student, attToken, onQr, re
 // [141차수] 탭 5개(홈·숙제·단어·강의·더보기) — 토스처럼 **화면 아래** 붙박이(position: fixed; bottom: 0). 아이폰 홈바 여백(safe-area-inset-bottom)만큼 아래를 더 띄운다.
 //   본문이 탭 줄에 가리지 않게 App 본문 아래 여백도 TAB_BAR_H + safe-area 만큼 준다. 같은 폭, 옆으로 미는 방식 없음(계획서 4절).
 //   [140차수] alert = 단어 숙제가 남아 있을 때 칸 전체를 칠하지 않고 글자 오른쪽 위에 작은 빨간 점(8px)만 찍는다. 선택된 탭은 남색 글씨 + 위쪽 짧은 남색 줄.
+const tabIcons = {
+  home: "M3 10 12 3l9 7v10h-6v-6H9v6H3Z", tasks: "M16 5h3v16H5V5h3M9 3h6v4H9zM8 13l3 3 5-6",
+  books: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+  videos: "M3 5h18v14H3zM10 9l5 3-5 3Z", more: "M4 12h1m6.5 0h1M19 12h1"
+};
+function TabIcon({name}) {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+    aria-hidden="true" strokeLinecap="round" strokeLinejoin="round"><path d={tabIcons[name]}/></svg>;
+}
+
 export function StudentTabBar({ tabs, activeKey, onPick }) {
   return (
     <div style={{ background: "#fff", borderTop: `1px solid ${UI.line}`, position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 10, paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <div role="tablist" aria-label="메뉴" style={{ maxWidth: MAX_W, margin: "0 auto", display: "flex", height: TAB_BAR_H, boxSizing: "border-box" }}>
+      <div className={activeKey==="home"?"mh-tabs":undefined} role="tablist" aria-label="메뉴" style={{ maxWidth: MAX_W, margin: "0 auto", display: "flex", height: TAB_BAR_H, boxSizing: "border-box" }}>
         {tabs.map((t) => {
           const on = activeKey === t.key;
           return (
@@ -95,6 +105,7 @@ export function StudentTabBar({ tabs, activeKey, onPick }) {
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
               }}>
               <span style={{ position: "relative", display: "inline-block" }}>
+                {activeKey==="home" && <TabIcon name={t.key}/>}
                 {t.label}
                 {t.alert && (
                   <span aria-label="할 일 있음" style={{ position: "absolute", top: -3, right: -9, width: 8, height: 8, borderRadius: "50%", background: UI.warnFg }} />

@@ -8,7 +8,7 @@ const button = {minHeight:TAP,border:0,borderRadius:12,padding:"8px 14px",cursor
 const primary = {...button,width:"100%",background:UI.navy,color:"#fff"};
 const cancel = ticket => tabletPost("cancel",{ticket});
 
-export function TabletLink({id, token}) {
+export function TabletLink({id, token, compact = false}) {
   const [panel,setPanel] = useState(null);
   const trigger = useRef(null), dialog = useRef(null), current = useRef(null);
   const close = () => { current.current = null; setPanel(null); trigger.current?.focus(); };
@@ -66,8 +66,8 @@ export function TabletLink({id, token}) {
   useEffect(() => { if (panel && !dialog.current.open) dialog.current.showModal(); },[!!panel]);
   const busy = panel?.state === "cancelling";
   return <>
-    <div style={{padding:"0 16px 8px",textAlign:"center"}}>
-      <button ref={trigger} type="button" onClick={issue} style={{...button,fontSize:14,color:UI.navy,background:"#e8f1fc",display:"inline-flex",gap:9,alignItems:"center"}}>
+    <div style={compact ? {display:"contents"} : {padding:"0 16px 8px",textAlign:"center"}}>
+      <button ref={trigger} type="button" onClick={issue} style={compact ? undefined : {...button,fontSize:14,color:UI.navy,background:"#e8f1fc",display:"inline-flex",gap:9,alignItems:"center"}}>
         <svg width="18" height="21" viewBox="0 0 18 21" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="2" y="1.5" width="14" height="18" rx="2.5"/><path d="M7 16.5h4"/></svg>
         태블릿에서 열기
       </button>

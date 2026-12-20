@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { IS_STAFF_VIEW, IS_TEACHER_MODE } from "../../core/auth.jsx";
 import { VOCA_TAB_ENABLED } from "../../core/config.jsx";
 import { attTag, fmtAttDayParen } from "../../domain/attendance.jsx";
@@ -12,323 +12,207 @@ import { StudentMonthCalendar } from "../calendar/StudentMonthCalendar.jsx";
 import { WordSearch } from "./WordSearch.jsx";
 import { DusikWelcome } from "./DusikWelcome.jsx";
 
-// [119차수 · 140차수 토스 스타일 2단계] 홈 탭 그리기 — 시안 C 모양(단, 오늘 숙제가 맨 위).
-// 순서: ① 맨 위 큰 한 줄 요약 → ② 단어 검색 → ③ [오늘 숙제] → ④ [지금 폰으로 할 공부] → ⑤ [다음 수업] → ⑥ [시험 정보 · 공지]
+import { flushSync } from "react-dom";
+import { HomeDialog, HomeMother, HomePractice } from "./HomeReview.jsx";
+import { planHome, practiceList, reviewBooks } from "./homePlan.mjs";
+import "./home.css";
+
+const paths = {
+  search:"M18 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M16 16l5 5",
+  calendar:"M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v5m10-5v5M3 11h18M8 15h2m4 0h2",
+  arrow:"m9 6 6 6-6 6", chart:"M4 20h16M6 16v-4m6 4V5m6 11V9",
+};
+function Icon({name="arrow"}) {
+  return <svg aria-hidden="true" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>;
+}
+
+function studyText(item) {
+  const [head,...detail] = String(item.text || "").split(/\s*(?:->|→)\s*/);
+  return {title:stripBox(head || item.text || "") || "숙제 확인", detail:detail.join(" → ")};
+}
+
+function Row({title, detail, stamp, progress, onClick, ...rest}) {
+  return <button type="button" className="mh-row" onClick={onClick} {...rest}>
+    <span><b>{title}</b>{detail && <small>{detail}</small>}
+      {progress!=null && <progress aria-label="시청 진도" value={progress} max={100}/>}
+    </span>
+    {stamp && <span className="mh-stamp">{stamp}</span>}<Icon/>
+  </button>;
+}
+
+function videoTasks(picker, watchBySid) {
+  const tasks = picker.tasks || [];
+  const videos = tasks.length>1 ? tasks : picker.main?.kind==="task" ? [picker.main.video] : [];
+  return videos.map((video,i)=>{
+    const pct=watchPctOf(watchBySid[video.id]);
+    return {video, n:i+1, pct:Math.floor(pct), complete:pct>=TASK_VIDEO_DONE_PCT};
+  });
+}
+
 export function renderHomeTab(C) {
-  const { pointsPeek, activeDate, activeSurveys, allDates, attLog, attNoticeAll, attStatus, calSub, customHolidays, exams, getFailReason, goTab, hasVocabWrong, isCheckedView, isFailed, makeups, nearestExam, phonicsTasks, picker, pinnedMessages, progressTree, stepGroups, student, studentId, studentVideos, taskVoca, todayStrForTab, unansweredSurveys, videos, vocaHwRec, vocaPassLabel, vocabWarn, watchBySid, wrongCount } = C;
-          const step1Items = (stepGroups.find(s => s.key === "step1")?.items) || [];
-          // 카드 안 "검사 n/m" = 이 카드의 항목 기준(재시는 분모·분자에서 제외 — 숙제 탭 진행률과 같은 규칙). 5단계 전체 숫자와 섞지 않는다.
-          const step1Countable = step1Items.filter(it => !isFailed(it));
-          const step1Done = step1Countable.filter(it => isCheckedView(it)).length;
-          const failedCount = step1Items.length-step1Countable.length;
-          const dateIsToday = isToday(activeDate);
-          const dateIsPast = !dateIsToday && activeDate < todayStrForTab;
-          const dateIsFuture = !dateIsToday && activeDate > todayStrForTab;
-          const hwCardTitle = dateIsPast ? "지난 숙제" : dateIsFuture ? "다음 숙제" : "오늘 숙제";
-          // [0814] 책 이름표는 위쪽 VOCA_BOOK_LABELS 한 곳에서만 가져온다(두 벌로 갈라지지 않게)
-          const vocaIds = studentShelf(C).ids;
-          // [0813] 단어 줄 제목 = 이 폰에서 마지막으로 연 책(누르면 실제로 열리는 책과 이름이 같게). 기록이 없으면 배정 첫 책, 그것도 없으면 "내 단어장".
-          let vocaLastId = "";
-          try { vocaLastId = localStorage.getItem("maplevoca_lastbook_s" + studentId) || localStorage.getItem("maplevoca_lastbook") || ""; } catch (e) { vocaLastId = ""; }
-          const vocaLastName = vocaIds.includes(vocaLastId) || vocaLastId === "toeic_hk" ? vocaFullLabel(vocaLastId) : "";
-          const vocaTitle = vocaLastName || (vocaIds.length ? (vocaFullLabel(vocaIds[0]) || "내 단어장") : "내 단어장");
-          // [94차수 09-05] 단어 줄 상태 3가지 — 학생: 숙제 남음(빨강)·통과(초록) / 선생님 화면: 판정 없음(흰색).
-          const hwTodo = !!taskVoca && !vocaHwRec && !IS_STAFF_VIEW;   // [135차수 h] 마스터(원장) 화면에서도 빨간 "숙제" 표시·TEST 시작은 없음(도장은 학생 열쇠가 있어 그대로 보임)
-          const hwDone = !!taskVoca && !!vocaHwRec && !IS_TEACHER_MODE;
-          const hwStaff = !!taskVoca && !hwDone && IS_STAFF_VIEW;
-          const hwRangeText = taskVoca
-            ? (taskVoca.ns
-                ? `내신 단어 ${fmtLecRange(taskVoca.lessons)}과`                          /* [내신 4차수] */
-                : `${vocaShortLabel(taskVoca.book)} ${VOCA_UNIT_WORDS[taskVoca.book] || "DAY"} ${fmtLecRange(taskVoca.lecs)}`)
-            : vocaTitle;
-          // [106차수] 시작 강의(picker)·최근 강의(lastVideo)는 App 쪽에서 한 번 계산해 홈과 강의 탭이 같이 쓴다
-          const openVideosFromRow = () => {
-            // [0813-2 원장 지시] 고르기 창 없이 곧바로 강의 탭 — 시작 강의를 펼치고 그 자리까지 내려간다. 못 고르면 전체 목록만.
-            if (picker.main) goTab("videos", { videoBook: null, playVideo: picker.main.video });
-            else goTab("videos", { videoBook: null });
-          };
+  return <StudentHome key={C.studentId} C={C}/>;
+}
 
-          // ── [140차수] 맨 위 한 줄 요약 숫자 N 계산 (검사 전 숙제 수 + 폰으로 할 공부 중 안 끝난 수) ──
-          const uncheckedHwCount = Math.max(0, step1Countable.length - step1Done);
-          const vocaRemaining = (VOCA_TAB_ENABLED && hwTodo) ? 1 : 0;
-          const taskVideosList = picker?.tasks || [];
-          const videoRemaining = studentVideos.length > 0
-            ? (taskVideosList.length > 1
-                ? taskVideosList.filter(v => watchPctOf(watchBySid[v.id]) < TASK_VIDEO_DONE_PCT).length
-                : (picker?.main?.kind === "task" && watchPctOf(watchBySid[picker.main.video.id]) < TASK_VIDEO_DONE_PCT ? 1 : 0))
-            : 0;
-          const vocabWrongRemaining = dateIsToday && hasVocabWrong ? 1 : 0;
-          // [152차수] 파닉스 숙제 — 안 끝난 것(덜 보낸 것, 마감 뒤 7일 안)만. 마감 가까운 것이 앞. 선생님·원장 보기 화면에서는 단추를 안 띄운다(녹음을 못 보내므로)
-          const phonicsPending = IS_STAFF_VIEW ? [] : pendingPhonicsTasks(phonicsTasks, todayStrForTab);
-          const phonicsFirst = phonicsPending[0] || null;
-          const phonicsRemainingN = dateIsToday ? phonicsPending.length : 0;   // 파닉스는 날짜와 상관없는 숙제라 "오늘" 요약에만 더한다(지난·다음 날짜 숫자에는 안 더함)
-          const totalRemainingN = uncheckedHwCount + failedCount + vocaRemaining + videoRemaining + vocabWrongRemaining + phonicsRemainingN;
-          const hasAnyTodayWork = step1Items.length > 0 || !!(VOCA_TAB_ENABLED && taskVoca) || taskVideosList.length > 0 || picker?.main?.kind === "task" || vocabWrongRemaining > 0 || phonicsRemainingN > 0;
+function StudentHome({C}) {
+  const { studentId, student, goTab, activeDate, allDates, todayStrForTab, stepGroups, isFailed, isCheckedView,
+    getFailReason, picker, studentVideos, watchBySid, hasVocabWrong, wrongCount, vocabWarn, taskVoca, vocaHwRec,
+    vocaPassLabel, phonicsTasks, drawer, pinnedMessages, unansweredSurveys, attNoticeAll, calSub,
+    makeups, customHolidays, exams, attLog, attStatus } = C;
+  const [search, showSearch] = useState(false);
+  const [panel, open] = useState(null);
+  const searchBox = useRef(null), calendar = useRef(null);
+  const close = () => open(null);
+  const today = isToday(activeDate);
+  const dateKind = today ? "오늘" : activeDate < todayStrForTab ? "지난" : "다음";
+  const paper = stepGroups.find(s=>s.key==="step1")?.items || [];
+  const voDue = VOCA_TAB_ENABLED && !!taskVoca && !vocaHwRec && !IS_STAFF_VIEW;
+  const videos = studentVideos.length ? videoTasks(picker,watchBySid) : [];
+  const phonics = IS_STAFF_VIEW ? [] : pendingPhonicsTasks(phonicsTasks,todayStrForTab);
+  const {tasks, done, pending, countable} = planHome({
+    paper, checked:isCheckedView, failed:isFailed, vocab:voDue, videos, phonics, today, review:hasVocabWrong
+  });
+  const registered = paper.length || (VOCA_TAB_ENABLED && taskVoca) || videos.length;
+  const books = IS_STAFF_VIEW ? [] : reviewBooks(student,drawer);
+  const range = taskVoca ? (taskVoca.ns ? `내신 단어 ${fmtLecRange(taskVoca.lessons)}과` :
+    `${vocaShortLabel(taskVoca.book)} ${VOCA_UNIT_WORDS[taskVoca.book] || "DAY"} ${fmtLecRange(taskVoca.lecs)}`) : "";
+  const openVoca = () => goTab("voca",{openLast:true});
+  const openVideo = video => goTab("videos",{videoBook:null, ...(video?{playVideo:video}:{})});
+  const openTest = () => {close();goTab("vocabWrong");};
+  const openPractice = () => open({kind:"practice",words:practiceList(C.vocabWrongWords)});
+  const toggleSearch = () => {
+    // 저장 단어 시험은 검색 단추로 갑자기 닫지 않는다.
+    if(search && searchBox.current.querySelector(".sw-panel")){
+      searchBox.current.scrollIntoView({block:"start"});return;
+    }
+    flushSync(()=>showSearch(!search));
+    if(!search) searchBox.current.querySelector("input")?.focus({preventScroll:true});
+  };
+  function jumpToCalendar(){
+    const top=calendar.current.getBoundingClientRect().top+window.scrollY;
+    const header=document.querySelector("[data-student-header]")?.offsetHeight || 0;
+    window.scrollTo({top:Math.max(0,top-header-8),behavior:"auto"});
+    calendar.current.focus({preventScroll:true});
+  }
+  const due = vocabWarn.overdue>0 ?
+    <><strong>기한 지남{vocabWarn.overdue<wrongCount?" "+vocabWarn.overdue+"개":""}</strong> · {vocabWarn.overdueSundayLabel}까지</> :
+    vocabWarn.dueThisWeek>0 ? `이번 주 ${vocabWarn.dueThisWeek}개 · ${vocabWarn.sundayLabel}까지 (${vocabWarn.ddayLabel})` : "틀린 단어 복습";
+  const wrongRow = <div className="mh-lead">
+    <div><b>오답 단어 {wrongCount}개</b><small>{due}</small></div>
+    <button type="button" aria-label={`오답 단어 ${wrongCount}개 연습하기`} className="mh-primary" onClick={openPractice}>연습하기</button>
+  </div>;
+  const videoRow = ({video,n,pct,complete}) => <Row key={video.id} data-task-video={n}
+    title={complete?"숙제 강의 다시 보기":pct?"숙제 강의 이어 보기":"숙제 강의 보기"}
+    detail={video.title || video.subject || "강의"} progress={pct} stamp={complete?"다 봄":pct+"%"} onClick={()=>openVideo(video)}/>;
+  const phonicsRow = task => <Row key={task.id} data-testid="home-phonics" title="파닉스 녹음하기"
+    detail={`${phonicsRemaining(task)}개 남음`+(task.due?` · ${fmtPhonicsDueShort(task.due)}까지`:"")}
+    stamp={task.due && todayStrForTab>task.due?"마감 지남":""} onClick={()=>goTab("phonics",{phonicsTask:task.id})}/>;
+  const toTasks = () => goTab("tasks");
+  function taskRow({kind,item}) {
+    switch(kind){
+      case "review": return wrongRow;
+      case "video": return videoRow(item);
+      case "phonics": return phonicsRow(item);
+      case "vocab": return <Row title={today?"오늘 단어 TEST":"단어 숙제 TEST"} detail={range} onClick={openVoca}/>;
+      case "redo": {
+        const {title,detail}=studyText(item);
+        return <Row title={title+" 다시 하기"} detail={[detail,getFailReason?.(item)].filter(Boolean).join(" · ")}
+          stamp="재시" onClick={toTasks}/>;
+      }
+      default: return <Row {...studyText(item)} stamp="검사 전" onClick={toTasks}/>;
+    }
+  }
 
-          // ── 모양 (토스 스타일: 흰 둥근 카드 22px, 테두리·그림자 최소, 남색·초록·보라·회색·경고빨강만) ──
-          const GREEN = UI.okFg, GREEN_BG = UI.okBg, PURPLE = "#5B3FB8", PURPLE_BG = "#EFEAFB";
-          const card = { background: UI.card, borderRadius: 22, overflow: "hidden" };
-          const rowBtn = (extra = {}) => ({ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "14px 18px", minHeight: 60, boxSizing: "border-box", border: "none", background: "transparent", cursor: "pointer", textAlign: "left", fontFamily: "inherit", ...extra });
-          const rowIcon = (bg, fg = UI.text) => ({ width: 40, height: 40, borderRadius: 14, background: bg, color: fg, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0 });
-          const pill = (kind) => ({ flexShrink: 0, padding: "8px 14px", minHeight: TAP, borderRadius: 12, fontSize: 13, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", boxSizing: "border-box",
-            ...(kind === "greenfill" ? { background: GREEN, color: "#fff" }
-              : kind === "purplefill" ? { background: PURPLE, color: "#fff" }
-              : kind === "red" ? { background: "#fff", color: UI.warnFg, border: `1.5px solid ${UI.warnFg}` }
-              : kind === "redfill" ? { background: UI.warnFg, color: "#fff" }
-              : { background: UI.bg, color: UI.text }) });
-          const statusChip = (st) => {
-            const c = st === "done" ? { bg: GREEN_BG, fg: GREEN, t: "검사 완료" } : st === "fail" ? { bg: UI.warnBg, fg: UI.warnFg, t: "재시" } : { bg: UI.bg, fg: UI.sub, t: "검사 전" };
-            return <span style={{ flexShrink: 0, fontSize: 12, fontWeight: 800, padding: "5px 9px", borderRadius: 8, background: c.bg, color: c.fg, whiteSpace: "nowrap" }}>{c.t}</span>;
-          };
-          const docIcon = (
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M8 13h8M8 17h6" /></svg>
-          );
-          const dateLabel = allDates.length > 0 ? fmtDateKR(activeDate) : fmtDateKR(todayStrForTab);
+  return <div className="mh-home">
+    <div className="mh-quick">
+      <button type="button" aria-expanded={search} aria-controls="mh-word-search" onClick={toggleSearch}>
+        <Icon name="search"/>{search?"단어 검색 중":"단어 찾기"}
+      </button>
+      {C.tabletLink}
+      <button type="button" onClick={jumpToCalendar}><Icon name="calendar"/>수업 달력</button>
+    </div>
+    <div id="mh-word-search" ref={searchBox} hidden={!search}>
+      {search && <WordSearch {...{drawer,student,studentId,goTab,studentVideos}}
+        examRanges={C.examRanges} examDdays={C.examDdays} progressTree={C.progressTree}/>}
+    </div>
+    <div className="mh-date">
+      <span>{fmtDateKR(allDates.length?activeDate:todayStrForTab)}{!today && " · "+dateKind+" 숙제"}</span>
+      <button type="button" onClick={toTasks}>숙제 전체<Icon/></button>
+    </div>
+    <div className="mh-title">
+      <h2>{tasks.length ? <>{today?"오늘":"이날"} 할 일 <em>{tasks.length}개</em></> :
+        registered ? (today?"오늘":"이날")+" 할 일을 마쳤어요" : "등록된 할 일이 없어요"}</h2>
+      {pending>0 && <button type="button" onClick={()=>open({kind:"pending"})}>검사 전 {pending}개 포함<Icon/></button>}
+    </div>
+    {tasks.length>0 && <ol className="mh-flow" data-testid="home-plan">
+      {tasks.map((task,i)=><li key={task.kind+":"+i} data-kind={task.kind}>
+        <span className="mh-step" aria-hidden="true">{i+1}</span>{taskRow(task)}
+      </li>)}
+    </ol>}
+    {done.length>0 && <details className="mh-completed" key={activeDate}>
+      <summary>검사 완료 {done.length}/{countable}개</summary>
+      {done.map((item,i)=><Row key={item.key||i} {...studyText(item)} onClick={toTasks}/>)}
+    </details>}
+    {!today && (hasVocabWrong || phonics.length>0) && <>
+      <h3>오늘 따로 할 공부</h3>{hasVocabWrong && wrongRow}{phonics.map(phonicsRow)}
+    </>}
+    {books.length>0 && <>
+      <h3>더 공부하고 싶다면<small>선택 학습</small></h3>
+      <button type="button" className="mh-mother" onClick={()=>open({kind:"mother"})}>
+        <span><Icon name="chart"/></span><span><b>마더텅 틀린 문제 다시 보기</b>
+          <small>최근 3개 회차 · 다시 풀 번호 확인</small></span><Icon/>
+      </button>
+    </>}
+    <div ref={calendar} tabIndex={-1} className="mh-cal">
+      <HomeNextClassCard attNoticeAll={attNoticeAll} calSub={calSub} cardStyle={{background:UI.card,borderRadius:22,overflow:"hidden"}}
+        titleColor="#5B3FB8" {...{student,makeups,customHolidays,exams,attLog,attStatus}}/>
+    </div>
+    <HomeNews C={C}/>
+    <div className="mh-links">
+      {hasVocabWrong && <Row title="월별 오답 TEST" detail={`복습할 단어 ${wrongCount}개`} onClick={openTest}/>}
+      {VOCA_TAB_ENABLED && <Row title={voDue?"단어 숙제 TEST":"단어 공부"} onClick={openVoca}
+        detail={voDue ? range+" · 아직 안 봄" : vocaHwRec && !IS_TEACHER_MODE ? vocaPassLabel+" ✓ · "+lastVoca(C) :
+          taskVoca && IS_STAFF_VIEW ? range+" · 확인은 원장앱에서" : lastVoca(C)}/>}
+      {videos.filter(v=>v.complete).map(videoRow)}
+      {studentVideos.length ? <Row title={picker.main?.kind==="resume"?"보던 강의":"강의 목록"}
+        detail={picker.main?.kind==="resume"?picker.main.video.title:`강의 ${studentVideos.length}개`}
+        onClick={()=>openVideo(picker.main?.kind==="resume"?picker.main.video:null)}/> : <p>등록된 강의가 없어요.</p>}
+    </div>
+    {!IS_STAFF_VIEW && <DusikWelcome studentId={studentId} noticeCount={pinnedMessages.length}
+      unansweredCount={unansweredSurveys.length} onOpen={goTab}/>}
+    <button type="button" className="mh-top" onClick={()=>window.scrollTo(0,0)}>↑ 할 일로 돌아가기</button>
+    {panel && <HomeDialog close={close} title={panel.kind==="pending"?"검사 전 숙제":panel.kind==="practice"?"오답 단어 연습":"마더텅 틀린 문제 다시 보기"}>
+      {panel.kind==="practice" && <HomePractice words={panel.words} openTest={openTest}/>}
+      {panel.kind==="mother" && <HomeMother studentId={studentId} books={books}/>}
+      {panel.kind==="pending" && <>
+        <p>검사 전 숙제도 할 일에 포함돼요. 이미 끝냈다면 수업에 책을 가져오세요.</p>
+        {tasks.filter(t=>t.kind==="paper").map(({item},i)=><Row key={i} {...studyText(item)} onClick={toTasks}/>)}
+        <button className="mh-primary" onClick={toTasks}>숙제 전체 보기</button>
+      </>}
+    </HomeDialog>}
+  </div>;
+}
 
-          return (
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              {!IS_STAFF_VIEW && <DusikWelcome key={studentId} studentId={studentId}
-                noticeCount={pinnedMessages.length} unansweredCount={unansweredSurveys.length} onOpen={goTab} />}
+function lastVoca(C){
+  const ids=studentShelf(C).ids;
+  let last="";
+  try { last=localStorage.getItem("maplevoca_lastbook_s"+C.studentId)||localStorage.getItem("maplevoca_lastbook")||""; } catch {}
+  const id=ids.includes(last)||last==="toeic_hk"?last:ids[0];
+  return (id && vocaFullLabel(id)) || "내 단어장";
+}
 
-              {/* ① 맨 위 큰 한 줄 요약 (날짜 + "오늘/이 날 할 일 N개 남았어요" / 다 했으면 완료 문구) */}
-              <div style={{ padding: "4px 4px 2px" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: GREEN }}>{dateLabel}</span>
-                  {dateIsPast && <span style={{ fontSize: 12, fontWeight: 800, color: UI.warnFg, background: UI.warnBg, borderRadius: 6, padding: "2px 7px" }}>지난 숙제</span>}
-                  {dateIsFuture && <span style={{ fontSize: 12, fontWeight: 800, color: PURPLE, background: PURPLE_BG, borderRadius: 6, padding: "2px 7px" }}>다음 숙제</span>}
-                </div>
-                <div style={{ fontSize: 22, fontWeight: 900, color: UI.text, letterSpacing: -0.4, lineHeight: 1.3, marginTop: 4, wordBreak: "keep-all" }}>
-                  {totalRemainingN > 0 ? (
-                    <>{dateIsToday ? "오늘 할 일" : "이 날 할 일"} <span style={{ color: GREEN }}>{totalRemainingN}개</span> 남았어요</>
-                  ) : hasAnyTodayWork ? (
-                    dateIsToday ? "오늘 할 일을 다 했어요" : "이 날 할 일을 다 했어요"
-                  ) : (
-                    dateIsToday ? "오늘 등록된 할 일이 없어요" : "이 날 등록된 할 일이 없어요"
-                  )}
-                </div>
-              </div>
-
-              <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:10}}>
-                <button type="button" onClick={()=>goTab("tasks")}
-                  style={{...card,marginBottom:0,padding:"13px 14px",textAlign:"left",cursor:"pointer",fontFamily:"inherit",border:0,color:UI.text}}>
-                  <span style={{fontWeight:700,fontSize:13,color:UI.sub}}>{hwCardTitle} ›</span>
-                  <strong style={{display:"block",marginTop:5,fontSize:17}}>검사 전 {uncheckedHwCount}개</strong>
-                  {!!failedCount&&<span style={{fontSize:13,color:UI.warnFg}}>다시 할 숙제 {failedCount}개</span>}
-                </button>
-                <button type="button" disabled={!hasVocabWrong} onClick={()=>goTab("vocabWrong")}
-                  style={{...card,marginBottom:0,padding:"13px 14px",textAlign:"left",cursor:hasVocabWrong?"pointer":"default",
-                    fontFamily:"inherit",border:0,background:hasVocabWrong?PURPLE_BG:"white",color:hasVocabWrong?PURPLE:UI.sub}}>
-                  <span style={{fontSize:13,fontWeight:700}}>단어 오답 복습{hasVocabWrong?" ›":""}</span>
-                  <strong style={{display:"block",marginTop:5,fontSize:17}}>{hasVocabWrong?wrongCount+"개":"복습할 단어 없음"}</strong>
-                  {hasVocabWrong&&vocabWarn.overdue>0?<span style={{fontSize:13,color:UI.warnFg}}>기한 지난 단어 {vocabWarn.overdue}개</span>:
-                    hasVocabWrong&&vocabWarn.dueThisWeek>0?<span style={{fontSize:13}}>이번 주까지 {vocabWarn.dueThisWeek}개</span>:null}
-                </button>
-              </div>
-
-              {/* ② 단어 검색 */}
-              <WordSearch drawer={C.drawer} student={student} studentId={studentId} examRanges={C.examRanges} examDdays={C.examDdays} progressTree={progressTree} studentVideos={studentVideos} goTab={goTab} />
-
-              {/* ③ 카드 [오늘 숙제] — 오른쪽 "검사 n/m" 배지, 숙제 목록, [숙제 전체 보기 ›] */}
-              <div style={card}>
-                <div style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "18px 18px 10px" }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 18, fontWeight: 800, color: UI.text, letterSpacing: -0.3, lineHeight: 1.25 }}>{hwCardTitle}</div>
-                    <div style={{ fontSize: 12.5, fontWeight: 500, color: UI.sub, marginTop: 4 }}>학원에 해 오면 선생님이 검사하고 체크해요</div>
-                  </div>
-                  {step1Countable.length > 0 && (
-                    <span style={{ flexShrink: 0, fontSize: 13, fontWeight: 800, padding: "6px 11px", borderRadius: 10, background: step1Done === step1Countable.length ? GREEN_BG : PURPLE_BG, color: step1Done === step1Countable.length ? GREEN : PURPLE, whiteSpace: "nowrap" }}>
-                      검사 {step1Done}/{step1Countable.length}
-                    </span>
-                  )}
-                </div>
-                {allDates.length === 0 ? (
-                  <div style={{ padding: "6px 18px 16px", fontSize: 13.5, color: UI.dim, lineHeight: 1.6 }}>등록된 숙제가 아직 없어요<br /><span style={{ fontSize: 12.5 }}>선생님이 숙제를 적으면 여기에 보여요</span></div>
-                ) : step1Items.length === 0 ? (
-                  <div style={{ padding: "6px 18px 14px", fontSize: 13.5, color: UI.dim, lineHeight: 1.5 }}>이 날짜에 등록된 숙제가 없어요 — 단어 TEST·오늘 수업 등은 아래 [숙제 전체 보기]에서 확인해요</div>
-                ) : (
-                  <div style={{ padding: "0 18px" }}>
-                    {(()=>{
-                      const renderItem = (item, i) => {
-                      const st = isFailed(item) ? "fail" : isCheckedView(item) ? "done" : "none";   // [0825 5차수] 앱 단어 자동 완료 포함
-                      const reason = st === "fail" && getFailReason ? getFailReason(item) : "";
-                      const parts = String(item.text || "").split(/\s*(?:->|→)\s*/);
-                      const mainText = stripBox(parts[0] || item.text || "");
-                      const badgeText = parts.length >= 2 ? parts.slice(1).join(" → ").trim() : "";
-                      return (
-                        <div key={item.key || i} style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "12px 0", borderTop: i ? `1px solid ${UI.bg}` : "none" }}>
-                          <span aria-hidden="true" style={{ flexShrink: 0, width: 34, height: 34, borderRadius: 10, background: st === "done" ? GREEN_BG : st === "fail" ? UI.warnBg : UI.bg, color: st === "done" ? GREEN : st === "fail" ? UI.warnFg : UI.sub, display: "flex", alignItems: "center", justifyContent: "center", marginTop: 1 }}>{docIcon}</span>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: 15, fontWeight: 700, lineHeight: 1.45, color: st === "done" ? UI.dim : UI.text, textDecoration: st === "done" ? "line-through" : "none", wordBreak: "break-word" }}>{mainText}</div>
-                            {badgeText && <span style={{ display: "inline-block", marginTop: 5, background: PURPLE_BG, color: PURPLE, fontSize: 12, padding: "3px 9px", borderRadius: 8, fontWeight: 700 }}>{badgeText}</span>}
-                            {reason && <div style={{ marginTop: 4, fontSize: 12.5, color: UI.warnFg, lineHeight: 1.4 }}>{reason}</div>}
-                          </div>
-                          {statusChip(st)}
-                        </div>
-                      );
-                      };
-                      const pending=step1Items.filter(item=>isFailed(item)||!isCheckedView(item));
-                      return <>
-                        {pending.map(renderItem)}
-                        {!!step1Done&&<details key={String(studentId)+"-"+activeDate}>
-                          <summary style={{color:GREEN,fontWeight:700,fontSize:14,padding:"12px 0",cursor:"pointer"}}>검사 완료 {step1Done}개</summary>
-                          {step1Countable.filter(item=>isCheckedView(item)).map(renderItem)}
-                        </details>}
-                      </>;
-                    })()}
-                  </div>
-                )}
-                <div style={{ padding: "8px 18px 18px" }}>
-                  <button type="button" onClick={() => goTab("tasks")}
-                    style={{ width: "100%", minHeight: 46, borderRadius: 14, border: "none", background: UI.bg, color: UI.text, fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
-                    숙제 전체 보기 ›
-                  </button>
-                </div>
-              </div>
-
-              {/* ④ 카드 [지금 폰으로 할 공부] — 단어 숙제, 숙제 강의 이어보기, 틀린 단어 복습 */}
-              <div style={card}>
-                <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8, padding: "18px 18px 6px" }}>
-                  <span style={{ fontSize: 18, fontWeight: 800, color: UI.text, letterSpacing: -0.3 }}>지금 폰으로 할 공부</span>
-                  <span style={{ fontSize: 12.5, fontWeight: 500, color: UI.sub }}>누르면 바로 시작해요</span>
-                </div>
-
-                {/* [152차수] 파닉스 숙제 단추 — 안 끝난 숙제가 있을 때만. 마감 가까운 것 하나만 단추로, 더 있으면 "외 1개". 누르면 그 숙제 안(단어 목록)으로 */}
-                {phonicsFirst && (
-                  <button type="button" onClick={() => goTab("phonics", { phonicsTask: phonicsFirst.id })} data-testid="home-phonics"
-                    style={rowBtn({ borderBottom: `1px solid ${UI.bg}` })}>
-                    <span aria-hidden="true" style={rowIcon(UI.warnBg, UI.warnFg)}>🎤</span>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: "block", fontSize: 15, fontWeight: 800, color: UI.text, lineHeight: 1.35, wordBreak: "keep-all" }}>
-                        🎤 파닉스 숙제 {phonicsFirst.total}개{phonicsFirst.due ? ` · ${fmtPhonicsDueShort(phonicsFirst.due)}` : ""}{phonicsPending.length > 1 ? ` 외 ${phonicsPending.length - 1}개` : ""}
-                      </span>
-                      <span style={{ display: "block", fontSize: 12.5, marginTop: 2, color: UI.warnFg, fontWeight: 700, lineHeight: 1.4 }}>{phonicsRemaining(phonicsFirst)}개 남음{phonicsFirst.due && todayStrForTab > phonicsFirst.due ? " · 마감 지남" : ""}</span>
-                    </span>
-                    <span style={{ ...pill("greenfill"), background: UI.navy }}>녹음하기</span>
-                  </button>
-                )}
-
-                {VOCA_TAB_ENABLED && (
-                  <button type="button" onClick={() => goTab("voca", {openLast:true})} style={rowBtn()}>
-                    <span aria-hidden="true" style={rowIcon(hwTodo ? UI.warnBg : GREEN_BG, hwTodo ? UI.warnFg : GREEN)}>📘</span>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: "block", fontSize: 15, fontWeight: 800, color: hwTodo ? UI.warnFg : UI.text }}>
-                        {hwTodo ? "단어 숙제" : hwDone ? "단어 공부" : hwStaff ? "단어 숙제" : "단어 공부"}
-                      </span>
-                      <span style={{ display: "block", fontSize: 12.5, marginTop: 2, color: hwTodo ? UI.warnFg : hwDone ? GREEN : UI.sub, fontWeight: (hwTodo || hwDone) ? 700 : 500, lineHeight: 1.4 }}>
-                        {hwTodo ? `${hwRangeText} · 아직 안 봄`
-                          : hwDone ? `${vocaPassLabel} ✓ · ${vocaTitle}`
-                          : hwStaff ? `${hwRangeText} · 확인은 원장앱에서`
-                          : vocaTitle}
-                      </span>
-                    </span>
-                    {hwTodo ? (
-                      <span style={pill("greenfill")}>숙제 TEST 시작</span>
-                    ) : (
-                      <span aria-hidden="true" style={{ color: UI.dim, fontSize: 20, fontWeight: 700, flexShrink: 0 }}>›</span>
-                    )}
-                  </button>
-                )}
-
-                {studentVideos.length > 0 && (picker.tasks || []).length > 1 ? (
-                  picker.tasks.map((v, i) => {
-                    // [113차수] 숙제 강의 한 줄 — 시청 기록으로 상태·막대·단추 글자를 정한다. 누르면 그 강의를 강의 탭에서 바로 연다.
-                    const pctRaw = watchPctOf(watchBySid[v.id]);
-                    const pct = Math.floor(pctRaw);             // 보여 주는 숫자는 내림(79.6% → 79%, 0.4% → 아직 안 봄)
-                    const done = pctRaw >= TASK_VIDEO_DONE_PCT;
-                    const going = !done && pct >= 1;
-                    const total = picker.tasks.length;
-                    const title = v.title || v.subject || "강의";
-                    const stateText = done ? "다 봤어요 ✓" : going ? `보는 중 ${pct}%` : "아직 안 봤어요";
-                    const btnText = done ? "다시 보기" : going ? "이어 보기" : "강의 보기";
-                    return (
-                      <button key={v.id} type="button" data-task-video={i + 1} onClick={() => goTab("videos", { videoBook: null, playVideo: v })}
-                        aria-label={`숙제 강의 ${i + 1}/${total} ${title} · ${stateText} · ${btnText}`}
-                        style={rowBtn({ borderTop: (i > 0 || VOCA_TAB_ENABLED) ? `1px solid ${UI.bg}` : "none" })}>
-                        <span aria-hidden="true" style={rowIcon(done ? GREEN_BG : PURPLE_BG, done ? GREEN : PURPLE)}>{done ? "✅" : "▶️"}</span>
-                        <span style={{ flex: 1, minWidth: 0 }}>
-                          <span style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                            <span style={{ fontSize: 15, fontWeight: 800, color: done ? GREEN : UI.text }}>숙제 강의 {i + 1}/{total}</span>
-                            <span style={{ fontSize: 12, fontWeight: 800, color: done ? GREEN : going ? PURPLE : UI.sub }}>
-                              {stateText}
-                            </span>
-                          </span>
-                          <span style={{ display: "block", fontSize: 12.5, marginTop: 2, color: UI.sub, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
-                          <span aria-hidden="true" style={{ display: "block", height: 5, borderRadius: 3, background: UI.bg, marginTop: 7, overflow: "hidden" }}>
-                            <span style={{ display: "block", width: `${pct}%`, height: "100%", borderRadius: 3, background: done ? GREEN : PURPLE }} />
-                          </span>
-                        </span>
-                        <span aria-hidden="true" style={{ color: UI.dim, fontSize: 20, fontWeight: 700, flexShrink: 0 }}>›</span>
-                      </button>
-                    );
-                  })
-                ) : studentVideos.length > 0 ? (
-                  <button type="button" onClick={openVideosFromRow} style={rowBtn({ borderTop: VOCA_TAB_ENABLED ? `1px solid ${UI.bg}` : "none" })}>
-                    <span aria-hidden="true" style={rowIcon(PURPLE_BG, PURPLE)}>▶️</span>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: "block", fontSize: 15, fontWeight: 800, color: UI.text }}>{picker.main ? (picker.main.kind === "task" ? "숙제 강의" : "보던 강의 이어보기") : "강의"}</span>
-                      {/* [0814] 제목 = 눌렀을 때 실제로 열리는 강의(picker.main)와 같게 */}
-                      <span style={{ display: "block", fontSize: 12.5, marginTop: 2, color: UI.sub, lineHeight: 1.4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {picker.main ? (picker.main.video.title || picker.main.video.subject || "강의") : `강의 ${studentVideos.length}개`}
-                      </span>
-                    </span>
-                    <span aria-hidden="true" style={{ color: UI.dim, fontSize: 20, fontWeight: 700, flexShrink: 0 }}>›</span>
-                  </button>
-                ) : (
-                  <div style={{ ...rowBtn({ borderTop: VOCA_TAB_ENABLED ? `1px solid ${UI.bg}` : "none" }), cursor: "default" }} aria-disabled="true">
-                    <span aria-hidden="true" style={rowIcon(UI.bg, UI.dim)}>▶️</span>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: "block", fontSize: 15, fontWeight: 800, color: UI.dim }}>강의</span>
-                      <span style={{ display: "block", fontSize: 12.5, marginTop: 2, color: UI.dim }}>등록된 강의가 없어요</span>
-                    </span>
-                  </div>
-                )}
-
-                {hasVocabWrong && (
-                  <button type="button" onClick={() => goTab("vocabWrong")}
-                    style={rowBtn({ borderTop: `1px solid ${UI.bg}` })}>
-                    <span aria-hidden="true" style={rowIcon(vocabWarn.overdue > 0 ? UI.warnBg : UI.bg, vocabWarn.overdue > 0 ? UI.warnFg : UI.text)}>{vocabWarn.overdue > 0 ? "❗" : "📝"}</span>
-                    <span style={{ flex: 1, minWidth: 0 }}>
-                      <span style={{ display: "block", fontSize: 15, fontWeight: 800, color: vocabWarn.overdue > 0 ? UI.warnFg : UI.text }}>
-                        {vocabWarn.overdue > 0 ? `단어 시험 틀린 단어 ${vocabWarn.overdue}개 · 기한 지남` : vocabWarn.dueThisWeek > 0 ? `단어 시험 틀린 단어 ${vocabWarn.dueThisWeek}개` : "단어 시험 틀린 단어 복습"}
-                      </span>
-                      <span style={{ display: "block", fontSize: 12.5, marginTop: 2, color: vocabWarn.overdue > 0 ? UI.warnFg : UI.sub, fontWeight: (vocabWarn.overdue > 0 || vocabWarn.dueThisWeek > 0) ? 700 : 500, lineHeight: 1.4 }}>
-                        {vocabWarn.overdue > 0
-                          ? (vocabWarn.overdueSundayLabel ? `${vocabWarn.overdueSundayLabel}까지였어요` : "기한이 지났어요")
-                          : vocabWarn.dueThisWeek > 0
-                            ? `${vocabWarn.sundayLabel}까지 (${vocabWarn.ddayLabel || `D-${vocabWarn.dday}`})`
-                            : `틀린 단어 ${wrongCount}개`}
-                      </span>
-                    </span>
-                    <span aria-hidden="true" style={{ color: UI.dim, fontSize: 20, fontWeight: 700, flexShrink: 0 }}>›</span>
-                  </button>
-                )}
-              </div>
-
-              {/* ⑤ 카드 [다음 수업] — 다음 수업 날·시간 + [141차수] 한 달 달력(수업 일정 화면과 같은 부품). 접기/펼치기 단추는 카드 맨 아래 */}
-              <HomeNextClassCard attNoticeAll={attNoticeAll} calSub={calSub} cardStyle={card} titleColor={PURPLE}
-                student={student} makeups={makeups} customHolidays={customHolidays} exams={exams} attLog={attLog} attStatus={attStatus} />
-
-              {/* ⑥ 카드 [시험 정보 · 공지] — 시험 D-day는 여기 한 곳에만. 공지·설문과 학습 진도도 여기 */}
-              <div style={card}>
-                {[
-                  { key: "examInfo", icon: "📋", iconBg: GREEN_BG, label: "시험 정보", count: 0, sub: nearestExam ? `${nearestExam.name} ${nearestExam.ddayLabel}` : "다가오는 시험 없음", tone: nearestExam ? "green" : "" },
-                  { key: "notices", icon: "📣", iconBg: UI.bg, label: "공지", count: pinnedMessages.length, sub: unansweredSurveys.length ? `응답할 설문 ${unansweredSurveys.length}개` : (activeSurveys.length ? `설문 ${activeSurveys.length}개 응답 완료` : "새 공지가 없어요"), tone: unansweredSurveys.length ? "warn" : "" },
-                  // [186차수] 마플 포인트 — 켜져 있을 때만. 내 잔액이 한 줄로 보인다
-                  ...(pointsPeek && pointsPeek.on ? [{ key: "points", icon: "💰", iconBg: "#FFF4D6", label: "마플 포인트", count: 0, sub: `${Math.round(pointsPeek.balance || 0).toLocaleString("ko-KR")}P`, tone: "green" }] : []),
-                  ...((progressTree?.lanes || []).length ? [{ key: "progress", icon: "🗺️", iconBg: PURPLE_BG, label: "마플 로드맵", count: 0, sub: "교재별 진행 상황", tone: "" }] : []),
-                ].map((r, i) => (
-                  <button key={r.key} type="button" onClick={() => goTab(r.key)}
-                    style={rowBtn({ minHeight: 56, padding: "12px 18px", borderTop: i ? `1px solid ${UI.bg}` : "none" })}>
-                    <span aria-hidden="true" style={rowIcon(r.iconBg)}>{r.icon}</span>
-                    <span style={{ fontSize: 15, fontWeight: 800, color: UI.text, flexShrink: 0 }}>{r.label}</span>
-                    {r.count > 0 && <span style={{ flexShrink: 0, minWidth: 22, height: 22, padding: "0 7px", borderRadius: 7, background: PURPLE_BG, color: PURPLE, fontSize: 12.5, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{r.count}</span>}
-                    <span style={{ flex: 1, minWidth: 0, fontSize: 13, color: r.tone === "warn" ? UI.warnFg : r.tone === "green" ? GREEN : UI.sub, fontWeight: r.tone ? 700 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.sub}</span>
-                    <span aria-hidden="true" style={{ color: UI.dim, fontSize: 20, fontWeight: 700, flexShrink: 0 }}>›</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
+function HomeNews({C}){
+  const { nearestExam, pinnedMessages, unansweredSurveys, activeSurveys, pointsPeek, progressTree, goTab }=C;
+  const news=[
+    ["examInfo","시험 정보",nearestExam?nearestExam.name+" "+nearestExam.ddayLabel:"다가오는 시험 없음"],
+    ["notices","공지·설문"+(pinnedMessages.length?" "+pinnedMessages.length+"개":""),
+      unansweredSurveys.length?"응답할 설문 "+unansweredSurveys.length+"개":activeSurveys.length?"설문 "+activeSurveys.length+"개 응답 완료":pinnedMessages.length?"공지 보기":"새 공지가 없어요"],
+    ...(pointsPeek?.on?[["points","마플 포인트",Math.round(pointsPeek.balance||0).toLocaleString("ko-KR")+"P"]]:[]),
+    ...(progressTree?.lanes?.length?[["progress","마플 로드맵","교재별 진행 상황"]]:[]),
+  ];
+  return <><h3>학원 소식</h3><div className="mh-links">
+    {news.map(([key,title,detail])=><Row key={key} title={title} detail={detail} onClick={()=>goTab(key)}/>)}
+  </div></>;
 }
 
 // ─── [141차수] 홈 ⑤ 카드 [다음 수업 안내] ───
