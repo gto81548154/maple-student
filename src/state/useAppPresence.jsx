@@ -20,6 +20,7 @@ export function useAppPresence(id,t,shared,checkUpdateRef) {
             keepalive:!signal.visible,signal:controller.signal,
             body:JSON.stringify({id,t,...signal,build:APP_BUILD_ID,edition})
           });
+          if (r.status>=500 || r.status===408) throw new Error("presence temporarily unavailable");
           if (!r.ok || shared || !signal.visible) return;
           const data=await r.json();
           if (data.success===true) return data.target;

@@ -2,16 +2,34 @@
 export function watchPresence({ win, doc, send, build, onUpdate, interval=30000 }) {
   const bytes = win.crypto.getRandomValues(new Uint8Array(16));
   const key = Array.from(bytes,n=>n.toString(16).padStart(2,"0")).join("");
-  let stopped=false, shown, seq=0, timer, lastTarget, pending, attempts=0;
+  let stopped=false, shown=false, seq=0, timer, lastTarget, pending, attempts=0;
+  let lastVisibleAt=0, retried=false;
+  // 복귀 직후 통신이 끊겨도 타이머는 한 개만 유지한다.
+  function schedule(delay) {
+    clearTimeout(timer);
+    timer=setTimeout(()=>report(!doc.hidden,true),delay);
+  }
   async function report(visible, force=false) {
     if (stopped || (!force && shown===visible)) return;
-    clearTimeout(timer);
+    if (visible) {
+      if (!shown) retried=false;
+      lastVisibleAt=Date.now();
+      schedule(interval);
+    } else clearTimeout(timer);
     shown=visible;
     const current=++seq;
-    if (visible) timer=setTimeout(()=>report(!doc.hidden,true),interval);
+    let target;
     try {
-      const target=await send({win:key,seq:current,visible});
-      if (stopped || current!==seq || !shown || doc.hidden) return;
+      target=await send({win:key,seq:current,visible});
+    } catch {
+      if (!stopped && current===seq && shown && !doc.hidden && !retried) {
+        retried=true;
+        schedule(Math.min(4000,interval));
+      }
+      return;
+    }
+    if (stopped || current!==seq || !shown || doc.hidden) return;
+    try {
       if (target===null) { pending=lastTarget=undefined; attempts=0; return; }
       if (typeof target!=="string" || !(Date.parse(target)>Date.parse(build)) || target===lastTarget) return;
       if (pending!==target) { pending=target; attempts=0; }
@@ -20,23 +38,29 @@ export function watchPresence({ win, doc, send, build, onUpdate, interval=30000 
       attempts++;
       const accepted=await onUpdate(target);
       if (!stopped && pending===target && accepted===true) lastTarget=target;
-    } catch { /* 연결이 끊겨도 학습은 계속한다. 다음 신호에서 다시 확인한다. */ }
+    } catch { /* 업데이트 확인 실패는 다음 접속 신호에서 처리한다. */ }
   }
-  const change=()=>report(!doc.hidden);
   const hide=()=>report(false);
+  // 카톡 창이나 설치형 앱에서 화면 전환 신호가 빠지거나 타이머가 멈춘 경우에만 보충한다.
+  // 터치·키 입력 내용은 읽거나 보내지 않는다.
+  const resume=()=>{
+    if (doc.hidden || stopped) return;
+    const age=Date.now()-lastVisibleAt;
+    if (!shown || age>=interval || age<0) report(true,true);
+  };
+  const change=()=>doc.hidden ? hide() : resume();
   const online=()=>{if(!doc.hidden)report(true,true);};
-  doc.addEventListener("visibilitychange",change);
-  win.addEventListener("pagehide",hide);
-  win.addEventListener("pageshow",change);
-  win.addEventListener("online",online);
-  if (!doc.hidden) change();
+  const listeners=[
+    [doc,"visibilitychange",change],[win,"pagehide",hide],[win,"pageshow",resume],
+    [win,"online",online],[win,"focus",resume],[doc,"resume",resume],
+    [doc,"pointerdown",resume],[doc,"keydown",resume],
+  ];
+  for (const [target,event,handler] of listeners) target.addEventListener(event,handler,true);
+  resume();
   return ()=>{
     if (shown) hide();
     stopped=true;
     clearTimeout(timer);
-    doc.removeEventListener("visibilitychange",change);
-    win.removeEventListener("pagehide",hide);
-    win.removeEventListener("pageshow",change);
-    win.removeEventListener("online",online);
+    for (const [target,event,handler] of listeners) target.removeEventListener(event,handler,true);
   };
 }
