@@ -56,7 +56,7 @@ export function renderHomeTab(C) {
 
 function StudentHome({C}) {
   const { studentId, student, goTab, activeDate, allDates, todayStrForTab, stepGroups, isFailed, isCheckedView,
-    getFailReason, picker, studentVideos, watchBySid, hasVocabWrong, wrongCount, vocabWarn, taskVoca, vocaHwRec,
+    getFailReason, picker, studentVideos, watchBySid, hasVocabWrong, wrongCount, vocabWarn, taskVoca, vocaHwDue, vocaHwRec,
     vocaPassLabel, phonicsTasks, drawer, pinnedMessages, unansweredSurveys, attNoticeAll, calSub,
     makeups, customHolidays, exams, attLog, attStatus } = C;
   const [search, showSearch] = useState(false);
@@ -66,11 +66,10 @@ function StudentHome({C}) {
   const today = isToday(activeDate);
   const dateKind = today ? "오늘" : activeDate < todayStrForTab ? "지난" : "다음";
   const paper = stepGroups.find(s=>s.key==="step1")?.items || [];
-  const voDue = VOCA_TAB_ENABLED && !!taskVoca && !vocaHwRec && !IS_STAFF_VIEW;
   const videos = studentVideos.length ? videoTasks(picker,watchBySid) : [];
   const phonics = IS_STAFF_VIEW ? [] : pendingPhonicsTasks(phonicsTasks,todayStrForTab);
   const {tasks, done, pending, countable} = planHome({
-    paper, checked:isCheckedView, failed:isFailed, vocab:voDue, vocaSource:C.vocaSource, videos, phonics, today, review:hasVocabWrong
+    paper, checked:isCheckedView, failed:isFailed, vocab:vocaHwDue, vocaSource:C.vocaSource, videos, phonics, today, review:hasVocabWrong
   });
   const registered = paper.length || (VOCA_TAB_ENABLED && taskVoca) || videos.length;
   const books = IS_STAFF_VIEW ? [] : reviewBooks(student,drawer);
@@ -97,7 +96,7 @@ function StudentHome({C}) {
   const due = vocabWarn.overdue>0 ?
     <><strong>기한 지남{vocabWarn.overdue<wrongCount?" "+vocabWarn.overdue+"개":""}</strong> · {vocabWarn.multipleDeadlines ? "첫 마감 "+vocabWarn.overdueSundayLabel : vocabWarn.overdueSundayLabel+"까지"}</> :
     vocabWarn.dueThisWeek>0 ? `이번 주 ${vocabWarn.dueThisWeek}개 · ${vocabWarn.sundayLabel}까지 (${vocabWarn.ddayLabel})` : "틀린 단어 복습";
-  const wrongRow = <div className="mh-lead">
+  const wrongRow = <div className="mh-lead mh-task-card">
     <div><b>오답 단어 {wrongCount}개</b><small>{due}</small></div>
     <button type="button" aria-label={`오답 단어 ${wrongCount}개 연습하기`} className="mh-primary" onClick={openPractice}>연습하기</button>
   </div>;
@@ -113,9 +112,14 @@ function StudentHome({C}) {
       case "review": return wrongRow;
       case "video": return videoRow(item);
       case "phonics": return phonicsRow(item);
-      case "vocab": return <Row title={retry?"단어 TEST 다시 하기":today?"오늘 단어 TEST":"단어 숙제 TEST"}
-        detail={[range,retry && getFailReason?.(item)].filter(Boolean).join(" · ")}
-        stamp={retry?"재시":""} onClick={openVoca}/>;
+      case "vocab": return <button type="button" className="mh-task-card mh-voca-task" onClick={openVoca}>
+        <span>
+          <b>{retry?"단어 TEST 다시 하기":today?"오늘 단어 TEST":"단어 숙제 TEST"}</b>
+          <small>{[range,retry && getFailReason?.(item)].filter(Boolean).join(" · ")}</small>
+          {retry && <span className="mh-stamp">재시</span>}
+        </span>
+        <span className="mh-primary">숙제하기</span>
+      </button>;
       case "redo": {
         const {title,detail}=studyText(item);
         return <Row title={title+" 다시 하기"} detail={[detail,getFailReason?.(item)].filter(Boolean).join(" · ")}
@@ -172,8 +176,8 @@ function StudentHome({C}) {
     <HomeNews C={C}/>
     <div className="mh-links">
       {hasVocabWrong && <Row title="월별 오답 TEST" detail={`복습할 단어 ${wrongCount}개`} onClick={openTest}/>}
-      {VOCA_TAB_ENABLED && <Row title={voDue?"단어 숙제 TEST":"단어 공부"} onClick={openVoca}
-        detail={voDue ? range+" · 아직 안 봄" : vocaHwRec && !IS_TEACHER_MODE ? vocaPassLabel+" ✓ · "+lastVoca(C) :
+      {VOCA_TAB_ENABLED && <Row title={vocaHwDue?"단어 숙제 TEST":"단어 공부"} onClick={openVoca}
+        detail={vocaHwDue ? range+" · 아직 안 봄" : vocaHwRec && !IS_TEACHER_MODE ? vocaPassLabel+" ✓ · "+lastVoca(C) :
           taskVoca && IS_STAFF_VIEW ? range+" · 확인은 원장앱에서" : lastVoca(C)}/>}
       {videos.filter(v=>v.complete).map(videoRow)}
       {studentVideos.length ? <Row title={picker.main?.kind==="resume"?"보던 강의":"강의 목록"}

@@ -64,18 +64,23 @@ test("완료 배지는 ①의 모든 지정 범위와 맞아야 하고 ②의 �
 });
 
 // 이 모듈은 확장자만 jsx다. Node가 읽을 수 있도록 상대 경로를 절대 주소로 연결한다.
-test("학생앱은 ① 앱 단어를 ② 시험보다 먼저 읽고 잘못된 범위를 다른 시험으로 대체하지 않는다",async()=>{
+test("학생앱은 ①의 앱 단어만 숙제로 읽고 ② 종이 시험이나 일반 암기 줄을 대신 쓰지 않는다",async()=>{
   const {readFile}=await import("node:fs/promises");
   const src=await readFile(new URL("../src/domain/voca.jsx",import.meta.url),"utf8");
   const code=src.replace("./vocaCompletion.mjs",new URL("../src/domain/vocaCompletion.mjs",import.meta.url).href)
     .replace("./bookDrawer.mjs",new URL("../src/domain/bookDrawer.mjs",import.meta.url).href);
-  const {findTaskVocaRange,buildVocaAliasIndex}=await import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"));
+  const {findTaskVocaRange,findTaskVocaAssignment,buildVocaAliasIndex}=await import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"));
   const aliases=buildVocaAliasIndex({lanes:[{nodes:[{name:title,alias:"단어-워마-수능-26개정"}]}]});
   const exam={_sourceStep:"step2",type:"ac",text:"단어-워마-수능 DAY 8 단어 TEST"};
   const hw={_sourceStep:"step1",type:"hw",text:line("4~6")};
   assert.deepEqual(findTaskVocaRange([exam,hw],aliases),task);
   assert.deepEqual(findTaskVocaRange([hw],aliases),task);
   assert.equal(findTaskVocaRange([{...hw,text:line("4~6~6")},exam],aliases),null);
-  assert.deepEqual(findTaskVocaRange([exam],aliases),{book:"wm_sn",lecs:[8]});
+  assert.equal(findTaskVocaAssignment([exam,hw],aliases).source,hw);
+  for(const items of [[exam],[{...exam,text:hw.text}],[{...exam,text:"내신 5과 앱 단어 통과"}],
+    [{...hw,text:"단어-워마-수능 DAY 3 외우기"},exam],[{...hw,text:"독해 숙제"},exam],
+    [{...hw,text:"단어-워마-수능-26개정 DAY 5 뜻 써 오기"}]]){
+    assert.deepEqual(findTaskVocaAssignment(items,aliases),{task:null});
+  }
   assert.deepEqual(findTaskVocaRange([{...hw,text:"내신-교과서 5~6과 앱 단어 통과"}],aliases),{ns:true,lessons:[5,6]});
 });

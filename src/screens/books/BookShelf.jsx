@@ -1,5 +1,4 @@
 import {useState} from "react";
-import {IS_STAFF_VIEW} from "../../core/auth.jsx";
 import {shelfFor,shelves} from "../../domain/bookShelves.mjs";
 import {pictures,lectureBooks,vocabSelection} from "../../domain/bookDrawer.mjs";
 import {vocaBookForTitle} from "../../domain/voca.jsx";
@@ -20,7 +19,7 @@ function mine(C){
     const video=C.studentVideos.find(v=>v.areaId===areaId&&String(v.bookId)===String(bookId));
     const videoKey=video && lectureBooks([video],C.drawer).keys().next().value;
     const paused=C.student.pausedBooks?.includes(key);
-    const hw=vocab && C.taskVoca?.book===vocab && !C.vocaHwRec && !IS_STAFF_VIEW;
+    const hw=C.vocaHwDue && vocab && C.taskVoca?.book===vocab;
     const action=paused?"일시정지":hw?"숙제 TEST":vocab?"단어 TEST":row.omr?"OMR 답안지":videoKey?"강의 보기":"교재 정보";
     rows.push({...row,key,shelf,vocab,videoKey,hw,paused,action,urls:pictures(name,areaId,row)});
   }
@@ -54,11 +53,10 @@ export function BookShelf({C,busyRef,drafts}){
       <p>이 교재의 공부 범위는 숙제에서 확인하세요.</p>
       <button className="ms-main" onClick={()=>C.goTab("tasks")}>숙제 확인</button></div>
   </section>;
-  const due=C.taskVoca&&!C.vocaHwRec&&!IS_STAFF_VIEW;
   return <section className="ms-books">
     <div className="ms-line"><h2>내 교재 <small>{books.length}권</small></h2>
       <button className="ms-link" onClick={()=>C.goTab("voca",{shelfOnly:true})}>단어장 전체 ›</button></div>
-    {due&&!books.some(b=>b.hw&&!b.paused)&&<button className="ms-main" onClick={()=>C.goTab("voca")}>오늘의 단어 숙제 TEST</button>}
+    {C.vocaHwDue&&!books.some(b=>b.hw&&!b.paused)&&<button className="ms-main" onClick={()=>C.goTab("voca")}>오늘의 단어 숙제 TEST</button>}
     {key&&<p role="status">교재 배정이 바뀌었어요. 목록에서 다시 골라 주세요.</p>}
     {!books.length&&<div className="ms-panel">표시할 교재가 없어요. 배정받은 교재가 있다면 새로고침해 주세요.</div>}
     <div className="ms-grid">{books.map(b=><button className="ms-book" key={b.key} disabled={b.paused} onClick={()=>select(b)}>

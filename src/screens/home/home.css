@@ -9,7 +9,7 @@
 .mh-home,.mh-dialog{color:#172944;letter-spacing:-.035em;word-break:keep-all;overflow-wrap:anywhere;line-height:1.5}
 .mh-home button,.mh-dialog button,.mh-dialog select{font-family:inherit;letter-spacing:inherit;cursor:pointer;min-height:44px;touch-action:manipulation}
 .mh-home svg,.mh-dialog svg{flex:none}
-.mh-quick,.mh-date,.mh-title,.mh-quick button,.mh-date button,.mh-title button,.mh-flow li,.mh-row,.mh-lead,.mh-home>h3,.mh-mother,.mh-head,.mh-modes{display:flex;align-items:center}
+.mh-quick,.mh-date,.mh-title,.mh-quick button,.mh-date button,.mh-title button,.mh-flow li,.mh-row,.mh-task-card,.mh-home>h3,.mh-mother,.mh-head,.mh-modes{display:flex;align-items:center}
 .mh-home :is(.mh-quick,.mh-date,.mh-title) button,.mh-row,.mh-top,.mh-mother,.mh-head button{border:none;background:none;color:inherit;text-align:left}
 .mh-quick{background:#fff;margin:0 -16px 5px;box-shadow:0 1px #e4eaf2;justify-content:space-between}
 .mh-home .mh-quick button{font-size:13px;color:#354f70;gap:6px;font-weight:650;justify-content:center;flex:1;position:relative;white-space:nowrap;min-height:46px;padding:0}
@@ -33,19 +33,24 @@
 .mh-flow li:last-child:before{bottom:50%}
 .mh-step{position:relative;flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;border:1px solid #c9d7ea;font:700 13px/1 Arial,sans-serif;color:#506888;background:#fff}
 .mh-flow li:first-child .mh-step{background:#235fd7;border-color:#235fd7;color:white}
-.mh-lead{flex:1;min-width:0;justify-content:space-between;padding:15px 14px;gap:6px;min-height:80px;background:#e6efff;border:1px solid #cedffa;border-radius:15px}
-.mh-lead b,.mh-lead small,.mh-row b,.mh-row small,.mh-mother b,.mh-mother small{display:block;line-height:1.4}
-.mh-lead b{font-size:18px;letter-spacing:-.05em;font-weight:800;color:#14386e}
-.mh-lead small{font-size:12px;margin-top:4px;font-weight:550;color:#556c8a}
+.mh-task-card{flex:1;min-width:0;justify-content:space-between;padding:15px 14px;gap:6px;min-height:80px;background:#e6efff;border:1px solid #cedffa;border-radius:15px}
+.mh-task-card b,.mh-task-card small,.mh-row b,.mh-row small,.mh-mother b,.mh-mother small{display:block;line-height:1.4}
+.mh-task-card b{font-size:18px;letter-spacing:-.05em;font-weight:800;color:#14386e}
+.mh-task-card small{font-size:12px;margin-top:4px;font-weight:550;color:#556c8a}
 .mh-lead small strong{color:#ad391a;font-weight:700}
+.mh-voca-task{text-align:left;word-break:keep-all;overflow-wrap:anywhere}
+.mh-voca-task>span:first-child{min-width:0}
+.mh-voca-task .mh-stamp{display:inline-block;margin-top:4px}
+.mh-voca-task .mh-primary{display:inline-flex;align-items:center;min-height:44px;flex:none}
+.mh-flow li+li[data-kind=vocab]{padding-top:8px}
 .mh-primary{border:none;font-weight:720;color:white;background:#235ccc;white-space:nowrap;border-radius:11px;padding:0 16px;font-size:14px}
-.mh-primary:hover{background:#184fbf}
+.mh-primary:hover,.mh-voca-task:hover .mh-primary{background:#184fbf}
 .mh-home .mh-row,.mh-dialog .mh-row{min-width:0;gap:6px;min-height:53px;padding:10px 0;line-height:1.45}
 .mh-row{width:100%;flex:1;justify-content:space-between;overflow-wrap:anywhere}
 .mh-row>span:first-child{min-width:0;flex:1}
 .mh-flow li:not(:last-child) .mh-row,.mh-links .mh-row:not(:last-child),.mh-completed .mh-row,.mh-dialog .mh-row{border-bottom:1px solid #dfe7f2}
 .mh-flow li:first-child:not([data-kind=review]) .mh-row{color:#174891}
-.mh-flow li:is([data-kind=redo],[data-kind=vocab],[data-kind=video],[data-kind=phonics]) .mh-row{min-height:64px}
+.mh-flow li:is([data-kind=redo],[data-kind=video],[data-kind=phonics]) .mh-row{min-height:64px}
 .mh-row b,.mh-mother b{font-size:15px;font-weight:720}
 .mh-row small,.mh-mother small{margin-top:2px;font-weight:500;color:#536781;font-size:12.5px}
 .mh-row progress{display:block;width:100%;height:6px;accent-color:#2562d9;margin-top:5px}
@@ -86,16 +91,16 @@
 @media(max-width:375px){
   .mh-header[data-student-header] .mp-mark{display:none!important}
   .mh-home .mh-quick button{font-size:12px;gap:4px}
-  .mh-lead{padding:13px 11px}
-  .mh-lead .mh-primary{padding:0 13px}
+  .mh-task-card{padding:13px 11px}
+  .mh-task-card .mh-primary{padding:0 13px}
 }
 @media(max-width:354px){
   .mh-home .mh-quick button{gap:3px}
   .mh-quick svg{width:15px}
   .mh-title h2{font-size:21px}
-  .mh-lead b{font-size:17px}
-  .mh-lead small{font-size:11px}
-  .mh-lead .mh-primary{padding:0 10px;font-size:13px}
+  .mh-task-card b{font-size:17px}
+  .mh-task-card small{font-size:11px}
+  .mh-task-card .mh-primary{padding:0 10px;font-size:13px}
   .mh-row b{font-size:14px}
   .mh-home .mh-title button{font-size:12px}
 }

@@ -43,40 +43,7 @@ export const VOCA_UNIT_WORDS = { wm_sn: "DAY", wm_sn26: "DAY", wm_basic: "DAY", 
 //   wm_sn 51 = 수능 2000 맨 끝 "STUDY MORE"(최다 빈출 숙어·유의어·반의어·혼동어, 블랙홀 카드만 있는 단원)
 export const VOCA_UNIT_NAMES = { wm_sn: { 51: "STUDY MORE" }, wm_sn26: { 51: "STUDY MORE" } };
 export const vocaUnitLabel = (id, lec) => VOCA_UNIT_NAMES[id]?.[Number(lec)] || `${VOCA_UNIT_WORDS[id] || "DAY"} ${lec}`;
-// 숙제 항목에서 "단어-워마 수능 25 26 27 28" 같은 줄을 찾아 { book, lecs }로 돌려준다.
-// 책 이름이 잡히고 1~60 사이 숫자가 있는 첫 줄을 쓴다. 없으면 null. (2000 같은 큰 숫자는 걸러짐)
-// [0813 검토수정] ① "25~28" 같은 물결표(및 붙임표) 범위를 26·27까지 펼쳐서 읽는다
-//                ② "3회독"·"10개"처럼 단원이 아닌 숫자는 먼저 지우고 읽는다
-const VOCA_NOISE_NUMBER = /\d+\s*(회독|회씩|회|개씩|개|문제|문항|일차|일|쪽|페이지|주차|분|차|번씩)/g;
 const VOCA_RANGE_MARK = /(\d+)\s*[~∼〜～\-–—]\s*(\d+)/g;
-// [174차수] 날짜·쪽수는 단원이 아니다 — "단어-워마 수능 25 26 (11/14까지)"가 DAY 11·14·25·26으로 읽히던 것을 막는다(강의 찾기 쪽 규칙과 같은 모양).
-const VOCA_NOISE_DATE_PAGE = [
-  /\d{1,2}\s*\/\s*\d{1,2}(?=\s*(?:까지|\([월화수목금토일]\)|일))/g,       // 11/14까지 · 11/14(토) — 그냥 "25/26"은 단원 두 개일 수 있어 그대로 둔다
-  /\d{1,2}\s*월\s*\d{1,2}\s*일?(?:\s*까지)?/g,                            // 11월 14일 · 11월 14일까지
-  /\d{1,2}\s*일\s*까지/g,                                                   // 14일까지
-  /[pP]\s*\.?\s*\d+(?:\s*[~∼〜～\-–—]\s*\d+)?/g,                           // p.30 · p30 · p.24~33
-  /\d+(?:\s*[~∼〜～\-–—]\s*\d+)?\s*[pP](?![A-Za-z])/g,                       // 30p · 24~33p
-];
-function parseVocaLecs(text) {
-  let cleaned = String(text || "");
-  VOCA_NOISE_DATE_PAGE.forEach(re => { cleaned = cleaned.replace(re, " "); });
-  cleaned = cleaned.replace(VOCA_NOISE_NUMBER, " ");
-  const out = [];
-  // 범위를 먼저 펼친다. 범위로 보기 어려우면 그대로 두고 아래에서 낱개로 읽는다.
-  const rest = cleaned.replace(VOCA_RANGE_MARK, (whole, a, b) => {
-    const s = parseInt(a, 10), e = parseInt(b, 10);
-    if (s >= 1 && e >= 1 && s <= 60 && e <= 60 && e >= s && e - s <= 40) {
-      for (let n = s; n <= e; n++) out.push(n);
-      return " ";
-    }
-    return whole;
-  });
-  (rest.match(/\d+/g) || []).forEach(t => {
-    const n = parseInt(t, 10);
-    if (n >= 1 && n <= 60) out.push(n);
-  });
-  return [...new Set(out)].sort((a, b) => a - b);
-}
 // ─── [내신 4차수] 내신 앱 단어 숙제 줄 읽기 ───
 // 투두 줄 예: "내신-하남고1-YBM 5~6과 앱 단어 통과" → 5과·6과.
 // 교재 이름에 붙은 숫자("하남고1"의 1, "미사중2"의 2)를 단원으로 잘못 읽지 않도록,
@@ -105,20 +72,7 @@ function parseNaesinLessons(text) {
 // 비교할 때는 띄어쓰기·붙임표를 지운다. "단어-중학-고난도"와 "단어 중학-고난도"를 같은 것으로 본다.
 const VOCA_SEP_CHARS = "\\s\\-–—_.·ㆍ・/";
 const VOCA_SEP_RE = new RegExp("[" + VOCA_SEP_CHARS + "]+", "g");
-const VOCA_SEP_ONE = new RegExp("[" + VOCA_SEP_CHARS + "]");
 const normVocaName = (s) => String(s || "").toLowerCase().replace(VOCA_SEP_RE, "");
-// 지운 글자 때문에 자리가 밀리므로, 남은 글자가 원래 몇 번째였는지도 같이 적어 둔다.
-// (뒤에서 교재 이름 부분만 정확히 도려내기 위함 — 교재 이름 속 숫자가 단원으로 세어지면 안 된다)
-function normVocaWithMap(text) {
-  const src = String(text || "");
-  let norm = ""; const map = [];
-  for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    if (VOCA_SEP_ONE.test(ch)) continue;
-    norm += ch.toLowerCase(); map.push(i);
-  }
-  return { src, norm, map };
-}
 // 진도 맵을 훑어 [{ book, key }] 목록을 만든다. key는 띄어쓰기·붙임표를 지운 이름.
 export function buildVocaAliasIndex(progressTree) {
   const out = []; const seen = new Set();
@@ -144,28 +98,13 @@ export function buildVocaAliasIndex(progressTree) {
   out.sort((a, b) => b.key.length - a.key.length);   // 긴 이름부터 찾는다
   return out;
 }
-// 숙제 줄에서 교재 이름·별칭을 찾는다. rest = 그 이름을 도려낸 나머지 글자.
-function matchVocaAliasInText(text, aliasIndex) {
-  if (!aliasIndex || !aliasIndex.length) return null;
-  const { src, norm, map } = normVocaWithMap(text);
-  if (!norm) return null;
-  for (const item of aliasIndex) {
-    const pos = norm.indexOf(item.key);
-    if (pos < 0) continue;
-    const from = map[pos], to = map[pos + item.key.length - 1];
-    return { book: item.book, rest: src.slice(0, from) + " " + src.slice(to + 1) };
-  }
-  return null;
-}
-// [0814] 찾는 순서 ① 원장앱 교재명·별칭이 먼저 ② 못 찾으면 예전 기본 규칙을 쓰되
-//        "단어"라고 적힌 줄만 본다(안 그러면 "독해-자이-고난도" 같은 줄을 단어장으로 잘못 읽는다).
 export function findTaskVocaRange(taskItems, aliasIndex) {
   return findTaskVocaAssignment(taskItems, aliasIndex).task;
 }
 
 // 범위를 읽은 바로 그 줄을 홈에 전달한다. 같은 DAY 숫자나 교재명으로 별도 숙제를 추측하지 않는다.
 export function findTaskVocaAssignment(taskItems, aliasIndex) {
-  // 정규 앱 숙제가 ② 단어 TEST와 다를 수 있다. ①에서 읽은 범위가 우선이다.
+  // ① 숙제검사의 앱 단어 줄만 숙제 시험을 연다. ② 단어 TEST는 학원에서 보는 종이 시험이다.
   const assigned = (taskItems || []).filter(item => (!item?._sourceStep || item._sourceStep==="step1") &&
     (!item?.type || item.type==="hw") && NAESIN_APP_VOCA_RE.test(item?.text || ""));
   for (const item of assigned) {
@@ -174,40 +113,9 @@ export function findTaskVocaAssignment(taskItems, aliasIndex) {
     const lessons = parseNaesinLessons(item.text);
     if (lessons.length) return {task:{ns:true, lessons}, source:item};
   }
-  if (assigned.some(item=>/워드마스터|워마|수능\s*2000|어휘끝|더블\s*보카/i.test(item.text))) return {task:null};
-  return {task:findOtherVocaRange(taskItems, aliasIndex)};
+  return {task:null};
 }
 
-function findOtherVocaRange(taskItems, aliasIndex) {
-  for (const item of (taskItems || [])) {
-    const text = String(item?.text || "");
-    if (NAESIN_APP_VOCA_RE.test(text)) {                    // [내신 4차수] "… 5~6과 앱 단어 통과"
-      const lessons = parseNaesinLessons(text);             // 책과 유닛은 마플보카가 학교표를 보고 정한다
-      if (lessons.length) return { ns: true, lessons };
-      continue;
-    }
-    if (/단어/.test(text)) {
-      const task=regularTask(text,aliasIndex);
-      if (task) return task;
-    }
-    const hit = matchVocaAliasInText(text, aliasIndex);
-    if (hit) {
-      const lecs = parseVocaLecs(hit.rest);
-      // [190차수] 별칭("워마 수능")으로 22개정이 잡혔어도 줄에 "26개정"이 적혀 있으면 26개정 책으로
-      const book = masterIds.includes(hit.book) && /개정/.test(text) ? vocaBookForTitle(text) : hit.book;
-      if(!book)continue;
-      if (lecs.length) return { book, lecs };
-      continue;
-    }
-    if (!/단어/.test(text)) continue;
-    const m = VOCA_BOOK_MATCHERS.find(mm => mm.re.test(text));
-    if (!m || (masterIds.includes(m.id) && /개정/.test(text))) continue;
-    const lecs = parseVocaLecs(text);
-    if (!lecs.length) continue;
-    return { book: m.id, lecs };
-  }
-  return null;
-}
 // 단원 묶음을 짧은 글로 — 이어지면 "25~28", 띄엄띄엄이면 "25·27·30"
 export function fmtLecRange(lecs) {
   if (!lecs || !lecs.length) return "";

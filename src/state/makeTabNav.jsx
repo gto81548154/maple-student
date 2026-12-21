@@ -1,4 +1,3 @@
-import { IS_STAFF_VIEW } from "../core/auth.jsx";
 import { buildVideoPickerV2 } from "../domain/videoMatch.jsx";
 // 탭 아래로 머리글을 숨기던 옛 위치 대신 문서 맨 위로 이동한다.
 export function scrollStudentTop() {
@@ -7,7 +6,7 @@ export function scrollStudentTop() {
 
 // [121차수] 탭 이동(goTab)과 강의 고르기 값(최근 본 강의·오늘 숙제 강의) — App.jsx에서 그대로 옮김. 훅이 아니라 보통 함수.
 export function makeTabNav(D) {
-  const { confirmLeaveTab, headerRef, setPhonicsOpenTask, setSelectedVideoBook, setTab, setVideosFeaturedId, setVocaHwTask, setVocaExtraBook, setVocaOpenLast, setVocaOpenTask, startVocaHwTest, stepGroups, studentId, studentVideos, tab, taskVoca, toggleVideo, videoWatch, viewingVideo, vocaHwBusyRef, vocaHwRec } = D;
+  const { confirmLeaveTab, headerRef, setPhonicsOpenTask, setSelectedVideoBook, setTab, setVideosFeaturedId, setVocaHwTask, setVocaExtraBook, setVocaOpenLast, setVocaOpenTask, startVocaHwTest, stepGroups, studentId, studentVideos, tab, toggleVideo, videoWatch, viewingVideo, vocaHwBusyRef, vocaHwDue } = D;
   // ─── [103차수 09-08] 화면 이동은 전부 이 한 함수로 (계획서 5절) ───
   //   위 탭·홈 바로가기·더보기 목록·"‹ 더보기"·[복습하기]가 모두 goTab을 부른다. 그래서
   //   ① 오답 TEST·단어 숙제 TEST 도중의 나가기 확인창(confirmLeaveTab)이 어디서 이동하든 똑같이 걸리고
@@ -32,7 +31,7 @@ export function makeTabNav(D) {
       if (nextKey === "home" || nextKey === "books") { scrollStudentTop(); return true; }
       // [135차수 o] 예외: 단어 탭에 이미 있는데(검색의 [단어장 열기]로 책을 연 상태 등) 빨간 "단어" 탭을 또 누르면 숙제 TEST를 시작한다.
       //   이미 숙제 TEST를 푸는 중이면 예전처럼 아무것도 안 한다(96차수 — 시작 신호를 또 보내지 않음).
-      if (nextKey === "voca" && !opts.vocaTask && taskVoca && !vocaHwRec && !IS_STAFF_VIEW && !(vocaHwBusyRef && vocaHwBusyRef.current)) { setVocaOpenTask(null); startVocaHwTest(); }
+      if (nextKey === "voca" && !opts.vocaTask && vocaHwDue && !(vocaHwBusyRef && vocaHwBusyRef.current)) { setVocaOpenTask(null); startVocaHwTest(); }
       // [152차수] 파닉스 화면에 이미 있는데 홈 단추(숙제 지정)로 또 오면 그 숙제를 연다
       if (nextKey === "phonics" && opts.phonicsTask && setPhonicsOpenTask) setPhonicsOpenTask(String(opts.phonicsTask));
       return true;
@@ -49,7 +48,7 @@ export function makeTabNav(D) {
       if (opts.vocaTask && opts.vocaTask.book) { setVocaExtraBook(String(opts.vocaTask.book)); setVocaOpenTask(opts.vocaTask); }
       else {
         setVocaOpenTask(null);   // 검색으로 열려다 만 신호가 남아 있으면 지운다(단어 탭을 그냥 누른 것이 우선)
-        if (!opts.shelfOnly && taskVoca && !vocaHwRec && !IS_STAFF_VIEW) startVocaHwTest();   // [135차수 h] 마스터(원장)가 학생 화면을 볼 때도 숙제 TEST를 띄우지 않는다
+        if (!opts.shelfOnly && vocaHwDue) startVocaHwTest();   // [135차수 h] 마스터(원장)가 학생 화면을 볼 때도 숙제 TEST를 띄우지 않는다
         else setVocaOpenLast(!!opts.openLast);   // 홈 이어보기에서만. 단어 탭은 서랍부터.
       }
     }

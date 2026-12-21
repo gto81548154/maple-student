@@ -274,8 +274,11 @@ export default function App() {
   const { hasVocabWrong, startVocaHwTest, studentVideos, originalTask, vocaSource, taskVoca, vocaPassLabel, vocabWarn } = computeVocaView({ drawer:curriculum?.drawer, activeDate, customHolidays, makeups, progressTree, setVocaHwTask, stepGroups, student, studentId, videos, vocabWrongWords });
   // 진도, 홈, 단어 탭과 자동 시작에서 다른 범위의 도장을 완료로 보지 않는다.
   const vocaHwRec = (matchesVocaTask(dayRecord,taskVoca) || (taskVoca && matchesVocaTask(dayRecord,originalTask))) ? dayRecord : null;
+  // 선생님이 검사 완료한 줄은 앱 통과 기록을 만들지 않고 숙제 안내와 자동 시작에서만 제외한다.
+  const vocaHwDue = VOCA_TAB_ENABLED && !IS_STAFF_VIEW && !!taskVoca && !vocaHwRec &&
+    !(vocaSource && isCheckedView(vocaSource));
   const { activeSurveys, attNoticeAll, attWeek, calSub, examDdays, moreGroups, nearestExam, unansweredSurveys, wrongCount } = computeMoreView({pointsPeek, toeicOn, attStatus, curriculum, customHolidays, exams, hasVocabWrong, makeups, phonicsState, phonicsTasks, pinnedMessages, progressTree, roadmapSub: (() => { const rm = computeRoadmap({ curriculum, student, todos, progressTree }); return rm && rm.myStage ? `지금 ${rm.myStage}단계${rm.stageInfo?.range ? ` (${rm.stageInfo.range})` : ""} · 내가 어디까지 왔는지` : ""; })(), student, surveyResponses, surveys, todayStrForTab, vocabWarn, vocabWrongWords });
-  const { allTaskItems, goTab, picker, scrollToVideoCard, topTabOf, watchBySid } = makeTabNav({ confirmLeaveTab, headerRef, setPhonicsOpenTask, setSelectedVideoBook, setTab, setVideosFeaturedId, setVocaHwTask, setVocaExtraBook, setVocaOpenLast, setVocaOpenTask, startVocaHwTest, stepGroups, studentId, studentVideos, tab, taskVoca, toggleVideo, videoWatch, viewingVideo, vocaHwBusyRef, vocaHwRec });
+  const { allTaskItems, goTab, picker, scrollToVideoCard, topTabOf, watchBySid } = makeTabNav({ confirmLeaveTab, headerRef, setPhonicsOpenTask, setSelectedVideoBook, setTab, setVideosFeaturedId, setVocaHwTask, setVocaExtraBook, setVocaOpenLast, setVocaOpenTask, startVocaHwTest, stepGroups, studentId, studentVideos, tab, toggleVideo, videoWatch, viewingVideo, vocaHwBusyRef, vocaHwDue });
   goTabRef.current = goTab; pickerRef.current = picker;
   // [147차수] 첫 자료가 들어온 뒤 한 번만: 급한 것(오답 기한·설문·시험·새 공지·원장 카드)을 카드로 모아 띄운다
   if (!popupDoneRef.current) {
@@ -296,7 +299,7 @@ export default function App() {
   const topTabs = [
     { key: "home", label: "홈" },
     { key: "tasks", label: "숙제" },
-    ...(VOCA_TAB_ENABLED ? [{ key: "books", label: "교재", alert: !!(taskVoca && !vocaHwRec && !IS_STAFF_VIEW) }] : []),
+    ...(VOCA_TAB_ENABLED ? [{ key: "books", label: "교재", alert: vocaHwDue }] : []),
     { key: "videos", label: "강의" },
     { key: "more", label: "더보기" },
   ];
@@ -306,7 +309,7 @@ export default function App() {
   // [119차수] 탭별 그리기 함수(screens/…)에 넘겨줄 값 묶음. 그리기 함수는 여기서 필요한 것만 꺼내 쓴다.
   const notebookToken = params.get("t");
   const notebookAuth = !IS_STAFF_VIEW && notebookToken ? {student: String(studentId), token: notebookToken} : null;
-  const C = { drawer: Array.isArray(curriculum?.drawer) ? curriculum.drawer : [], notebookAuth, pointsPeek, activeDate, activeSurveys, allDates, allTaskItems, attLog, attNoticeAll, attStatus, attWeek, calSub, customHolidays, doneTasks, examDdays, examRanges, exams, getFailReason, goTab, hasVocabWrong, isCheckedView, isFailed, lastVideoSaveStatus, makeups, nearestExam, pct, pendingVideoCount, phonicsState, phonicsTasks, picker, pinnedMessages, progressTree, scrollToVideoCard, selectedVideoBook, setSelectedDate, setSelectedVideoBook, setVocaHwTask, setVocaOpenLast, setVocaOpenTask, stepGroups, student, studentId, studentVideos, taskVoca, todayStrForTab, todoRevealHeld, toggleVideo, totalTasks, unansweredSurveys, videos, videosFeaturedId, viewingVideo, vocaExtraBook, vocaHwBusyRef, vocaHwRec, vocaHwTask, vocaOpenLast, vocaOpenTask, vocaPassLabel, vocabWarn, watchBySid, wrongCount };
+  const C = { drawer: Array.isArray(curriculum?.drawer) ? curriculum.drawer : [], notebookAuth, pointsPeek, activeDate, activeSurveys, allDates, allTaskItems, attLog, attNoticeAll, attStatus, attWeek, calSub, customHolidays, doneTasks, examDdays, examRanges, exams, getFailReason, goTab, hasVocabWrong, isCheckedView, isFailed, lastVideoSaveStatus, makeups, nearestExam, pct, pendingVideoCount, phonicsState, phonicsTasks, picker, pinnedMessages, progressTree, scrollToVideoCard, selectedVideoBook, setSelectedDate, setSelectedVideoBook, setVocaHwTask, setVocaOpenLast, setVocaOpenTask, stepGroups, student, studentId, studentVideos, taskVoca, todayStrForTab, todoRevealHeld, toggleVideo, totalTasks, unansweredSurveys, videos, videosFeaturedId, viewingVideo, vocaExtraBook, vocaHwBusyRef, vocaHwDue, vocaHwRec, vocaHwTask, vocaOpenLast, vocaOpenTask, vocaPassLabel, vocabWarn, watchBySid, wrongCount };
   return (
     <div style={{ minHeight: "100vh", background: UI.bg, fontFamily: F, color: UI.text }}>
       {/* [103차수] 카카오톡 안에서 열었을 때만 "브라우저로 열기" 띠. 홈 화면 추가·알림 안내는 더보기 → 앱 설정으로 이사(원장 결정 09-08) */}
