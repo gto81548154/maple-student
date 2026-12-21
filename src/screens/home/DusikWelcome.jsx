@@ -4,14 +4,15 @@ import "./DusikWelcome.css";
 const reactionRows = ["tilt", "paws", "hop"];
 const moments = ["wave", ...reactionRows, "cheer"];
 
-export function DusikWelcome({ studentId, noticeCount, unansweredCount, onOpen }) {
-  const storageKey = `maple.dusik.dismissed.${studentId}`;
-  const [dismissed, setDismissed] = useState(() => {
-    try { return sessionStorage.getItem(storageKey) === "1"; }
-    catch { return false; }
-  });
+export function DusikWelcome({ studentName, noticeCount, unansweredCount, onOpen }) {
+  const name=String(studentName||"").trim();
+  const given=/^[가-힣]{3}$/.test(name) ? name.slice(1) : "";
+  const hi=given ? given+((given.charCodeAt(1)-0xac00)%28 ? "아, " : "야, ") : "";
+  const target=noticeCount || !unansweredCount ? "notices" : "surveys";
+  const message=noticeCount ? "공지가 "+noticeCount+"개 있어!" :
+    unansweredCount ? "설문이 "+unansweredCount+"개 있어!" : "학원 소식 보러 갈까?";
   const pet = useRef(null);
-  const [frame, setFrame] = useState(0);
+  const [frame, setFrame] = useState(19);
   const [tapCount, setTapCount] = useState(0);
   const [moment, setMoment] = useState("wave");
   const reactionRow = reactionRows.indexOf(moment);
@@ -21,9 +22,8 @@ export function DusikWelcome({ studentId, noticeCount, unansweredCount, onOpen }
   }
 
   useEffect(() => {
-    if (dismissed) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const rest = () => setFrame(0);
+    const rest = () => setFrame(19);
     function look(event) {
       if (motion.matches || event.pointerType !== "mouse" || !pet.current) return;
       const box = pet.current.getBoundingClientRect();
@@ -40,39 +40,38 @@ export function DusikWelcome({ studentId, noticeCount, unansweredCount, onOpen }
       document.documentElement.removeEventListener("pointerleave", rest);
       window.removeEventListener("blur", rest);
     };
-  }, [dismissed]);
-
-  function dismiss() {
-    setDismissed(true);
-    try { sessionStorage.setItem(storageKey, "1"); }
-    catch { /* The card can still be dismissed when storage is unavailable. */ }
-  }
-
-  if (dismissed) return null;
+  }, []);
 
   return (
-    <section className="dusik-welcome" aria-label="두식이의 인사">
-      <div className="dusik-copy" role="status" aria-live="polite" aria-atomic="true">
-        <strong>{unansweredCount ? `응답할 설문이 ${unansweredCount}개 있어!` : "학원 소식 보러 갈까?"}</strong>
-        <span>{noticeCount ? `선생님이 올린 공지가 ${noticeCount}개 있어.` : "성적장학금 신청 방법도 볼 수 있어."}</span>
+    <section className="dusik-welcome" aria-label="두식이와 학원 소식">
+      <div className="dusik-line">
+        <button className="dusik-pet" type="button" ref={pet}
+          aria-label="두식이와 인사하기" title="두식이와 인사하기" onClick={greet}>
+          <span key={tapCount} className="dusik-sprite" data-moment={moment} aria-hidden="true"
+            onAnimationEnd={() => setMoment("rest")}
+            style={{
+              backgroundPositionX: `${frame * 5}%`,
+              backgroundPositionY: reactionRow >= 0 ? `${reactionRow * 50}%` : "0%",
+            }} />
+          <i aria-hidden="true"/><i aria-hidden="true"/>
+        </button>
+        <button type="button" className="dusik-copy" onClick={()=>onOpen(target)}>
+          <span>
+            <span className="dusik-label">
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round"><path d="M4 7h6l10-4v16l-10-4H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM6 15l2 6h4l-2-6V7"/></svg>
+              학원 소식
+            </span>
+            <strong>{hi}{message}</strong>
+          </span>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="m9 5 7 7-7 7"/></svg>
+        </button>
       </div>
-      <button className="dusik-pet" type="button" ref={pet}
-        aria-label="두식이와 인사하기" title="두식이와 인사하기" onClick={greet}>
-        <span key={tapCount} className="dusik-sprite" data-moment={moment} aria-hidden="true"
-          onAnimationEnd={() => setMoment("rest")}
-          style={{
-            backgroundPositionX: `${frame * 5}%`,
-            backgroundPositionY: reactionRow >= 0 ? `${reactionRow * 50}%` : "0%",
-          }} />
-      </button>
       <div className="dusik-links" role="group" aria-label="학원 소식 바로가기">
         <button type="button" onClick={() => onOpen("notices")}>공지사항</button>
-        <button type="button" onClick={() => onOpen("surveys")}>설문조사</button>
+        <button type="button" onClick={() => onOpen("surveys")}>설문조사{unansweredCount>0 && <em aria-label={"미응답 "+unansweredCount+"개"}>{unansweredCount>9?"9+":unansweredCount}</em>}</button>
         <button type="button" onClick={() => onOpen("reward")}>성적장학금</button>
         <button type="button" onClick={() => onOpen("referral")}>친구소개</button>
       </div>
-      <button className="dusik-close" type="button" aria-label="두식이 인사 닫기"
-        onClick={dismiss}>×</button>
     </section>
   );
 }

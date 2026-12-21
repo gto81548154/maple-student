@@ -3,11 +3,10 @@ import { IS_STAFF_VIEW, IS_TEACHER_MODE } from "../../core/auth.jsx";
 import { VOCA_TAB_ENABLED } from "../../core/config.jsx";
 import { attTag, fmtAttDayParen } from "../../domain/attendance.jsx";
 import { fmtPhonicsDueShort, pendingPhonicsTasks, phonicsRemaining } from "../../domain/phonics.jsx";
-import { fmtDateKR, fmtTime, isToday } from "../../domain/time.jsx";
+import { fmtDateKR, isToday } from "../../domain/time.jsx";
 import { stripBox } from "../../domain/todo.jsx";
 import { TASK_VIDEO_DONE_PCT, watchPctOf } from "../../domain/videoMatch.jsx";
 import { VOCA_UNIT_WORDS, fmtLecRange, studentShelf, vocaFullLabel, vocaShortLabel } from "../../domain/voca.jsx";
-import { UI, TAP } from "../../theme/tokens.jsx";
 import { StudentMonthCalendar } from "../calendar/StudentMonthCalendar.jsx";
 import { WordSearch } from "./WordSearch.jsx";
 import { DusikWelcome } from "./DusikWelcome.jsx";
@@ -18,6 +17,8 @@ import { planHome, practiceList, reviewBooks } from "./homePlan.mjs";
 import "./home.css";
 
 const paths = {
+  list:"M9 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zm-1 11 3 3 5-6",
+  clock:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
   search:"M18 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M16 16l5 5",
   calendar:"M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M7 3v5m10-5v5M3 11h18M8 15h2m4 0h2",
   arrow:"m9 6 6 6-6 6", chart:"M4 20h16M6 16v-4m6 4V5m6 11V9",
@@ -68,7 +69,7 @@ function StudentHome({C}) {
   const paper = stepGroups.find(s=>s.key==="step1")?.items || [];
   const videos = studentVideos.length ? videoTasks(picker,watchBySid) : [];
   const phonics = IS_STAFF_VIEW ? [] : pendingPhonicsTasks(phonicsTasks,todayStrForTab);
-  const {tasks, done, pending, countable} = planHome({
+  const {tasks} = planHome({
     paper, checked:isCheckedView, failed:isFailed, vocab:vocaHwDue, vocaSource:C.vocaSource, videos, phonics, today, review:hasVocabWrong
   });
   const registered = paper.length || (VOCA_TAB_ENABLED && taskVoca) || videos.length;
@@ -125,17 +126,19 @@ function StudentHome({C}) {
         return <Row title={title+" 다시 하기"} detail={[detail,getFailReason?.(item)].filter(Boolean).join(" · ")}
           stamp="재시" onClick={toTasks}/>;
       }
-      default: return <Row {...studyText(item)} stamp="검사 전" onClick={toTasks}/>;
+      default: return <Row {...studyText(item)} onClick={toTasks}/>;
     }
   }
 
   return <div className="mh-home">
-    <div className="mh-quick">
+    <div className="mh-quick" role="group" aria-label="바로가기">
+      {books.length>0 && <button type="button" className="mh-review" aria-label="마더텅 틀린 문제 다시 보기" onClick={()=>open({kind:"mother"})}>
+        <Icon name="chart"/>마더텅 오답
+      </button>}
       <button type="button" aria-expanded={search} aria-controls="mh-word-search" onClick={toggleSearch}>
         <Icon name="search"/>{search?"단어 검색 중":"단어 찾기"}
       </button>
       {C.tabletLink}
-      <button type="button" onClick={jumpToCalendar}><Icon name="calendar"/>수업 달력</button>
     </div>
     <div id="mh-word-search" ref={searchBox} hidden={!search}>
       {search && <WordSearch {...{drawer,student,studentId,goTab,studentVideos}}
@@ -143,35 +146,25 @@ function StudentHome({C}) {
     </div>
     <div className="mh-date">
       <span>{fmtDateKR(allDates.length?activeDate:todayStrForTab)}{!today && " · "+dateKind+" 숙제"}</span>
-      <button type="button" onClick={toTasks}>숙제 전체<Icon/></button>
+      <button type="button" className="mh-calendar-jump" onClick={jumpToCalendar}><span><Icon name="calendar"/>수업 달력</span></button>
     </div>
     <div className="mh-title">
       <h2>{tasks.length ? <>{today?"오늘":"이날"} 할 일 <em>{tasks.length}개</em></> :
         registered ? (today?"오늘":"이날")+" 할 일을 마쳤어요" : "등록된 할 일이 없어요"}</h2>
-      {pending>0 && <button type="button" onClick={()=>open({kind:"pending"})}>검사 전 {pending}개 포함<Icon/></button>}
     </div>
     {tasks.length>0 && <ol className="mh-flow" data-testid="home-plan">
       {tasks.map((task,i)=><li key={task.kind+":"+i} data-kind={task.kind}>
         <span className="mh-step" aria-hidden="true">{i+1}</span>{taskRow(task)}
       </li>)}
     </ol>}
-    {done.length>0 && <details className="mh-completed" key={activeDate}>
-      <summary>검사 완료 {done.length}/{countable}개</summary>
-      {done.map((item,i)=><Row key={item.key||i} {...studyText(item)} onClick={toTasks}/>)}
-    </details>}
+    <button type="button" className="mh-todo" onClick={toTasks}>
+      <Icon name="list"/>{allDates.length ? (today?"오늘의 ":fmtDateKR(activeDate)+" "):""}투두리스트 보기<Icon/>
+    </button>
     {!today && (hasVocabWrong || phonics.length>0) && <>
       <h3>오늘 따로 할 공부</h3>{hasVocabWrong && wrongRow}{phonics.map(phonicsRow)}
     </>}
-    {books.length>0 && <>
-      <h3>더 공부하고 싶다면<small>선택 학습</small></h3>
-      <button type="button" className="mh-mother" onClick={()=>open({kind:"mother"})}>
-        <span><Icon name="chart"/></span><span><b>마더텅 틀린 문제 다시 보기</b>
-          <small>최근 3개 회차 · 다시 풀 번호 확인</small></span><Icon/>
-      </button>
-    </>}
     <div ref={calendar} tabIndex={-1} className="mh-cal">
-      <HomeNextClassCard attNoticeAll={attNoticeAll} calSub={calSub} cardStyle={{background:UI.card,borderRadius:22,overflow:"hidden"}}
-        titleColor="#5B3FB8" {...{student,makeups,customHolidays,exams,attLog,attStatus}}/>
+      <HomeNextClassCard {...{attNoticeAll,calSub,student,makeups,customHolidays,exams,attLog,attStatus}}/>
     </div>
     <HomeNews C={C}/>
     <div className="mh-links">
@@ -180,21 +173,16 @@ function StudentHome({C}) {
         detail={vocaHwDue ? range+" · 아직 안 봄" : vocaHwRec && !IS_TEACHER_MODE ? vocaPassLabel+" ✓ · "+lastVoca(C) :
           taskVoca && IS_STAFF_VIEW ? range+" · 확인은 원장앱에서" : lastVoca(C)}/>}
       {videos.filter(v=>v.complete).map(videoRow)}
-      {studentVideos.length ? <Row title={picker.main?.kind==="resume"?"보던 강의":"강의 목록"}
+      {studentVideos.length>0 && <Row title={picker.main?.kind==="resume"?"보던 강의":"강의 목록"}
         detail={picker.main?.kind==="resume"?picker.main.video.title:`강의 ${studentVideos.length}개`}
-        onClick={()=>openVideo(picker.main?.kind==="resume"?picker.main.video:null)}/> : <p>등록된 강의가 없어요.</p>}
+        onClick={()=>openVideo(picker.main?.kind==="resume"?picker.main.video:null)}/>}
     </div>
-    {!IS_STAFF_VIEW && <DusikWelcome studentId={studentId} noticeCount={pinnedMessages.length}
+    {!IS_STAFF_VIEW && <DusikWelcome studentName={student.name} noticeCount={pinnedMessages.length}
       unansweredCount={unansweredSurveys.length} onOpen={goTab}/>}
     <button type="button" className="mh-top" onClick={()=>window.scrollTo(0,0)}>↑ 할 일로 돌아가기</button>
-    {panel && <HomeDialog close={close} title={panel.kind==="pending"?"검사 전 숙제":panel.kind==="practice"?"오답 단어 연습":"마더텅 틀린 문제 다시 보기"}>
+    {panel && <HomeDialog close={close} title={panel.kind==="practice"?"오답 단어 연습":"마더텅 틀린 문제 다시 보기"}>
       {panel.kind==="practice" && <HomePractice words={panel.words} openTest={openTest}/>}
       {panel.kind==="mother" && <HomeMother studentId={studentId} books={books}/>}
-      {panel.kind==="pending" && <>
-        <p>검사 전 숙제도 할 일에 포함돼요. 이미 끝냈다면 수업에 책을 가져오세요.</p>
-        {tasks.filter(t=>t.kind==="paper").map(({item},i)=><Row key={i} {...studyText(item)} onClick={toTasks}/>)}
-        <button className="mh-primary" onClick={toTasks}>숙제 전체 보기</button>
-      </>}
     </HomeDialog>}
   </div>;
 }
@@ -221,38 +209,31 @@ function HomeNews({C}){
   </div></>;
 }
 
-// ─── [141차수] 홈 ⑤ 카드 [다음 수업 안내] ───
-//   윗줄 글(오늘 n시까지 등원입니다 / 다음 수업 · …)은 전과 같고, 그 아래에 수업 일정 화면과 같은 한 달 달력(StudentMonthCalendar)을 넣었다.
-//   "수업 일정 ›" 글자는 뺐다(달력이 바로 보이므로). 날짜를 누르면 그 날 정보가 카드 안 아래에 뜬다.
-//   [접기 ▲ / 펼치기 ▼]: 접으면 오늘이 든 주 + 다음 주(2주)만, 펼치면 한 달 전부. 처음은 펼침. 폰에 기억(localStorage "home_cal_fold" = "1"이면 접힘).
-const HOME_CAL_FOLD_KEY = "home_cal_fold";
-function HomeNextClassCard({ attNoticeAll, calSub, cardStyle, titleColor, student, makeups, customHolidays, exams, attLog, attStatus }) {
-  const [folded, setFolded] = useState(() => { try { return localStorage.getItem(HOME_CAL_FOLD_KEY) === "1"; } catch (e) { return false; } });
-  const toggleFold = () => setFolded((f) => { const next = !f; try { localStorage.setItem(HOME_CAL_FOLD_KEY, next ? "1" : "0"); } catch (e) {} return next; });
-  return (
-    <div style={{ ...cardStyle, padding: "16px 18px 0" }}>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 12.5, fontWeight: 800, color: titleColor }}>다음 수업 안내</div>
-        <div style={{ fontSize: 16, fontWeight: 800, color: UI.text, marginTop: 3, lineHeight: 1.35, wordBreak: "keep-all" }}>
-          {attNoticeAll.today
-            ? `오늘 ${fmtTime(attNoticeAll.today.time)}까지 등원입니다${attTag(attNoticeAll.today)}`
-            : attNoticeAll.next
-              ? `다음 수업은 ${fmtAttDayParen(attNoticeAll.next.dateObj)} ${fmtTime(attNoticeAll.next.time)}입니다${attTag(attNoticeAll.next)}`
-              : calSub}
-        </div>
-        {attNoticeAll.today && attNoticeAll.next && (
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: UI.sub, marginTop: 2 }}>
-            다음 수업 · {fmtAttDayParen(attNoticeAll.next.dateObj)} {fmtTime(attNoticeAll.next.time)}{attTag(attNoticeAll.next)}
-          </div>
-        )}
-      </div>
-      <div data-testid="home-month-calendar" data-folded={folded ? "1" : "0"} style={{ marginTop: 14 }}>
-        <StudentMonthCalendar student={student} makeups={makeups} customHolidays={customHolidays} exams={exams} attLog={attLog} attStatus={attStatus} frame="plain" folded={folded} />
-      </div>
-      <button type="button" onClick={toggleFold} aria-expanded={!folded} data-testid="home-cal-fold"
-        style={{ display: "block", width: "calc(100% + 36px)", margin: "12px -18px 0", minHeight: TAP, border: "none", borderTop: `1px solid ${UI.bg}`, background: "transparent", color: UI.sub, fontSize: 13.5, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
-        {folded ? "펼치기 ▼" : "접기 ▲"}
-      </button>
+// ④ 시간표는 원장앱 수업 변경과 같이 1~9시를 오후로 표시한다. 단어 마감 판정은 바꾸지 않는다.
+function arrivalTime(value){
+  const m=String(value || "").trim().match(/^(\d{1,2}):(\d{1,2})(?::\d{2})?$/);
+  if(!m || +m[1]>23 || +m[2]>59) return String(value || "").trim();
+  const h=Number(m[1]);
+  const hour=h>=1 && h<=9 ? h+12 : h;
+  return (hour<12?"오전 ":"오후 ")+(hour%12||12)+":"+m[2].padStart(2,"0");
+}
+
+function HomeNextClassCard({ attNoticeAll, calSub, student, makeups, customHolidays, exams, attLog, attStatus }) {
+  const {today, next}=attNoticeAll;
+  const [expanded,setExpanded]=useState(false);
+  const nextText=next && [fmtAttDayParen(next.dateObj),arrivalTime(next.time)].filter(Boolean).join(" ")+attTag(next);
+  const time=today && arrivalTime(today.time);
+  return <div className="mh-schedule">
+    <div className="mh-arrival">
+      <strong><Icon name="clock"/><span>{today ? "오늘 "+(time?time+"까지 ":"")+"등원"+attTag(today)
+        : next ? "다음 수업 "+nextText : calSub}</span></strong>
+      {today && next && <button type="button" aria-expanded={expanded} aria-controls="mh-following"
+        onClick={()=>setExpanded(v=>!v)}>다음 수업<Icon/></button>}
     </div>
-  );
+    {today && next && <p id="mh-following" hidden={!expanded}>{nextText}</p>}
+    <div data-testid="home-month-calendar" data-folded="0">
+      <StudentMonthCalendar student={student} makeups={makeups} customHolidays={customHolidays}
+        exams={exams} attLog={attLog} attStatus={attStatus} frame="plain" folded={false}/>
+    </div>
+  </div>;
 }

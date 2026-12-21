@@ -4,11 +4,8 @@ import { TrackedYoutubePlayer } from "../video/TrackedYoutubePlayer.jsx";
 import { TAP, UI } from "../../theme/tokens.jsx";
 
 // ─── HomeworkItem: 숙제 항목 한 줄 (영상 매칭 + 인라인 플레이어 + 폴백) ───
-// [105차수 09-08 디자인 개편] 시안 images/02-homework.png — 체크박스 모양 대신 오른쪽 상태 배지(확인 완료 / 확인 전 / 재시).
-//   · 원문은 그대로. "->" / "→" 뒤는 예전처럼 설명 배지(단추 아님 — 계획서 3·7절).
-//   · 통과 도장은 "확인 완료" 배지 + 작은 "통과 M/D"로 정돈(뜻·날짜 유지). 재시는 배지 + 사유 줄.
-//   · 강의는 실제 매칭(matchVideosForTask)된 것에만 "연결 강의 보기" 단추 — 여러 개면 전부. "다른 강의 보기" 폴백·인라인 플레이어는 그대로.
-export function HomeworkItem({ item, stampDate, isLast, isCheckedFn, isFailedFn, getFailReasonFn, studentVideos, viewingVideo, toggleVideo }) {
+// [224차수] 선생님 확인과 재시 사유, 연결 강의와 대체 강의는 같은 항목에 유지한다.
+export function HomeworkItem({ item, stampDate, paperTest, isCheckedFn, isFailedFn, getFailReasonFn, studentVideos, viewingVideo, toggleVideo }) {
   const [showAll, setShowAll] = useState(false);
   const done = isCheckedFn(item);
   const fail = isFailedFn ? isFailedFn(item) : false;
@@ -32,8 +29,8 @@ export function HomeworkItem({ item, stampDate, isLast, isCheckedFn, isFailedFn,
   const mainText = hasBadge ? arrowSplit[0].trim() : item.text;
   const badgeText = hasBadge ? arrowSplit.slice(1).join(" → ").trim() : "";
 
-  const st = fail ? "fail" : done ? "done" : "none";
-  const chip = st === "done" ? { bg: UI.okBg, fg: UI.okFg, t: "검사 완료" } : st === "fail" ? { bg: UI.warnBg, fg: UI.warnFg, t: "재시" } : { bg: "#EEF1F5", fg: "#556072", t: "검사 전" };
+  const state = fail ? "retry" : done ? "checked" : "waiting";
+  const status = fail ? "재시" : done ? "확인 완료 "+stampDate : "체크 전";
   // [135차수 c] 같은 이름표가 둘 이상이면 "(1)·(2)"를 붙여 구별한다
   const labelOf = (() => {
     const seenId = new Set(); const all = [...matched, ...bookCandidates].filter((v) => !seenId.has(v.id) && seenId.add(v.id));   // 같은 강의가 두 목록에 다 있으니 id 로 한 번만
@@ -62,11 +59,11 @@ export function HomeworkItem({ item, stampDate, isLast, isCheckedFn, isFailedFn,
   };
 
   return (
-    <div style={{ borderBottom: !isLast ? "1px solid #EEF1F5" : "none", background: "#fff" }}>
-      {/* [136차수] 아래에 "다른 강의 보기"(높이 44)가 붙는 줄은 아래 여백을 줄인다 — 강의 단추와 그 글 사이가 한 줄쯤 떠 보였음 */}
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: showFallback && hasMatch ? "13px 14px 3px" : "13px 14px" }}>
+    <div className="td-item" data-state={state}>
+      <div className="td-line">
+        <span className="td-mark" role="img" aria-label={status} title={status}>{fail?"!":done?"✓":""}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 15.5, fontWeight: 700, lineHeight: 1.45, color: st === "done" ? "#5A6478" : UI.text, wordBreak: "break-word" }}>{mainText}</div>
+          <div className="td-text">{mainText}</div>
           {badgeText && <span style={{ display: "inline-block", marginTop: 5, background: UI.blueBg, color: UI.blue, fontSize: 11.5, padding: "3px 9px", borderRadius: 8, fontWeight: 700 }}>{badgeText}</span>}
           {/* 미완료 사유 (fail이고 사유가 있을 때만) */}
           {fail && failReason && <div style={{ marginTop: 4, fontSize: 12.5, color: "#b3564c", lineHeight: 1.4 }}>{failReason}</div>}
@@ -77,11 +74,7 @@ export function HomeworkItem({ item, stampDate, isLast, isCheckedFn, isFailedFn,
             </div>
           )}
         </div>
-        <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 3 }}>
-          <span style={{ fontSize: 12, fontWeight: 800, padding: "5px 9px", borderRadius: 8, background: chip.bg, color: chip.fg, whiteSpace: "nowrap" }}>{chip.t}</span>
-          {/* [도장] 조교가 원장앱에서 체크 완료한 항목 = "통과" 도장(날짜) — 학생은 직접 체크 불가, 도장은 조교 서명 */}
-          {done && stampDate && <span aria-label={`통과 ${stampDate}`} style={{ fontSize: 11, fontWeight: 800, color: UI.okFg, letterSpacing: 0.3 }}>통과 {stampDate}</span>}
-        </div>
+        {fail ? <small>재시</small> : paperTest ? <small>종이 시험</small> : null}
       </div>
 
       {/* 폴백 안내/버튼: 매칭이 있어도 작은 링크로 항상 노출 (숫자 잘못 입력 안전망) */}

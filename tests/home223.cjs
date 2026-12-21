@@ -34,7 +34,7 @@ function fixture(mode){
 const save=async(p,name)=>{
   if(!shots)return;
   await p.mouse.move(1,1);
-  const rect=await p.locator(".mh-flow, .mh-completed[open]").last().boundingBox();
+  const rect=await p.locator(".mh-flow, .mh-todo").last().boundingBox();
   const width=p.viewportSize().width;
   await p.screenshot({path:path.join(shots,name+".png"),clip:{x:0,y:0,width,height:Math.ceil(rect.y+rect.height+12)}});
 };
@@ -50,6 +50,12 @@ async function checkPaperOnly(p,mode,payloads){
   assert.equal(await tasks.count(),0);
   assert.equal(await p.locator(".mh-completed").count(),0);
   assert.equal(await p.locator(".mh-title h2").innerText(),"등록된 할 일이 없어요");
+  await p.locator(".mh-todo").click();
+  const paper=p.locator("#step-body-step2 .td-item");
+  assert.match(await paper.innerText(),/DAY 2/);
+  assert.match(await paper.innerText(),/종이 시험/);
+  assert.equal(await paper.getAttribute("data-state"),mode==="paperChecked"?"checked":"waiting");
+  await p.getByRole("tab",{name:"홈"}).click();
   if(mode==="paperChecked")return;
   await p.setViewportSize({width:430,height:890});
   if(shots && mode==="paper")await p.screenshot({path:path.join(shots,"paper-home.png")});
@@ -71,10 +77,12 @@ async function checkPaperOnly(p,mode,payloads){
 }
 async function checkTeacherDone(p,mode,payloads){
   const title=await p.locator(".mh-title h2").innerText();
-  const done=p.locator(".mh-completed");
-  await done.locator("summary").click();
-  assert.equal(await done.locator(".mh-row").count(),1);
+  await p.locator(".mh-todo").click();
+  const done=p.locator("#step-body-step1 .td-item[data-state=checked]");
+  assert.equal(await done.count(),1);
   assert.match(await done.innerText(),mode==="manualSchool"?/5~6과/:/하이스트 DAY 1/);
+  assert.equal(await p.locator("#step-body-step1 .td-item").count(),mode==="manualOther"?2:1);
+  await p.getByRole("tab",{name:"홈"}).click();
   const link=p.locator(".mh-links .mh-row").filter({hasText:"단어 공부"});
   assert.doesNotMatch(await link.innerText(),/아직 안 봄|숙제 통과/);
   if(mode==="manualOther"){
@@ -84,7 +92,7 @@ async function checkTeacherDone(p,mode,payloads){
     return;
   }
   assert.equal(title,"오늘 할 일을 마쳤어요");
-  assert.equal(await done.locator("summary").innerText(),"검사 완료 1/1개");
+  assert.equal(await p.locator(".mh-flow").count(),0);
   if(mode==="manual"){
     await save(p,"manual-completed");
     await link.click();
@@ -161,7 +169,9 @@ async function verify(browser,mode,build,old=false){
     assert.match(await row.innerText(),/하이스트 DAY 1/);
     if(mode==="cleared"||mode==="otherDone"){
       assert.equal(await role.count(),1);
-      assert.equal(await p.locator(".mh-completed").count(),mode==="cleared"?0:1);
+      await p.locator(".mh-todo").click();
+      assert.equal(await p.locator("#step-body-step1 [data-state=checked]").count(),mode==="cleared"?0:1);
+      await p.getByRole("tab",{name:"홈"}).click();
       assert.equal(await p.locator(".mh-title h2").innerText(),"오늘 할 일 1개");
       return;
     }

@@ -131,15 +131,20 @@ export default function App() {
   const sameRouteRef = useRef(null);
   const cameFromRef = useRef(null);   // 지금 화면에 "어느 화면에서 왔는지"(‹ 더보기 가 뒤로가기로 돌아갈지 정할 때)
   const { go: pushTabRoute, stay: stayTabRoute } = useBackNav({ enabled: routeOn, ids: STUDENT_ROUTE_IDS, currentRef: tabRef, canLeaveRef: confirmLeaveRef, applyRef: applyRouteRef, sameRef: sameRouteRef });
+  // 지난 투두를 둘러본 뒤 홈으로 돌아오면 현재 공개된 수업일을 보여 준다. 기기 뒤로가기도 동일하다.
+  const showTab = (key) => {
+    if (key === "home") setSelectedDate(null);
+    setTabInternal(key);
+  };
   applyRouteRef.current = (target, st) => {
-    cameFromRef.current = null; setTabInternal(target); requestAnimationFrame(scrollStudentTop);
+    cameFromRef.current = null; showTab(target); requestAnimationFrame(scrollStudentTop);
     // [152차수] 뒤로·앞으로 가기로 파닉스 칸에 오면 그 칸의 숙제(pt)를 같이 연다(없으면 목록)
     if (target === "phonics") setPhonicsOpenTask(st && st.pt ? String(st.pt) : null);
   };
   // 뒤로가기·새로고침으로 강의 탭에 오면 goTab 을 안 거치므로 대표 강의가 비어 있다 → 그때의 시작 강의(picker)로 채운다
   const pickerRef = useRef(null);
   useEffect(() => { if (tab === "videos" && videosFeaturedId == null && pickerRef.current && pickerRef.current.main) setVideosFeaturedId(pickerRef.current.main.video.id); }, [tab]);
-  const setTab = (k, extra) => { cameFromRef.current = tabRef.current; pushTabRoute(k, extra); setTabInternal(k); };
+  const setTab = (k, extra) => { cameFromRef.current = tabRef.current; pushTabRoute(k, extra); showTab(k); };
   const openListen = (examId) => {
     stayTabRoute("mock", { listenFrom: examId });
     setTab("listen", { e: examId });
@@ -296,6 +301,7 @@ export default function App() {
     if (card.tab && STUDENT_ROUTE_IDS.includes(card.tab)) goTab(card.tab);
   };
   // 교재 탭에 숙제 알림을 유지하고 홈의 단어 바로가기는 종전 경로를 쓴다.
+  const homeStyle = tab === "home" || tab === "tasks";
   const topTabs = [
     { key: "home", label: "홈" },
     { key: "tasks", label: "숙제" },
@@ -355,7 +361,7 @@ export default function App() {
         </div>
       )}
       {/* [103차수] 작은 머리글 — 아바타·시험 D-Day·시험 범위·고정 공지는 더보기(시험 정보 / 공지·설문)로 이사(계획서 4절) */}
-      <StudentHeader home={tab === "home"} chatEntry={tab === "home" && chatAllowed && <ChatEntry compact count={chatCount} onClick={() => goTab("chat")} />} innerRef={headerRef} student={student} attToken={attToken} onQr={() => setShowAttQr(true)}
+      <StudentHeader home={homeStyle} chatEntry={homeStyle && chatAllowed && <ChatEntry compact count={chatCount} onClick={() => goTab("chat")} />} innerRef={headerRef} student={student} attToken={attToken} onQr={() => setShowAttQr(true)}
         refreshing={refreshing} onRefresh={() => { try { window.dispatchEvent(new Event("maple:check-update")); } catch (e) {} loadData({ manual: true }); }} lastLoadedAt={lastLoadedAt} syncSource={syncSource}
         updateReady={showUpdate && (swUpdate.state === "found" || swUpdate.state === "swapped")} onUpdate={applyAppUpdate} />
 
@@ -413,7 +419,7 @@ export default function App() {
       <StudentTabBar tabs={topTabs} activeKey={tab==="voca"?"books":topTabOf(tab)} onPick={(k) => goTab(k)} />
 
       {/* [141차수] 본문 아래 여백 = 원래 100px + 아래 탭 줄 높이 + 아이폰 홈바 여백 — 맨 아래 내용이 탭 줄에 가리지 않게 */}
-      <div style={{ padding: tab === "home" ? "0 16px 16px" : "16px 16px", paddingBottom: `calc(${100 + TAB_BAR_H}px + env(safe-area-inset-bottom))` }}>
+      <div style={{ paddingTop: homeStyle ? 0 : 16, paddingLeft: 16, paddingRight: 16, paddingBottom: `calc(${100 + TAB_BAR_H}px + env(safe-area-inset-bottom))` }}>
         <div style={{ maxWidth: MAX_W, margin: "0 auto" }}>
         {/* 221차수 · 태블릿 연결은 기존 본인 휴대폰 조건을 유지한다. */}
         {tab === "home" && renderHomeTab({ ...C, vocabWrongWords, vocaSource,

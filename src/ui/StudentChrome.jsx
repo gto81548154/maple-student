@@ -88,9 +88,10 @@ function TabIcon({name}) {
 }
 
 export function StudentTabBar({ tabs, activeKey, onPick }) {
+  const showIcons=activeKey==="home" || activeKey==="tasks";
   return (
     <div style={{ background: "#fff", borderTop: `1px solid ${UI.line}`, position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 10, paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <div className={activeKey==="home"?"mh-tabs":undefined} role="tablist" aria-label="메뉴" style={{ maxWidth: MAX_W, margin: "0 auto", display: "flex", height: TAB_BAR_H, boxSizing: "border-box" }}>
+      <div className={showIcons?"mh-tabs":undefined} role="tablist" aria-label="메뉴" style={{ maxWidth: MAX_W, margin: "0 auto", display: "flex", height: TAB_BAR_H, boxSizing: "border-box" }}>
         {tabs.map((t) => {
           const on = activeKey === t.key;
           return (
@@ -105,7 +106,7 @@ export function StudentTabBar({ tabs, activeKey, onPick }) {
                 display: "inline-flex", alignItems: "center", justifyContent: "center",
               }}>
               <span style={{ position: "relative", display: "inline-block" }}>
-                {activeKey==="home" && <TabIcon name={t.key}/>}
+                {showIcons && <TabIcon name={t.key}/>}
                 {t.label}
                 {t.alert && (
                   <span aria-label="할 일 있음" style={{ position: "absolute", top: -3, right: -9, width: 8, height: 8, borderRadius: "50%", background: UI.warnFg }} />
