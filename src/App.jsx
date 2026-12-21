@@ -271,7 +271,7 @@ export default function App() {
 
   if (!student) return null;
   const { activeDate, allDates, doneTasks, getFailReason, isCheckedView, isFailed, pct, pinnedMessages, stepGroups, todayStrForTab, todoRevealHeld, totalTasks } = computeTodoView({ checklistData, records, selectedDate, studentId, todos, progressTree, vocaHwRec:dayRecord });
-  const { hasVocabWrong, startVocaHwTest, studentVideos, originalTask, taskVoca, vocaPassLabel, vocabWarn } = computeVocaView({ drawer:curriculum?.drawer, activeDate, customHolidays, makeups, progressTree, setVocaHwTask, stepGroups, student, studentId, videos, vocabWrongWords });
+  const { hasVocabWrong, startVocaHwTest, studentVideos, originalTask, vocaSource, taskVoca, vocaPassLabel, vocabWarn } = computeVocaView({ drawer:curriculum?.drawer, activeDate, customHolidays, makeups, progressTree, setVocaHwTask, stepGroups, student, studentId, videos, vocabWrongWords });
   // 진도, 홈, 단어 탭과 자동 시작에서 다른 범위의 도장을 완료로 보지 않는다.
   const vocaHwRec = (matchesVocaTask(dayRecord,taskVoca) || (taskVoca && matchesVocaTask(dayRecord,originalTask))) ? dayRecord : null;
   const { activeSurveys, attNoticeAll, attWeek, calSub, examDdays, moreGroups, nearestExam, unansweredSurveys, wrongCount } = computeMoreView({pointsPeek, toeicOn, attStatus, curriculum, customHolidays, exams, hasVocabWrong, makeups, phonicsState, phonicsTasks, pinnedMessages, progressTree, roadmapSub: (() => { const rm = computeRoadmap({ curriculum, student, todos, progressTree }); return rm && rm.myStage ? `지금 ${rm.myStage}단계${rm.stageInfo?.range ? ` (${rm.stageInfo.range})` : ""} · 내가 어디까지 왔는지` : ""; })(), student, surveyResponses, surveys, todayStrForTab, vocabWarn, vocabWrongWords });
@@ -413,7 +413,7 @@ export default function App() {
       <div style={{ padding: tab === "home" ? "0 16px 16px" : "16px 16px", paddingBottom: `calc(${100 + TAB_BAR_H}px + env(safe-area-inset-bottom))` }}>
         <div style={{ maxWidth: MAX_W, margin: "0 auto" }}>
         {/* 221차수 · 태블릿 연결은 기존 본인 휴대폰 조건을 유지한다. */}
-        {tab === "home" && renderHomeTab({ ...C, vocabWrongWords,
+        {tab === "home" && renderHomeTab({ ...C, vocabWrongWords, vocaSource,
           tabletLink: !isTablet() && !IS_STAFF_VIEW && student && attToken && String(student.id) === studentId && <TabletLink compact key={studentId} id={studentId} token={attToken} />
         })}
         {tab === "chat" && <RoomBoundary><Suspense fallback={<p>대화를 여는 중이에요.</p>}>

@@ -43,7 +43,7 @@ function Row({title, detail, stamp, progress, onClick, ...rest}) {
 
 function videoTasks(picker, watchBySid) {
   const tasks = picker.tasks || [];
-  const videos = tasks.length>1 ? tasks : picker.main?.kind==="task" ? [picker.main.video] : [];
+  const videos = tasks.length ? tasks : picker.main?.kind==="task" ? [picker.main.video] : [];
   return videos.map((video,i)=>{
     const pct=watchPctOf(watchBySid[video.id]);
     return {video, n:i+1, pct:Math.floor(pct), complete:pct>=TASK_VIDEO_DONE_PCT};
@@ -70,7 +70,7 @@ function StudentHome({C}) {
   const videos = studentVideos.length ? videoTasks(picker,watchBySid) : [];
   const phonics = IS_STAFF_VIEW ? [] : pendingPhonicsTasks(phonicsTasks,todayStrForTab);
   const {tasks, done, pending, countable} = planHome({
-    paper, checked:isCheckedView, failed:isFailed, vocab:voDue, videos, phonics, today, review:hasVocabWrong
+    paper, checked:isCheckedView, failed:isFailed, vocab:voDue, vocaSource:C.vocaSource, videos, phonics, today, review:hasVocabWrong
   });
   const registered = paper.length || (VOCA_TAB_ENABLED && taskVoca) || videos.length;
   const books = IS_STAFF_VIEW ? [] : reviewBooks(student,drawer);
@@ -95,7 +95,7 @@ function StudentHome({C}) {
     calendar.current.focus({preventScroll:true});
   }
   const due = vocabWarn.overdue>0 ?
-    <><strong>기한 지남{vocabWarn.overdue<wrongCount?" "+vocabWarn.overdue+"개":""}</strong> · {vocabWarn.overdueSundayLabel}까지</> :
+    <><strong>기한 지남{vocabWarn.overdue<wrongCount?" "+vocabWarn.overdue+"개":""}</strong> · {vocabWarn.multipleDeadlines ? "첫 마감 "+vocabWarn.overdueSundayLabel : vocabWarn.overdueSundayLabel+"까지"}</> :
     vocabWarn.dueThisWeek>0 ? `이번 주 ${vocabWarn.dueThisWeek}개 · ${vocabWarn.sundayLabel}까지 (${vocabWarn.ddayLabel})` : "틀린 단어 복습";
   const wrongRow = <div className="mh-lead">
     <div><b>오답 단어 {wrongCount}개</b><small>{due}</small></div>
@@ -104,16 +104,18 @@ function StudentHome({C}) {
   const videoRow = ({video,n,pct,complete}) => <Row key={video.id} data-task-video={n}
     title={complete?"숙제 강의 다시 보기":pct?"숙제 강의 이어 보기":"숙제 강의 보기"}
     detail={video.title || video.subject || "강의"} progress={pct} stamp={complete?"다 봄":pct+"%"} onClick={()=>openVideo(video)}/>;
-  const phonicsRow = task => <Row key={task.id} data-testid="home-phonics" title="파닉스 녹음하기"
-    detail={`${phonicsRemaining(task)}개 남음`+(task.due?` · ${fmtPhonicsDueShort(task.due)}까지`:"")}
+  const phonicsRow = task => <Row key={task.id} data-testid="home-phonics" title={phonics.length>1 ? "파닉스 녹음 · "+task.title : "파닉스 녹음하기"}
+    detail={`${phonicsRemaining(task)}개 남음`+(task.due?` · ${fmtPhonicsDueShort(task.due)}`:"")}
     stamp={task.due && todayStrForTab>task.due?"마감 지남":""} onClick={()=>goTab("phonics",{phonicsTask:task.id})}/>;
   const toTasks = () => goTab("tasks");
-  function taskRow({kind,item}) {
+  function taskRow({kind,item,retry}) {
     switch(kind){
       case "review": return wrongRow;
       case "video": return videoRow(item);
       case "phonics": return phonicsRow(item);
-      case "vocab": return <Row title={today?"오늘 단어 TEST":"단어 숙제 TEST"} detail={range} onClick={openVoca}/>;
+      case "vocab": return <Row title={retry?"단어 TEST 다시 하기":today?"오늘 단어 TEST":"단어 숙제 TEST"}
+        detail={[range,retry && getFailReason?.(item)].filter(Boolean).join(" · ")}
+        stamp={retry?"재시":""} onClick={openVoca}/>;
       case "redo": {
         const {title,detail}=studyText(item);
         return <Row title={title+" 다시 하기"} detail={[detail,getFailReason?.(item)].filter(Boolean).join(" · ")}

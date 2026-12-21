@@ -1,3 +1,4 @@
+import { isReviewWord } from "../../domain/vocabReview.mjs";
 import { TAP } from "../../theme/tokens.jsx";
 import { setTabletExam } from "../../core/tablet.js";
 import { useEffect, useRef, useState } from "react";
@@ -67,9 +68,9 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
 
   const months = Object.keys(vocabWrongWords || {})
     .map((mk) => {
-      const all = Object.values(vocabWrongWords[mk]?.words || {});
+      const all = Object.values(vocabWrongWords[mk]?.words || {}).filter(Boolean);
       const words = all
-        .filter((w) => (w.status || "active") === "active" && Array.isArray(w.correctAnswers) && w.correctAnswers.length > 0)
+        .filter(isReviewWord)
         .sort((a, b) => String(a.word || "").localeCompare(String(b.word || "")));
       const starredCount = all.filter(w => w.starred && (w.status || "active") !== "archived").length;
       const lastWrongAt = all.map(w => w.lastWrongAt || w.firstWrongAt || "").filter(Boolean).sort().slice(-1)[0] || "";

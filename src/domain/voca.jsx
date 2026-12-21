@@ -160,16 +160,25 @@ function matchVocaAliasInText(text, aliasIndex) {
 // [0814] 찾는 순서 ① 원장앱 교재명·별칭이 먼저 ② 못 찾으면 예전 기본 규칙을 쓰되
 //        "단어"라고 적힌 줄만 본다(안 그러면 "독해-자이-고난도" 같은 줄을 단어장으로 잘못 읽는다).
 export function findTaskVocaRange(taskItems, aliasIndex) {
+  return findTaskVocaAssignment(taskItems, aliasIndex).task;
+}
+
+// 범위를 읽은 바로 그 줄을 홈에 전달한다. 같은 DAY 숫자나 교재명으로 별도 숙제를 추측하지 않는다.
+export function findTaskVocaAssignment(taskItems, aliasIndex) {
   // 정규 앱 숙제가 ② 단어 TEST와 다를 수 있다. ①에서 읽은 범위가 우선이다.
   const assigned = (taskItems || []).filter(item => (!item?._sourceStep || item._sourceStep==="step1") &&
     (!item?.type || item.type==="hw") && NAESIN_APP_VOCA_RE.test(item?.text || ""));
   for (const item of assigned) {
     const task = regularTask(item.text,aliasIndex);
-    if (task) return task;
+    if (task) return {task, source:item};
     const lessons = parseNaesinLessons(item.text);
-    if (lessons.length) return { ns:true, lessons };
+    if (lessons.length) return {task:{ns:true, lessons}, source:item};
   }
-  if (assigned.some(item=>/워드마스터|워마|수능\s*2000|어휘끝|더블\s*보카/i.test(item.text))) return null;
+  if (assigned.some(item=>/워드마스터|워마|수능\s*2000|어휘끝|더블\s*보카/i.test(item.text))) return {task:null};
+  return {task:findOtherVocaRange(taskItems, aliasIndex)};
+}
+
+function findOtherVocaRange(taskItems, aliasIndex) {
   for (const item of (taskItems || [])) {
     const text = String(item?.text || "");
     if (NAESIN_APP_VOCA_RE.test(text)) {                    // [내신 4차수] "… 5~6과 앱 단어 통과"

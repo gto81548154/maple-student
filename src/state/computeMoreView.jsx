@@ -1,3 +1,4 @@
+import { isReviewWord } from "../domain/vocabReview.mjs";
 import { IS_STAFF_VIEW } from "../core/auth.jsx";
 import { attTag, computeAttNotice, computeAttWeek, fmtAttDayParen } from "../domain/attendance.jsx";
 import { fmtPhonicsDueShort, pendingPhonicsTasks } from "../domain/phonics.jsx";
@@ -20,7 +21,7 @@ export function computeMoreView(D) {
   const noticeSub = noticeSubParts.length ? noticeSubParts.join(" · ") : "새 공지가 없어요";
   const nearestExam = nearestExamOf(examDdays);
   const wrongCount = Object.values(vocabWrongWords || {}).reduce((n, m) =>
-    n + Object.values(m?.words || {}).filter(w => (w.status || "active") === "active" && Array.isArray(w.correctAnswers) && w.correctAnswers.length > 0).length, 0);
+    n + Object.values(m?.words || {}).filter(isReviewWord).length, 0);
   // [152차수] 더보기 "파닉스" 줄 설명 — 안 끝난 숙제(덜 보낸 것)가 있으면 "안 끝난 숙제 2개 · 11/7까지", 없으면 안내 글
   const phonicsPending = IS_STAFF_VIEW ? [] : pendingPhonicsTasks(D.phonicsTasks, todayStrForTab);
   const phonicsSub = phonicsPending.length

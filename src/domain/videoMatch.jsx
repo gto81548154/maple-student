@@ -340,10 +340,12 @@ export function buildVideoPickerV2(lastVideo, taskItems, studentVideos) {
     });
   });
   taskMatched.sort((a, b) => (videoNumberOf(a) ?? 1e9) - (videoNumberOf(b) ?? 1e9));
-  // [113차수] 홈 목록 순서 = 숙제에 먼저 나온 책부터, 같은 책 안에서는 번호순(책이 섞여도 번호끼리 엇갈리지 않게). 시작 강의(main)는 예전 규칙 그대로.
+  // [113차수] 홈 목록 순서 = 숙제에 먼저 나온 책부터, 같은 책 안에서는 번호순(책이 섞여도 번호끼리 엇갈리지 않게). 시작 강의는 지정된 회차 중 번호순.
   const bookOrder = v => bookLine.get(String(v.subject || v.bookName || "")) ?? 1e9;
   const tasks = taskMatched.filter(v => listed.has(v.id)).sort((a, b) => bookOrder(a) - bookOrder(b));
-  const main = taskMatched[0] ? { video: taskMatched[0], kind: "task" }
+  // 번호가 지정된 숙제가 있으면 책 이름만 적힌 후보가 시작 강의를 빼앗지 않게 한다.
+  const featured = taskMatched.find(video => listed.has(video.id)) || taskMatched[0];
+  const main = featured ? { video: featured, kind: "task" }
     : (lastVideo ? { video: lastVideo, kind: "resume" } : null);
   if (!main) return { main: null, extras: [], tasks };
   const taskIds = new Set(taskMatched.map(v => v.id));

@@ -1,3 +1,4 @@
+import { isReviewWord } from "./vocabReview.mjs";
 import { getSelfAccessToken } from "../core/bundle.jsx";
 import { VIDEO_WATCH_API_KEY, VIDEO_WATCH_API_URL } from "../core/config.jsx";
 
@@ -20,11 +21,11 @@ export const computeVocabReviewWarning = (vocabWrongWords = {}) => {
   let overdue = 0;       // 기한 지남
   let dueThisWeek = 0;   // 이번 주 안에 끝내야 함
   let oldestOverdueDeadline = null;
+  let multipleDeadlines = false;
 
   Object.values(vocabWrongWords || {}).forEach((month) => {
     Object.values(month?.words || {}).forEach((w) => {
-      if ((w.status || "active") !== "active") return;
-      if (!Array.isArray(w.correctAnswers) || w.correctAnswers.length === 0) return;
+      if (!isReviewWord(w)) return;
       const wrongAt = w.firstWrongAt || w.lastWrongAt;
       if (!wrongAt) return;
       const d = new Date(wrongAt);
@@ -34,6 +35,7 @@ export const computeVocabReviewWarning = (vocabWrongWords = {}) => {
       deadline.setDate(deadline.getDate() + 14);
       if (deadline <= now) {
         overdue += 1;
+        if (oldestOverdueDeadline && +deadline !== +oldestOverdueDeadline) multipleDeadlines = true;
         if (!oldestOverdueDeadline || deadline < oldestOverdueDeadline) oldestOverdueDeadline = new Date(deadline);
       } else if (deadline <= thisWeekEnd) dueThisWeek += 1;
     });
@@ -59,6 +61,7 @@ export const computeVocabReviewWarning = (vocabWrongWords = {}) => {
     hasWarning: overdue > 0 || dueThisWeek > 0,
     sundayLabel: `${sunday.getMonth() + 1}/${sunday.getDate()}(일)`,
     overdueSundayLabel,
+    multipleDeadlines,
     dday,
     ddayLabel,
   };

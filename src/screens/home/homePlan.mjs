@@ -1,15 +1,33 @@
+import { isReviewWord } from "../../domain/vocabReview.mjs";
+
+// 통과만 지시한 한 줄에만 적용한다. 추가 필기·제출이나 다른 지시가 섞이면 원문을 남긴다.
+function testOnly(text) {
+  const raw = String(text || "").normalize("NFKC");
+  const match = /앱\s*단어\s*(?:통과|TEST|테스트)?\s*[.!]?\s*$/i.exec(raw);
+  if (!match) return false;
+  const head = raw.slice(0,match.index).replace(/(?:→|->)\s*$/, "");
+  if (!/(?:\d|과)\s*$/.test(head)) return false;
+  return !/[+&;→]|쓰기|쓰고|써\s*오기|오답|제출|필기|수강|풀기|암기|외우|녹음|채점|쪽|페이지|워크북|프린트|독해|문법|강의|해석|정리|사진|재시/.test(head);
+}
+
 // 검사 전을 제출 완료로 간주하지 않는다. 완료와 재시는 기존 숙제 판정만 따른다.
-export function planHome({ paper, failed, checked, vocab, review, videos, phonics, today }) {
+export function planHome({ paper, failed, checked, vocab, vocaSource, review, videos, phonics, today }) {
   const redo = [], pending = [], done = [];
+  let retryVocab = false;
   for (const item of paper) {
-    if (failed(item)) redo.push({ kind: "redo", item });
-    else if (checked(item)) done.push(item);
-    else pending.push({ kind: "paper", item });
+    const sameTest = vocab && item === vocaSource && testOnly(item.text);
+    if (failed(item)) {
+      if (sameTest) {
+        retryVocab = true;
+        redo.push({kind:"vocab", item, retry:true});
+      } else redo.push({kind:"redo", item});
+    } else if (checked(item)) done.push(item);
+    else if (!sameTest) pending.push({ kind: "paper", item });
   }
   const tasks = [
     ...(today && review ? [{kind:"review"}] : []),
     ...redo,
-    ...(vocab ? [{kind:"vocab"}] : []),
+    ...(vocab && !retryVocab ? [{kind:"vocab"}] : []),
     ...pending,
     ...videos.filter(v => !v.complete).map(item => ({kind:"video", item})),
     ...(today ? phonics.map(item => ({kind:"phonics", item})) : []),
@@ -24,7 +42,7 @@ export function practiceList(months) {
     return Number.isFinite(t) ? t : Infinity;
   };
   return Object.values(months || {}).flatMap(m => Object.values(m?.words || {}))
-    .filter(w => w && (w.status || "active") === "active" && Array.isArray(w.correctAnswers) && w.correctAnswers.length)
+    .filter(isReviewWord)
     .sort((a,b) => time(a) - time(b));
 }
 
