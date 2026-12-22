@@ -71,6 +71,7 @@ const tabIcons = {
   toeic: "M3 16v-5a9 9 0 0 1 18 0v5M3 12h4v8H5q-2 0-2-2Zm18 0h-4v8h2q2 0 2-2Z",
   home: "M3 10 12 3l9 7v10h-6v-6H9v6H3Z", tasks: "M16 5h3v16H5V5h3M9 3h6v4H9zM8 13l3 3 5-6",
   books: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14",
+  words: "M5 3h14v18H5zM3 8h4M3 16h4M10 15l2.5-7 2.5 7m-4-2h3",
   videos: "M3 5h18v14H3zM10 9l5 3-5 3Z", more: "M4 12h1m6.5 0h1M19 12h1"
 };
 export function TabIcon({name}) {

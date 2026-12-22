@@ -116,8 +116,8 @@ function WordSearchForStudent({ drawer, student, studentId, examRanges, examDday
         {(q || picked) && (
           <button type="button" onClick={clear} aria-label="검색어 지우기" style={{ flexShrink: 0, width: 44, height: 44, border: "none", background: "transparent", color: UI.dim, fontSize: 20, cursor: "pointer", fontFamily: "inherit" }}>✕</button>
         )}
-        {box.enabled&&<button type="button" className="sw-open" aria-label="내 단어장"
-          onClick={()=>{stopVoice();setFocused(false);box.show();}}>★ 내 단어장</button>}
+        {box.enabled&&<button type="button" className="sw-open" aria-label="검색에서 저장한 단어"
+          onClick={()=>{stopVoice();setFocused(false);box.show();}}>★ 검색 단어</button>}
       </div>
       <SaveNotice box={box}/>
 

@@ -114,3 +114,11 @@
 .ms-kinds button{padding:8px 3px;font-size:15px}
 .ms-kinds button:not(.ms-main){color:#124bab;background:#eef4ff;border-color:#c6d9fa}
 @media(max-width:520px){.ms-ranges button{flex-basis:27%}.ms-kinds button{font-size:14px}.ms-toc .ms-title{gap:8px}}
+
+.ms-choice{text-align:center}
+.ms-choice .ms-cover{height:180px;margin-bottom:16px}
+.ms-choice img{height:155px}
+.ms-choice .ms-modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:98px}
+.ms-choice svg{width:26px;height:26px;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;fill:none}
+.ms-shortcuts{display:flex;gap:3px}
+@media(max-width:400px){.ms-shortcuts .ms-link{font-size:13px;padding:0 3px}}

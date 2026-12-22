@@ -1,4 +1,6 @@
 import { DK, isToday } from "../../domain/time.jsx";
+import { buildStepGroups } from "../../domain/todo.jsx";
+import { demoTasks, isTabletDemo } from "../../domain/studentDemo.mjs";
 import { StepSection } from "../homework/StepSection.jsx";
 import "./tasks.css";
 
@@ -16,6 +18,7 @@ export function renderTasksTab(C) {
     studentVideos, todayStrForTab, todoRevealHeld, toggleVideo, viewingVideo, goTab, notebookAuth } = C;
   const when=isToday(activeDate)?"오늘의":activeDate<todayStrForTab?"지난":"다음";
   const filled=allDates.length>0;
+  const example=!filled&&isTabletDemo(C.student);
   return <section className="td-page" aria-labelledby="td-title">
     <div className="td-head">
       <button type="button" aria-label="홈으로 돌아가기" onClick={()=>goTab("home")}>
@@ -36,6 +39,11 @@ export function renderTasksTab(C) {
         <p className="td-hint"><span aria-hidden="true">✓</span>앱에서 완료하거나 선생님이 확인하면 체크돼요.</p>
       </div>
       {todoRevealHeld && <p className="td-reveal">다음 숙제는 오늘 밤 10시에 열려요</p>}
-    </> : <p className="td-empty">등록된 과제가 아직 없어요</p>}
+    </> : example ? <div className="td-list">
+      <p className="td-example">고1 수업 예시 · 연습용</p>
+      {buildStepGroups({steps5:demoTasks}).map((step,i)=><StepSection key={step.key} step={step} displayNum={i+1}
+        isChecked={()=>false} studentVideos={studentVideos} viewingVideo={viewingVideo} toggleVideo={toggleVideo}/>)}
+      <p className="td-hint">실제 숙제나 성적에 반영되지 않아요.</p>
+    </div> : <p className="td-empty">등록된 과제가 아직 없어요</p>}
   </section>;
 }

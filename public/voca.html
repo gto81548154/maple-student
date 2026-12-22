@@ -1681,6 +1681,11 @@ let BOOK = null;                 // 현재 선택된 책 (BOOKS 항목)
 let ALL = [];
 let DATA = [], byLec = {};
 let S = null, BOOKST = null, LAYER = 'main';
+function toggleSavedStar(p){
+  p.s = p.s ? 0 : 1;
+  if (p.s) p.starAt = Date.now(); else delete p.starAt;
+  return p;
+}
 const W = id => {
   const p = (S.words[id] ||= { u:{}, s:0, r:{}, w:0, c:0 });
   if (!p.u || typeof p.u !== 'object') p.u = {};   // 옛/불완전 기록 방어
@@ -2705,7 +2710,7 @@ $('#btnHint').onclick = () => {
 };
 $('#word').onclick = () => speak(Q[qi].w);
 $('#btnStar').onclick = () => {
-  const p = W(Q[qi].id); p.s = p.s ? 0 : 1;
+  const p = toggleSavedStar(W(Q[qi].id));
   $('#btnStar').classList.toggle('on', !!p.s);
   store.save(); renderHome();
 };
@@ -2951,7 +2956,7 @@ $('#flCard').onclick = () => { flOpen = !flOpen; flPaint(Q[qi]); };
 $('#flWord').onclick = (e) => { e.stopPropagation(); speak(Q[qi].w); };
 $('#flStar').onclick = (e) => {
   e.stopPropagation();
-  const p = W(Q[qi].id); p.s = p.s ? 0 : 1;
+  const p = toggleSavedStar(W(Q[qi].id));
   $('#flStar').classList.toggle('on', !!p.s);
   store.save(); renderHome();
 };
@@ -3252,7 +3257,7 @@ document.addEventListener('keydown', (e) => {                        // PC에서
 });
 $('#mcWord').onclick = () => speak(Q[qi].w);
 $('#mcStar').onclick = () => {
-  const p = W(Q[qi].id); p.s = p.s ? 0 : 1;
+  const p = toggleSavedStar(W(Q[qi].id));
   $('#mcStar').classList.toggle('on', !!p.s);
   store.save(); renderHome();
 };
@@ -4276,7 +4281,7 @@ async function prefetchBooks(){
     b.addEventListener('click', function(){
       b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
       var on = b.classList.contains('on');
-      if (typeof toast === 'function') toast(on ? '별표에 저장했어요 — 홈의 [별표]에서 모아 볼 수 있어요' : '별표를 해제했어요');
+      if (typeof toast === 'function') toast(on ? '별표에 저장했어요. 동기화 후 단어장에서도 볼 수 있어요' : '별표를 해제했어요');
       hideHint();
     });
   });

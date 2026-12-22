@@ -95,7 +95,7 @@ export function SavedWords({box}){
   return <section className="sw-panel" data-update-hold="" ref={panel} aria-label="내 단어장">
     <div className="sw-head">
       <button className="sw-back" type="button" onClick={quiz?()=>move(null):close}>‹ {quiz?"내 단어장":"단어 검색"}</button>
-      {quiz?<b>단어 TEST</b>:<b>내 단어장 {words?.length??0}개</b>}
+      {quiz?<b>단어 TEST</b>:<b>검색에서 저장한 단어 {words?.length??0}개</b>}
     </div>
     {!quiz?<><SaveNotice box={box}/>
       {busy&&!words?<p role="status">저장한 단어를 불러오고 있어요.</p>:words?.length?
