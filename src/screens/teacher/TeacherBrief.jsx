@@ -1,12 +1,12 @@
 import { TAP, UI } from "../../theme/tokens.jsx";
-import { buildTeacherDayBrief, computeTeacherDayRoster } from "../../domain/teacher.jsx";
+import { buildTeacherDayBrief } from "../../domain/teacher.jsx";
 import { fmtDateKR } from "../../domain/time.jsx";
 
 // [122차수] 선생님 홈 — 오늘 수업 한눈에 보기(브리핑) 그리기. TeacherHome.jsx에서 그대로 옮김.
 export function renderTeacherBrief(C) {
   const { briefDay, cardBox, openStudent, roster, setBriefDay, today } = C;
           const brief = buildTeacherDayBrief(
-            computeTeacherDayRoster(roster?.students || [], roster?.makeups || [], briefDay),
+            C.rosterOn(briefDay),
             briefDay,
             roster?.exams || []
           );
@@ -32,6 +32,7 @@ export function renderTeacherBrief(C) {
                 {briefDay === today && <span style={{ fontSize: 11, fontWeight: 800, color: UI.blue, background: "#eef1ff", borderRadius: 999, padding: "3px 9px" }}>오늘</span>}
               </div>
 
+              {C.holidayName(briefDay) && <p className="th-closed">휴원 · {C.holidayName(briefDay)}</p>}
               {/* ① 오늘 챙길 것 */}
               <div style={{ fontSize: 12, fontWeight: 800, color: UI.sub, marginBottom: 8 }}>오늘 챙길 것</div>
               {brief.alerts.length === 0 ? (

@@ -1,32 +1,38 @@
 import { formatDdayLabel, getEngExamDateForDday, getExamStartEndForDday, getExamTargetDateForDday, isExamVisibleForStudentDday } from "./dday.jsx";
 import { getEffectiveSchedule, isEnrolledOnDate, ymdToDayEn } from "./time.jsx";
 
-export const computeTeacherDayRoster = (students = [], makeups = [], ymd = "") => {
+export const computeTeacherDayRoster = (students = [], makeups = [], ymd = "", holidays = {}, holidayVisits = {}) => {
   const dk = ymdToDayEn(ymd);
   if (!dk) return [];
   const ds = String(ymd).slice(0, 10);
   const rows = (Array.isArray(makeups) ? makeups : []).filter(m => m && String(m.date || "").slice(0, 10) === ds);
   const hidden = new Set(rows.filter(m => m.isHidden).map(m => String(m.studentId)));
-  const byId = new Map((Array.isArray(students) ? students : []).map(s => [String(s.id), s]));
-
-  // [135차수 g] 정지(paused)·삭제(deletedAt)된 학생은 명단에서 뺀다(원장앱과 같은 기준)
-  const alive = (s) => !!s && !s.paused && !s.deletedAt;
-  const reg = (Array.isArray(students) ? students : [])
-    .filter(s => s && s.id != null && !String(s.name || "").includes("결원") && alive(s))
-    .filter(s => {
-      const eff = getEffectiveSchedule(s, ds);
-      return !!(eff.schedule || {})[dk] && !hidden.has(String(s.id)) && isEnrolledOnDate(s, ds);
-    })
-    .map(s => ({ student: s, time: (getEffectiveSchedule(s, ds).schedule || {})[dk] || "", kind: "정규" }));
-
-  // 같은 학생이 그날 여러 줄이어도 카드는 하나 — 마지막 줄을 채택(원장앱과 같은 처리)
-  const mkById = new Map();
-  rows.filter(m => !m.isHidden).forEach(m => { if (byId.has(String(m.studentId))) mkById.set(String(m.studentId), m); });
-  const regIds = new Set(reg.map(r => String(r.student.id)));
-  const mk = [...mkById.entries()]
-    .filter(([sid]) => !regIds.has(sid))
-    .map(([sid, m]) => ({ student: byId.get(sid), time: m.time || "", kind: m.mkType === "change" ? "시간변경" : "보강" }))
-    .filter(r => r.student && !String(r.student.name || "").includes("결원") && alive(r.student));
+  const closed = !!holidays[ds];
+  const visits = holidayVisits[ds] || {};
+  const changed = m => !!(m.isOverride || m.pairId || m.mkType === "change" ||
+    (m.originalDate && makeups.some(x => x?.isHidden && String(x.studentId) === String(m.studentId) && x.date === m.originalDate)));
+  // 원장앱과 같은 날의 보강을 시간 변경보다 우선하고, 같은 종류면 마지막에 적은 시간을 쓴다.
+  const byId = new Map();
+  for (const m of rows) {
+    if (m.isHidden) continue;
+    const id = String(m.studentId);
+    if (!byId.has(id) || !changed(m) || changed(byId.get(id))) byId.set(id, m);
+  }
+  const result = [];
+  for (const student of Array.isArray(students) ? students : []) {
+    if (!student || student.id == null || student.paused || student.deletedAt ||
+        String(student.name || "").includes("결원") || !isEnrolledOnDate(student, ds)) continue;
+    const id = String(student.id);
+    if (closed && visits[id] === false) continue;
+    const m = byId.get(id);
+    if (m) {
+      result.push({ student, time: m.time || "", kind: changed(m) ? "시간변경" : (m.isJikbo || m.kind === "jikbo") ? "직전보충" : "보강" });
+      continue;
+    }
+    if (hidden.has(id) || (closed && visits[id] !== true)) continue;
+    const time = getEffectiveSchedule(student, ds).schedule?.[dk];
+    if (time) result.push({ student, time, kind: closed ? "휴원일 등원" : "정규" });
+  }
 
   const timeVal = (t) => {
     const m = String(t || "").match(/^(\d{1,2}):(\d{2})$/);
@@ -35,7 +41,7 @@ export const computeTeacherDayRoster = (students = [], makeups = [], ymd = "") =
     // 학원 시간표는 1:00~9:30 전부 오후다 — 1:00을 13시, 9:30을 21시 30분으로 읽는다.
     return (h < 12 ? h + 12 : h) * 60 + Number(m[2]);
   };
-  return [...reg, ...mk].sort((a, b) => (timeVal(a.time) - timeVal(b.time)) || String(a.student.name || "").localeCompare(String(b.student.name || ""), "ko"));
+  return result.sort((a, b) => (timeVal(a.time) - timeVal(b.time)) || String(a.student.name || "").localeCompare(String(b.student.name || ""), "ko"));
 };
 // ─── [교사 열람 모드 10차수] 선생님 근무 달력 재료 ───
 // 그날이 근무일인지(요일 근무 + 추가 근무 날짜), 몇 시 출근인지, 학생이 몇 명인지.
@@ -143,7 +149,7 @@ export const buildTeacherDayBrief = (roll = [], ds = "", exams = []) => {
   });
   [...examMap.values()].sort((a, b) => a.sortKey - b.sortKey).forEach(v => { const { sortKey, ...rest } = v; alerts.push(rest); });
   // ④ 보강·시간변경 — 그날만 오는 학생
-  ["보강", "시간변경"].forEach(kindName => {
+  ["보강", "시간변경", "직전보충", "휴원일 등원"].forEach(kindName => {
     const hit = rows.filter(r => r.kind === kindName);
     if (hit.length) alerts.push({ kind: "makeup", icon: kindName === "보강" ? "🔁" : "🔄", text: kindName, names: hit.map(who), tone: "info" });
   });

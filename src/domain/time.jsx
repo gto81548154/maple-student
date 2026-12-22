@@ -38,9 +38,12 @@ export const getEffectiveSchedule = (student, dateStr) => {
   // [방학] 방학 스케줄은 정규를 '통째로 교체'한다(요일이 바뀌는 학생 때문에 merge 금지). 우선순위: 방학 > 특별기간 > 정규
   const vac = getStudentVacation(student, dateStr);
   if (vac) return { schedule: { ...(vac.schedule || {}) }, isVacation: true };
-  const ts = (student.tempSchedules || []).find(t => t.startDate && t.endDate && dateStr >= t.startDate && dateStr <= t.endDate);
-  if (ts) return { schedule: { ...(student.schedule || {}), ...(ts.schedule || {}) } };
-  return { schedule: student.schedule || {} };
+  const change = student.scheduleChange;
+  const changed = change && /^\d{4}-\d\d-\d\d$/.test(change.date) && dateStr >= change.date &&
+    change.schedule && typeof change.schedule === "object" && Object.values(change.schedule).some(Boolean);
+  const base = changed ? change.schedule : student.schedule || {};
+  const ts = (Array.isArray(student.tempSchedules) ? student.tempSchedules : []).find(t => t?.startDate && t.endDate && dateStr >= t.startDate && dateStr <= t.endDate);
+  return { schedule: ts ? { ...base, ...(ts.schedule || {}) } : base };
 };
 // 시간 표기: "5:00" → "5시", "5:30" → "5시 30분"
 export const fmtTime = (t) => {

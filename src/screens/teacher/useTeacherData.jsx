@@ -4,7 +4,7 @@ import { applyServerAppSettings } from "../../data/holidays.jsx";
 
 // [122차수] 선생님 홈 자료 불러오기(첫 불러오기·자동 새로고침·[다시 받아오기]) — TeacherHome.jsx에서 그대로 옮김.
 export function useTeacherData(D) {
-  const { setDateStr, setErr, setHome, setLoading, setRoster } = D;
+  const { setDateStr, setHome, setLoading, setRoster } = D;
   // [선별 78차수] 선생님 홈만 다시 받아온다 — 단어를 고르고 나면 "몇 칸 골랐는지"가 바로 바뀌어야 한다
   const reloadHome = useCallback(async () => {
     try {
@@ -18,40 +18,52 @@ export function useTeacherData(D) {
   //   "오늘 할일"·출근 안내가 어제 것 그대로였다(학생 화면엔 화면 켤 때 새로 받는 장치가 있는데 여기엔 없었음).
   //   ① 화면을 다시 켤 때 — 마지막으로 받은 지 1분이 넘었으면 조용히 다시 받는다
   //   ② 머리글 ↻ 단추 — 직접 다시 받는다
-  //   다시 받을 때 실패하면 화면은 그대로 두고 안내만 3초 띄운다. 서버의 "오늘"이 바뀌었으면(날짜가 넘어감) 학생 탭 날짜도 오늘로 옮긴다.
+  //   다시 받을 때 실패하면 이전 일정임을 알리고 성공한 뒤에 안내를 지운다. 서버의 "오늘"이 바뀌었으면(날짜가 넘어감) 학생 탭 날짜도 오늘로 옮긴다.
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const activeLoad = useRef(null);
   const lastLoadAtRef = useRef(0);
   const deadRef = useRef(false);
   const lastTodayRef = useRef("");
   const loadAll = useCallback(async ({ initial = false, manual = false } = {}) => {
+    if (activeLoad.current && !initial) return;
+    const ctrl = new AbortController();
+    activeLoad.current = ctrl;
+    const timeout = setTimeout(() => ctrl.abort(), 20000);
     if (manual) setRefreshing(true);
     try {
       const [rh, rs] = await Promise.all([
-        fetch(teacherUrl("/teacher/home"), { cache: "no-store" }),
-        fetch(teacherUrl("/teacher/students"), { cache: "no-store" }),
+        fetch(teacherUrl("/teacher/home"), { cache: "no-store", signal:ctrl.signal }),
+        fetch(teacherUrl("/teacher/students"), { cache: "no-store", signal:ctrl.signal }),
       ]);
+      if (deadRef.current || activeLoad.current !== ctrl) return;
       if (rh.status === 403 || rs.status === 403) { teacherLinkDead(); return; }
       const dh = await rh.json().catch(() => null);
       const dsx = await rs.json().catch(() => null);
-      if (deadRef.current) return;
+      if (deadRef.current || activeLoad.current !== ctrl) return;
+      if (!rh.ok || !rs.ok || !dh?.success || !dsx?.success || !Array.isArray(dsx.students)) {
+        const busy = [rh.status, rs.status].some(code => code === 503 || code === 429);
+        setLoadError(busy ? "학원 서버가 잠시 바쁩니다." : "일정과 학생 정보를 모두 받지 못했습니다.");
+        return;
+      }
       lastLoadAtRef.current = Date.now();
-      if (dh && dh.success) applyServerAppSettings(dh.settings);   // [137차수] 앱 설정(공휴일)을 화면보다 먼저 반영 — 달력·다음 출근 계산이 이 표를 읽는다
-      setHome(prev => (dh && dh.success ? dh : prev));
-      setRoster(prev => (dsx && dsx.success ? dsx : prev));
+      setLoadError("");
+      applyServerAppSettings(dh.settings);
+      setHome(dh);
+      setRoster(dsx);
       if (dh && dh.success && dh.today) {
         if (initial || dh.today !== lastTodayRef.current) setDateStr(dh.today);
         lastTodayRef.current = dh.today;
       }
-      if (!dh?.success || !dsx?.success) {
-        setErr("일부 자료를 불러오지 못했습니다.");
-        if (!initial) setTimeout(() => setErr(""), 3000);
-      }
     } catch (e) {
-      if (deadRef.current) return;
-      setErr(initial ? "불러오지 못했습니다. 인터넷 연결을 확인해주세요." : "다시 받아오지 못했어요. 인터넷 연결을 확인해 주세요.");
-      if (!initial) setTimeout(() => setErr(""), 3000);
+      if (!deadRef.current && activeLoad.current === ctrl)
+        setLoadError("일정을 불러오지 못했습니다. 연결을 확인해 주세요.");
     } finally {
-      if (!deadRef.current) { setLoading(false); if (manual) setRefreshing(false); }
+      clearTimeout(timeout);
+      if (activeLoad.current === ctrl) {
+        activeLoad.current = null;
+        if (!deadRef.current) { setLoading(false); setRefreshing(false); }
+      }
     }
   }, []);
   useEffect(() => {
@@ -63,7 +75,7 @@ export function useTeacherData(D) {
       loadAll();
     };
     document.addEventListener("visibilitychange", onVis);
-    return () => { deadRef.current = true; document.removeEventListener("visibilitychange", onVis); };
+    return () => { deadRef.current = true; activeLoad.current?.abort(); activeLoad.current = null; document.removeEventListener("visibilitychange", onVis); };
   }, [loadAll]);
-  return { loadAll, refreshing, reloadHome };
+  return { loadAll, refreshing, reloadHome, loadError };
 }

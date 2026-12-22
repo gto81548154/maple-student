@@ -1,12 +1,11 @@
 import { TAP, UI } from "../../theme/tokens.jsx";
 import { CheckinBox, OwnerCheckinPanel, checkinMinutes, fmtCheckinSpan, fmtMinutes } from "./TeacherCheckin.jsx";
-import { HOLIDAYS } from "../../data/holidays.jsx";
 import { TEACHER_DK_KO, teacherWorkOn } from "../../domain/teacher.jsx";
 import { fmtDateKR, fmtTime, fmtYMD } from "../../domain/time.jsx";
 
 // [122차수] 선생님 캘린더 탭 그리기. TeacherHome.jsx에서 그대로 옮김.
 export function renderTeacherCalTab(C) {
-  const { calSel, calYm, checkIn, checkinBusy, checkinMsg, home, roster, schedPressRef, setHome, setCalSel, setCalYm, setSchedEdit, teacher, today } = C;
+  const { calSel, calYm, checkIn, checkinBusy, checkinMsg, home, schedPressRef, setHome, setCalSel, setCalYm, setSchedEdit, teacher, today } = C;
           const first = new Date(calYm.y, calYm.m, 1);
           const firstDow = first.getDay();
           const daysInMonth = new Date(calYm.y, calYm.m + 1, 0).getDate();
@@ -16,7 +15,7 @@ export function renderTeacherCalTab(C) {
           for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(calYm.y, calYm.m, d));
           for (let d = 1; cells.length % 7 !== 0; d++) cells.push(new Date(calYm.y, calYm.m + 1, d));
           const move = (diff) => setCalYm(p => { const d = new Date(p.y, p.m + diff, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
-          const allHol = { ...HOLIDAYS, ...((roster && roster.holidays) || {}) };
+          const { allHol } = C;
           const holName = (v) => (typeof v === "string" ? v : (v && v.name) || "휴원");
           const navBtn = { width: TAP, height: TAP, borderRadius: 11, border: "1px solid #e5e0d8", background: "#faf9f7", cursor: "pointer", fontSize: 13, fontWeight: 800, color: UI.sub };
           const selWorkRaw = teacherWorkOn(teacher, calSel);
@@ -75,7 +74,7 @@ export function renderTeacherCalTab(C) {
                       }}>
                         <span style={{ fontSize: 12.5, fontWeight: isToday ? 800 : 600, color: out ? "#b6bac4" : hol ? "#ff4757" : dObj.getDay() === 0 ? "#D2402E" : dObj.getDay() === 6 ? UI.blue : "#333" }}>{dObj.getDate()}</span>
                         {/* [12차수 원장 지시] 칸에 사람 수를 적지 않는다 — 근무일이면 "출근"만 */}
-                        <span style={{ minHeight: 12, fontSize: 11, fontWeight: 800, color: w ? UI.blue : "#c8cdd8", lineHeight: 1 }}>{w ? "출근" : ""}</span>
+                        <span style={{ minHeight: 12, fontSize: 11, fontWeight: 800, color: w ? UI.blue : UI.warnFg, lineHeight: 1 }}>{w ? (hol ? "추가" : "출근") : hol ? (/학원\s*방학/.test(holName(hol)) ? "방학" : "휴원") : ""}</span>
                       </button>
                     );
                   })}
@@ -103,6 +102,7 @@ export function renderTeacherCalTab(C) {
                 <div style={{ fontSize: 13.5, fontWeight: 700, color: selWork ? UI.blue : UI.dim, marginBottom: 10 }}>
                   {selWork ? `${selWork.kind === "추가" ? "추가 근무" : "근무"} · ${selWork.time ? `${fmtTime(selWork.time)} 출근` : "시간 미정"}` : "근무일이 아닙니다"}
                 </div>
+                <button type="button" className="th-roster" onClick={() => { C.setDateStr(calSel); C.setStuQ(""); C.setTab("students"); }}>이날 수업 학생 보기 ›</button>
                 {/* [181차수] 출근 기록 — 오늘이면 [출근] 단추, 다른 날이면 그 날 기록. 원장에게는 그 날 출근한 선생님 목록 */}
                 {/* [183차수] 고른 날의 내 출근 기록 — 오늘이면 단추, 지난 날이면 기록 + 고치기(미래 날짜에는 안 나온다) */}
                 {home?.checkin === true && calSel <= today && (

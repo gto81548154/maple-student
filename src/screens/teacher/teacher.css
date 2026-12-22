@@ -1,0 +1,27 @@
+.th-check,.th-roster{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;cursor:pointer;font-family:inherit;font-weight:750;font-size:13px;color:white;background:#1b3152;padding:0 11px;border:0;border-radius:12px;white-space:nowrap}
+.th-check svg{width:16px;height:16px}
+.th-roster{background:#eaf2ff;color:#16498c;width:100%;margin-bottom:12px}
+.th-closed{font-weight:700;font-size:13px;color:#b13645}
+.th-home [data-testid=checkin-box]{margin-bottom:16px}
+.th-home .mh-title small{flex:none;color:#486389;font-size:13px;font-weight:650}
+.th-home .mh-flow button{color:inherit;text-align:left;overflow-wrap:anywhere}
+.th-home .mh-flow button>span:first-child{flex:1;min-width:0}
+.th-home .mh-flow b{white-space:pre-wrap}
+.th-home .mh-flow button:disabled{cursor:wait}
+.th-home .mh-flow li[data-done=true] .mh-step{color:#167354;background:#e6f7ee;border-color:#b8e6d0}
+.th-home .mh-flow li[data-done=true] b{color:#566c86;text-decoration:line-through}
+.th-toggle{flex:none;font-size:13px;font-weight:750;color:#2159b3}
+.th-home .mh-task-card .th-toggle{padding:10px 16px;border-radius:11px;background:#225fd8;color:#fff}
+.th-schedule{margin-top:19px}
+.th-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding-top:11px}
+.th-week button{display:flex;align-items:center;justify-content:center;flex-direction:column;border:0;border-radius:12px;background:transparent;color:#586f8d;font-size:12px;gap:4px;font-weight:650;padding:6px 0}
+.th-week b{color:#183557;font-size:16px}
+.th-week small{height:16px;font-size:11px;white-space:nowrap}
+.th-week button[data-work=true]{color:#1b58b0;background:#edf4ff}
+.th-week button[data-closed=true]{color:#b33143;background:#fff1f3}
+.th-week button[data-closed=true] b{color:inherit}
+.th-week button[aria-current=date],.th-week button[aria-current=date] b{background:#225fd8;color:white}
+.th-units{display:flex;gap:4px;margin-top:7px}
+.th-units i{flex:1;height:6px;border-radius:4px;background:#e4e8ef}
+.th-units i[data-picked=true]{background:#644bc6}
+@media(max-width:360px){.th-check{padding:0 8px;font-size:12px}.th-check svg{display:none}.th-home .mh-task-card .th-toggle{padding:9px 11px}.th-week{margin-inline:-6px}}

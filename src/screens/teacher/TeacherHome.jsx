@@ -2,11 +2,14 @@ import { staffWindow } from "../../core/tablet.js";
 import { saveTeacherLink } from "../../core/auth.jsx";
 import { MyTeacherLink } from "./MyTeacherLink.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { HOLIDAYS } from "../../data/holidays.jsx";
 import { computeTeacherDayRoster } from "../../domain/teacher.jsx";
-import { fmtDateKR, getTodayStr } from "../../domain/time.jsx";
+import { fmtDateShort, getTodayStr } from "../../domain/time.jsx";
 import { useOwnerToeic } from "../toeic/useOwnerToeic.jsx";
-import { BADGE_STYLES, MAX_W, TAB_BAR_H, TAP, UI } from "../../theme/tokens.jsx";
-import { StudentTabBar } from "../../ui/StudentChrome.jsx";
+import { MAX_W, TAB_BAR_H, UI } from "../../theme/tokens.jsx";
+import "../home/home.css";
+import "./teacher.css";
+import { StudentHeader, StudentTabBar, TabIcon } from "../../ui/StudentChrome.jsx";
 import { useTeacherVideoWatch } from "./useTeacherVideoWatch.jsx";
 import { useTeacherData } from "./useTeacherData.jsx";
 import { useTeacherActions } from "./useTeacherActions.jsx";
@@ -73,7 +76,7 @@ export function TeacherHome({ auth }) {
   //     학생 화면 쪽 재생 측정기와 값의 뜻이 다르므로, 다음 차수에서 화면에 보일 때 그렇게 적어야 한다.
   const schedPressRef = useRef(null);   // [15차수] 캘린더 길게 누르기 타이머
   const { openVideo } = useTeacherVideoWatch({ setPlaying });
-  const { loadAll, refreshing, reloadHome } = useTeacherData({ setDateStr, setErr, setHome, setLoading, setRoster });
+  const { loadAll, refreshing, reloadHome, loadError } = useTeacherData({ setDateStr, setHome, setLoading, setRoster });
 
   const F = "'Pretendard Variable', -apple-system, sans-serif";
   const canToeic = !!(home && (home.isOwner || home.toeic === true));
@@ -85,9 +88,15 @@ export function TeacherHome({ auth }) {
   const today = home?.today || getTodayStr();
   const session = home?.stafftodo?.sessions?.[today] || null;
   const areas = Array.isArray(home?.areas) ? home.areas : [];
+  const allHol = useMemo(() => ({ ...HOLIDAYS, ...(roster?.holidays || {}) }), [roster, home?.settings]);
+  const holidayName = day => {
+    const value = allHol[day];
+    return !value ? "" : typeof value === "string" ? value : value.name || "휴원";
+  };
+  const rosterOn = day => computeTeacherDayRoster(roster?.students, roster?.makeups, day, allHol, roster?.holidayVisits);
   const roll = useMemo(
-    () => computeTeacherDayRoster(roster?.students || [], roster?.makeups || [], dateStr),
-    [roster, dateStr]
+    () => rosterOn(dateStr),
+    [roster, dateStr, allHol]
   );
   const isWorkday = !!(home && home.stafftodo && home.stafftodo.sessions && home.stafftodo.sessions[today]);
   const { checkIn, checkinBusy, checkinMsg, toeicStuBusy, toggleToeicStudent, openStudent, saveStaffSchedule, startTeacherHwTest, toggleTodo, vocaPickSrc, vocaSrc } = useTeacherActions({ auth, busyItem, home, reloadHome, schedBusy, session, setBusyItem, setErr, setHome, setSchedBusy, setSchedMsg, setVocaHwTask, teacher, today });
@@ -99,15 +108,15 @@ export function TeacherHome({ auth }) {
   const cardMain = { fontSize: 14.5, fontWeight: 800, color: UI.text, marginTop: 6, lineHeight: 1.35 };
   const cardSub = { fontSize: 11.5, color: UI.dim, marginTop: 4, fontWeight: 600 };
 
-  const todoRow = (sectionKey, item) => (
-    <button key={item.id} onClick={() => toggleTodo(sectionKey, item)} disabled={!!busyItem}
-      style={{ minHeight: TAP, width: "100%", textAlign: "left", display: "flex", alignItems: "flex-start", gap: 10, padding: "12px 13px", marginBottom: 7, borderRadius: 11,
-        border: `1px solid ${item.done ? "#cfe9df" : UI.line}`, background: item.done ? "#f2fbf7" : "#fff",
-        cursor: busyItem ? "wait" : "pointer", fontFamily: "inherit", opacity: busyItem === item.id ? 0.55 : 1 }}>
-      <span style={{ flexShrink: 0, width: 21, height: 21, borderRadius: 6, marginTop: 1, border: `1.5px solid ${item.done ? "#00b894" : "#cfd4de"}`, background: item.done ? "#00b894" : "#fff", color: "#fff", fontSize: 13, fontWeight: 900, display: "flex", alignItems: "center", justifyContent: "center" }}>{item.done ? "✓" : ""}</span>
-      <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, lineHeight: 1.5, color: item.done ? "#8b9aa5" : UI.text, textDecoration: item.done ? "line-through" : "none" }}>{item.text}</span>
-    </button>
-  );
+  const openCalendar = day => {
+    const d = new Date(day + "T00:00:00");
+    setCalYm({ y: d.getFullYear(), m: d.getMonth() });
+    setCalSel(day);
+    setBriefDay("");
+    setNsOpen(false);
+    setSchedEdit(null);
+    setTab("cal");
+  };
 
   // [122차수] 탭별 그리기 함수(screens/…)에 넘겨줄 값 묶음. 그리기 함수는 여기서 필요한 것만 꺼내 쓴다.
   // [134차수] 폰 뒤로가기·#주소 — 지금 화면 이름은 상태에서 계산한다. 뒤로가기가 오면 상태를 그 화면에 맞춘다.
@@ -134,29 +143,19 @@ export function TeacherHome({ auth }) {
       setSchedEdit(target === "sched" && st.sd ? { date: st.sd, openId: "" } : null);
     },
   });
-  const C = { areas, toeicStuBusy, toggleToeicStudent, setStuQ, stuQ, setHome, checkIn, checkinBusy, checkinMsg, canToeic, briefDay, busyBox, calSel, calYm, card, cardBox, cardMain, cardSub, dateStr, home, isWorkday, loading, openBook, openStudent, openVideo, playing, reloadHome, roll, roster, saveStaffSchedule, schedBusy, schedEdit, schedMsg, schedPressRef, session, setBriefDay, setCalSel, setCalYm, setDateStr, setOpenBook, setSchedEdit, setTab, setToeicMode, setToeicPick, setVocaHwTask, setVocaMode, setVocaTask, startTeacherHwTest, teacher, today, todoRow, toeic, toeicMode, toeicPick, vocaHwTask, vocaMode, vocaPickSrc, vocaSrc, vocaTask, setNsOpen };
+  const C = { alertEntry: !staffWindow && <StaffAlert auth={auth}/>, openCalendar, toggleTodo, busyItem, allHol, holidayName, rosterOn, areas, toeicStuBusy, toggleToeicStudent, setStuQ, stuQ, setHome, checkIn, checkinBusy, checkinMsg, canToeic, briefDay, busyBox, calSel, calYm, card, cardBox, cardMain, cardSub, dateStr, home, isWorkday, loading, openBook, openStudent, openVideo, playing, reloadHome, roll, roster, saveStaffSchedule, schedBusy, schedEdit, schedMsg, schedPressRef, session, setBriefDay, setCalSel, setCalYm, setDateStr, setOpenBook, setSchedEdit, setTab, setToeicMode, setToeicPick, setVocaHwTask, setVocaMode, setVocaTask, startTeacherHwTest, teacher, today, toeic, toeicMode, toeicPick, vocaHwTask, vocaMode, vocaPickSrc, vocaSrc, vocaTask, setNsOpen };
   return (
-    <div style={{ minHeight: "100vh", background: UI.bg, fontFamily: F, color: UI.text }}>
-      {/* [178차수] 머리글·탭 줄을 학생 화면과 같은 모양으로 — 작은 머리글(MP + 이름) + 화면 아래 붙박이 탭(StudentTabBar). 탭 구성과 안의 내용은 그대로. */}
-      <div style={{ background: UI.bg, padding: "12px 16px 10px", color: UI.text }}>
-        <div style={{ maxWidth: MAX_W, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 6, overflow: "hidden" }}>
-            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 24, height: 20, borderRadius: 5, background: UI.navy, color: "#fff", fontSize: 12, fontWeight: 900, letterSpacing: -0.5, flexShrink: 0 }}>MP</span>
-            <span style={{ fontSize: 15, fontWeight: 800, color: UI.navy, letterSpacing: -0.3, whiteSpace: "nowrap", flexShrink: 0 }}>{home?.isOwner ? "원장" : (teacher.name ? `${teacher.name} 선생님` : "선생님")}</span>
-            {teacher.role && <span style={{ fontSize: 11, fontWeight: 800, padding: "2px 7px", borderRadius: 999, background: (BADGE_STYLES[teacher.role] || {}).bg || UI.blueBg, color: (BADGE_STYLES[teacher.role] || {}).fg || UI.blue, whiteSpace: "nowrap", flexShrink: 0 }}>{teacher.role}</span>}
-            {/* [12차수 원장 지시] 사람 수는 화면에 띄우지 않는다 · [16차수 원장 지시] 개수도 안 띄운다 — 날짜만 */}
-            <span style={{ fontSize: 12, fontWeight: 600, color: UI.sub, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{fmtDateKR(today)}</span>
-          </div>
-          {/* [96차수 09-05] 다시 받아오기 단추 — 학생 화면의 새로고침과 같은 모양 */}
-          <button type="button" onClick={() => { loadAll({ manual: true }); setNsRefresh((k) => k + 1); }} disabled={refreshing} aria-label="새로고침"
-            style={{ flexShrink: 0, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 4, padding: "0 10px", minHeight: TAP, borderRadius: 12, border: `1px solid ${UI.line}`, background: "#fff", color: UI.sub, cursor: refreshing ? "default" : "pointer", fontSize: 12, fontWeight: 700, opacity: refreshing ? 0.65 : 1, fontFamily: "inherit" }}>
-            <span aria-hidden="true" style={{ fontSize: 14, fontWeight: 800, color: UI.text, lineHeight: 1 }}>{refreshing ? "…" : "↻"}</span>
-            <span>새로고침</span>
+    <div style={{ minHeight: "100vh", background: "#f4f7fb", fontFamily: F, color: UI.text }}>
+      <StudentHeader home refreshing={refreshing}
+        onRefresh={() => { loadAll({ manual: true }); setNsRefresh(k => k + 1); }}
+        staff={{
+          name: home?.isOwner ? "원장" : teacher.name ? `${teacher.name} 선생님` : "선생님",
+          detail: [home?.isOwner ? "" : teacher.role, fmtDateShort(today)].filter(Boolean).join(" · "),
+          action: <button type="button" className="th-check" onClick={() => openCalendar(today)}>
+            <TabIcon name="cal"/>{home?.checkin || home?.isOwner ? "출근 기록" : "근무 달력"}
           </button>
-        </div>
-      </div>
-
-      <StudentTabBar
+        }}/>
+      <StudentTabBar alwaysShowIcons
         tabs={[
           { key: "home", label: "홈" },
           { key: "cal", label: "캘린더" },
@@ -169,20 +168,23 @@ export function TeacherHome({ auth }) {
         onPick={(k) => { setTab(k); setBriefDay(""); setNsOpen(false); }} />
 
       {/* 본문 아래 여백 = 아래 탭 줄 높이 + 아이폰 홈바 여백 — 맨 아래 내용이 탭 줄에 가리지 않게(학생 화면과 같은 방식) */}
-      <div style={{ maxWidth: MAX_W, margin: "0 auto", padding: 16, paddingBottom: `calc(${40 + TAB_BAR_H}px + env(safe-area-inset-bottom))` }}>
+      <div style={{ maxWidth: MAX_W, margin: "0 auto", padding: 16, paddingTop: screenId === "home" && !loading ? 0 : 16, paddingBottom: `calc(${40 + TAB_BAR_H}px + env(safe-area-inset-bottom))` }}>
+        {loadError && <div role="alert" className="th-closed" style={{padding:"14px 0"}}>
+          {loadError} {roster ? "이전 일정이 표시됩니다." : ""} 위의 새로고침을 눌러 주세요.
+        </div>}
         {err && <div style={{ marginBottom: 12, padding: "9px 12px", borderRadius: 10, background: "#fff7ed", border: "1px solid #fed7aa", color: "#c2410c", fontSize: 12, fontWeight: 700 }}>⚠️ {err}</div>}
 
+        {(!loadError || roster) && <>
         {/* ── 홈 (대시보드) ── */}
         {/* ── [오늘 수업 요약 16차수 · 원장 확정 C안] 홈의 3번 카드에서 들어온다 ──
             위: 오늘 챙길 것(오늘 메모 → 📌 고정 → 시험 → 보강) · 아래: 오는 순서(같은 시간끼리)
             사람 수(명)는 원장 지시대로 어디에도 안 띄운다. 이름을 누르면 그 학생 화면이 새 창으로 열린다. */}
         {tab === "home" && !loading && briefDay && !nsOpen && renderTeacherBrief(C)}
 
-        {tab === "home" && !briefDay && !nsOpen && !loading && <>
+        {tab === "home" && !briefDay && !nsOpen && (loading ? busyBox : <>
+          {renderTeacherHomeTab(C)}
           <MyTeacherLink auth={auth} teacher={teacher}/>
-          {!staffWindow && <StaffAlert auth={auth}/>}
-        </>}
-        {tab === "home" && !briefDay && !nsOpen && (loading ? busyBox : renderTeacherHomeTab(C))}
+        </>)}
 
         {/* ── [127차수] 내신 단어 올리기 — 홈의 5번 칸에서 들어온다 ── */}
         {tab === "home" && nsOpen && <NsUpload onBack={() => setNsOpen(false)} refreshKey={nsRefresh} />}
@@ -214,6 +216,7 @@ export function TeacherHome({ auth }) {
         {tab === "toeic" && canToeic && (
           renderTeacherToeicTab(C)
         )}
+        </>}
       </div>
     </div>
   );
