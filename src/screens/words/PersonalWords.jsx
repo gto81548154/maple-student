@@ -4,11 +4,13 @@ import { IS_STAFF_VIEW } from "../../core/auth.jsx";
 import { WORKER_ORIGIN } from "../../core/config.jsx";
 import { useWordVoice } from "../../ui/useWordVoice.jsx";
 import { demoWords, isTabletDemo } from "../../domain/studentDemo.mjs";
-import { readStars, checkMeaning, filterWords, monthLabel, practiceSet, wordGroups } from "../../domain/personalWords.mjs";
+import { WordFolders,FolderFilter } from "./WordFolders.jsx";
+import { inFolder,readStars, checkMeaning, filterWords, monthLabel, practiceSet, wordGroups } from "../../domain/personalWords.mjs";
 import "./words.css";
 
 export function PersonalWords({studentId,student,goTab,busyRef,refreshed}){
   const t=getSelfAccessToken(),allowed=!IS_STAFF_VIEW&&!!studentId&&!!t;
+  const [folders,setFolders]=useState(null);
   const [events,setEvents]=useState(null),[error,setError]=useState(""),[retry,reload]=useState(0);
   const [demo,seesDemo]=useState(false);
   const canShow=isTabletDemo(student);
@@ -32,6 +34,7 @@ export function PersonalWords({studentId,student,goTab,busyRef,refreshed}){
           return r.json();
         });
         if(active){
+          setFolders(data.folders);
           setEvents([...data.words.map(x=>({...x,source:"단어 검색"})),
             ...data.notebookWords.map(x=>({...x,source:"본문노트"})),...stars.words]);
           if(data.starsUnavailable||stars.missing)setError("단어 교재의 별표를 일부 불러오지 못했어요.");
@@ -51,17 +54,19 @@ export function PersonalWords({studentId,student,goTab,busyRef,refreshed}){
       {error&&<div className="pw-card" role="alert">{error} <button onClick={()=>reload(r=>r+1)}>다시 시도</button></div>}
       {!rows&&!error&&<p role="status">단어를 불러오고 있어요…</p>}
       {rows&&<Collection key={String(sample)} groups={groups} busyRef={busyRef} goTab={goTab}
+        auth={{student:String(studentId),token:t}} folders={sample?null:folders} setFolders={setFolders}
         sample={sample} toggle={canShow?()=>seesDemo(!sample):null}/>}
     </>}
   </section>;
 }
 
-function Collection({groups,busyRef,goTab,sample,toggle}){
+function Collection({groups,busyRef,goTab,sample,toggle,auth,folders,setFolders}){
+  const [folder,filter]=useState(""),[filing,file]=useState(null);
   const [month,select]=useState("all"),[query,search]=useState(""),[limit,more]=useState(40);
   const [count,choose]=useState(20),[quiz,run]=useState(null);
   const {speak,stopVoice,speechNote}=useWordVoice();
   const current=groups.find(g=>g.month===month)||groups[0];
-  const visible=useMemo(()=>filterWords(current.words,query),[current,query]);
+  const visible=useMemo(()=>filterWords(current.words,query).filter(row=>inFolder(folders,folder,row.w)),[current,query,folders,folder]);
   const [omit,skip]=useState(new Set());
   const available=visible.filter(row=>row.means.length),selected=available.filter(row=>!omit.has(row.key));
   const size=count?Math.min(selected.length,count):selected.length;
@@ -85,6 +90,8 @@ function Collection({groups,busyRef,goTab,sample,toggle}){
         {groups.map(g=><button key={g.month} aria-pressed={current.month===g.month}
           onClick={()=>{select(g.month);search("");reset();}}>{monthLabel(g.month)} <b>{g.words.length}</b></button>)}
       </div>
+      <FolderFilter folders={folders} selected={folder} pick={id=>{reset();filter(id);search("");}}/>
+      {filing&&<WordFolders w={filing} auth={auth} close={()=>file(null)} saved={data=>{setFolders(data);file(null);}}/>}
       <div className="pw-card pw-start">
         <div className="pw-line">
           <div><h3>서술형 TEST</h3><small>영어를 보고 한글 뜻 쓰기</small></div>
@@ -120,11 +127,13 @@ function Collection({groups,busyRef,goTab,sample,toggle}){
               <small>{row.date?row.date.replaceAll("-","."):"날짜 미상"} · {row.sources.join(" · ")}</small>
             </span>
           </label>
+          <div className="pw-controls">
+          {!sample&&<button className="pw-file" aria-label={row.w+" 목록에 담기"} onClick={()=>file(row.w)}>목록 담기</button>}
           <button className="pw-speak" aria-label={row.w+" 발음 듣기"} onClick={()=>speak(row.w)}>
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12"/>
             </svg>
-          </button>
+          </button></div>
         </div>)}
         {visible.length>limit&&<button className="pw-wide" onClick={()=>more(limit+40)}>단어 더 보기</button>}
       </div>

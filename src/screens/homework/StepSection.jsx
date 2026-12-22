@@ -12,7 +12,7 @@ const stepIcons = [
   "M3 7V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm9 3v6m-3-3 3 3 3-3"
 ];
 
-export function StepSection({ step, notebookAuth, displayNum, stampDate, isChecked, isFailed, getFailReason, studentVideos = [], viewingVideo, toggleVideo }) {
+export function StepSection({ step, notebookAuth, onBooks, displayNum, stampDate, isChecked, isFailed, getFailReason, studentVideos = [], viewingVideo, toggleVideo }) {
   const { label, notice, items } = step;
   const [open, setOpen] = useState(true);
   const books = notebookAuth ? step.notebooks || [] : [];
@@ -37,7 +37,7 @@ export function StepSection({ step, notebookAuth, displayNum, stampDate, isCheck
       </button>
       {hasItems && open && (
         <div id={bodyId} role="region" aria-labelledby={headId}>
-          {books.length > 0 && <NotebookLinks key={notebookAuth.student} books={books} auth={notebookAuth}/>}
+          {books.length > 0 && <NotebookLinks onBooks={onBooks} key={notebookAuth.student} books={books} auth={notebookAuth}/>}
           {notice && <p className="td-note">{notice.replace(/^→\s*/, "")}</p>}
           {(() => {
             // [112차수] ③오늘 수업을 원장앱에서 1차·2차로 나눴으면 이름 줄을 넣어 칸별로 묶는다(보여 주는 순서만 바뀜, 체크는 그대로)

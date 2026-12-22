@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { flushSync } from "react-dom";
+
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mjs";
 import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
-import { InkPage } from "./InkPage.jsx";
+import { Pages } from "./Pages.jsx";
+import { PenTray, StrokeSample } from "./PenTray.jsx";
+import { arrowStep, pageLayout, readTools, penTypes, samePen } from "./readerTools.mjs";
 import {WordCard, WordList} from "./WordPanel.jsx";
 import { useWordVoice } from "../../ui/useWordVoice.jsx";
 import {speakableWord} from "./wordSpeech.mjs";
-import { lastPage, openJournal, request, undoTarget, visibleInk } from "./journal.mjs";
+import { lastPage, openJournal, request, undoTarget } from "./journal.mjs";
 import "./notebook.css";
+import "./reader.css";
 
 GlobalWorkerOptions.workerSrc = worker;
 
 const iconPaths = {
-  move: "M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3",
+  home: "M3 11l9-8 9 8v10h-6v-7H9v7H3z",
+  up: "m5 15 7-7 7 7", down:"m5 9 7 7 7-7",
+  settings:"M4 8h9m4 0h3M4 16h3m4 0h9M13 6h4v4h-4zM7 14h4v4H7z",
   back: "m14 5-7 7 7 7",
   next: "m9 5 7 7-7 7",
   pen: "m4 20 4.5-1 12-12a2 2 0 0 0-3.5-3.5l-12 12L4 20Zm11-14 3.5 3.5",
@@ -48,28 +53,35 @@ function ReaderIcon({name}) {
   </svg>;
 }
 
-export default function Notebook({ assignment, auth, close }) {
-  const [doc,setDoc] = useState(null), [events,setEvents] = useState([]), [error,setError] = useState("");
-  const [page,setPage] = useState(1), [zoom,setZoom] = useState(100);
-  const [tool,setTool] = useState(() => assignment.fromShelf ? "word" : Math.min(window.innerWidth,window.innerHeight) <= 580 ? "move" : "pen");
-  const [finger,setFinger] = useState(false), [status,setStatus] = useState("자료 여는 중");
-  const [moreTools,setMoreTools] = useState(false);
-  const scroll = useRef(null), journal = useRef(null), opener = useRef(document.activeElement), back = useRef(null);
+export default function Notebook({ assignment, auth, close, onBooks }) {
+  const [doc,setDoc]=useState(null), [events,setEvents]=useState([]), [error,setError]=useState("");
+  const [layout,setLayout]=useState(null),[page,setPage]=useState(1),[zoom,setZoom]=useState(100);
+  const [tool,setTool]=useState("word"),[tray,setTray]=useState(false);
+  const [prefs,update]=useState(()=>readTools(auth.student));
+  const {direction,pen,favorites}=prefs;
+  const vertical=direction==="vertical";
+  const [finger,setFinger]=useState(false), [status,setStatus]=useState("자료 여는 중");
+  const [moreTools,setMoreTools]=useState(false), [lastInk,inkAt]=useState(null);
+  const pages=useRef(null),journal=useRef(null),opener=useRef(document.activeElement),back=useRef(null);
   const [meta,setMeta]=useState(null), [word,setWord]=useState(null), [list,setList]=useState(false);
-  const { speak, stopVoice, speechNote } = useWordVoice();
-  const penAt=useRef(-1e9);   // [194차수] 펜이 화면에 마지막으로 닿아 있던 때
-  function notePen(e) { if (e.pointerType === "pen" && (e.type !== "pointermove" || e.buttons)) penAt.current = e.timeStamp; }
-  function clearWord() { stopVoice(); setWord(null); }
-  function readWord(text) { speak(speakableWord(text), .9); }
-  function pickWord(box,message) {
-    setWord(box);
-    if (box) readWord(box.text);
+  const { speak, stopVoice, speechNote }=useWordVoice();
+  const penAt=useRef(-1e9),writing=useRef(false);
+  useEffect(()=>{try{localStorage.setItem(prefs.key,JSON.stringify(prefs));}catch{}},[prefs]);
+  function notePen(e){if(tray&&e.type==="pointerdown"&&e.target.closest(".nb-scroll"))setTray(false);if(e.pointerType==="pen"&&(e.type!=="pointermove"||e.buttons))penAt.current=e.timeStamp;}
+  function clearWord(){stopVoice();setWord(null);}
+  function readWord(text){speak(speakableWord(text),.9);}
+  function pickWord(box,message){
+    setTray(false);setWord(box);
+    if(box)readWord(box.text);
     else stopVoice(message);
   }
-  function chooseTool(id) {
-    clearWord();
-    setTool(id);
-    if (id === "word" || id === "move" || id === "pen") setFinger(false);
+  function chooseTool(id){
+    clearWord();setTray(false);
+    setTool(id===tool?"move":id);
+    if(id==="word"||id===tool)setFinger(false);
+  }
+  function apply(p){
+    clearWord();setTool("pen");update({...prefs,pen:p});
   }
   useEffect(() => {
     const saved = document.body.style.overflow;
@@ -91,6 +103,9 @@ export default function Notebook({ assignment, auth, close }) {
       loading = getDocument({data,isEvalSupported:false,useSystemFonts:true});
       const document = await loading.promise;
       if (!active) return;
+      const layout=await pageLayout(document);
+      if(!active)return;
+      setLayout(layout);
       journal.current = openJournal(auth,assignment.id,meta,(list,label) => {
         if (!active) return;
         if (!initialized) { initialized=true; setPage(Math.min(document.numPages,lastPage(list))); }
@@ -106,63 +121,106 @@ export default function Notebook({ assignment, auth, close }) {
     return () => { active=false; controller.abort(); journal.current?.close(); loading?.destroy();
       window.removeEventListener("storage",accountChanged); window.removeEventListener("pageshow",resume); };
   }, [assignment.id,auth.student,auth.token]);
-  function turn(next) {
-    if (next < 1 || next > doc.numPages) return;
-    journal.current.append({kind:"page",page:next});
-    clearWord(); setPage(next); scroll.current?.scrollTo(0,0);
+  function remember(n){
+    if(n===page)return;
+    setPage(n);inkAt(null);
+    journal.current.append({kind:"page",page:n});
   }
-  function scale(ratio,x,y) {
-    const sc = scroll.current, paper = sc?.firstElementChild;
-    if (!paper) return;
-    const before = paper.getBoundingClientRect();
-    const sx = x ?? sc.getBoundingClientRect().left+sc.clientWidth/2;
-    const sy = y ?? sc.getBoundingClientRect().top+sc.clientHeight/2;
-    const px = (sx-before.left)/before.width, py=(sy-before.top)/before.height;
-    flushSync(() => setZoom(z=> Math.min(275,Math.max(100,z*ratio))));
-    const after = paper.getBoundingClientRect();
-    sc.scrollLeft += after.left+after.width*px-sx;
-    sc.scrollTop += after.top+after.height*py-sy;
+  function turn(n){
+    if(!doc||n<1||n>doc.numPages||writing.current)return;
+    clearWord();setTray(false);remember(n);
+    if(vertical)pages.current?.jump(n);
   }
-  const target = undoTarget(events,page,journal.current?.device);
-  const locked = !finger && tool !== "word" && tool !== "move";
-  const touchHint = locked ? "한 손가락 잠금 · 두 손가락 이동·확대" : finger ? "손가락 사용 중" :
-    tool === "word" ? "영어 단어를 누르면 뜻과 발음이 나와요" : "밀어서 이동 · 두 손가락 확대";
-  return createPortal(<dialog className="nb-room" aria-label="본문노트 수업실" onPointerDownCapture={notePen} onPointerMoveCapture={notePen} onPointerUpCapture={notePen} onCancel={e=>{e.preventDefault();close();}}>
-    <header className="nb-head"><button ref={back} onClick={close} aria-label={assignment.fromShelf?"지문 목차":"수업 목록"}><ReaderIcon name="back"/><span>{assignment.fromShelf?"지문 목차":"수업 목록"}</span></button>
-      <div><h1>{assignment.title}</h1>
-        {doc && !error && !list && <div className="nb-mode" role="status" data-locked={locked}>
-          <b>{toolNames[tool]}</b><span>{touchHint}</span>
+  useEffect(()=>{
+    if(!doc||list||error)return;
+    function arrow(e){
+      if(writing.current||document.querySelector(".nb-room dialog[open]"))return;
+      const step=arrowStep(e);
+      if(!step)return;
+      e.preventDefault();turn(page+step);
+    }
+    window.addEventListener("keydown",arrow);
+    return ()=>window.removeEventListener("keydown",arrow);
+  });
+  function append(event){
+    if(["pen","mask","remove"].includes(event.kind))inkAt(event.page);
+    journal.current.append(event);
+  }
+  const target=undoTarget(events,lastInk||page,journal.current?.device);
+  const locked=!finger&&tool!=="word"&&tool!=="move";
+  const touchHint=locked?"두 손가락으로 이동·확대":finger?"손가락 필기 중":
+    tool==="word"?"눌러서 뜻 보기 · 밀어서 이동":"밀어서 이동 · 두 손가락으로 확대";
+  function cancel(e){
+    e.preventDefault();
+    if(list){stopVoice();setList(false);}
+    else if(tray)setTray(false);
+    else if(word)clearWord();
+    else close();
+  }
+  const prev=<TurnButton className="nb-turn nb-prev" disabled={page===1} onTurn={()=>turn(page-1)} label="이전 쪽" icon={vertical?"up":"back"} penAt={penAt}/>;
+  const next=<TurnButton className="nb-turn nb-next" disabled={page===doc?.numPages} onTurn={()=>turn(page+1)} label="다음 쪽" icon={vertical?"down":"next"} penAt={penAt}/>;
+  const backLabel=assignment.fromShelf?"지문 목차":"수업 목록";
+  return createPortal(<dialog className="nb-room" aria-label="본문노트 수업실" onPointerDownCapture={notePen} onPointerMoveCapture={notePen} onPointerUpCapture={notePen} onCancel={cancel}>
+    <header className="nb-head">
+      <button className="nb-back" ref={back} onClick={close} aria-label={backLabel}><ReaderIcon name="back"/><span>{backLabel}</span></button>
+      <div className="nb-caption"><h1 title={assignment.title}>{assignment.title}</h1>
+        {doc&&!error&&!list&&<div className="nb-mode" role="status" data-locked={locked}>
+          <b>{tool==="pen"?penTypes[pen.type].label:toolNames[tool]}</b><span>{touchHint}</span>
         </div>}
       </div>
-      {!error && <output className="nb-status" data-saved={status==="내 계정에 저장됨"} aria-live="polite">{status}</output>}
+      {onBooks&&<button className="nb-books" onClick={onBooks}><ReaderIcon name="home"/>교재 선택</button>}
+      {!error&&<output className="nb-status" data-saved={status==="내 계정에 저장됨"} aria-live="polite">{status}</output>}
     </header>
-    {error ? <p role="alert" className="nb-message">{error}</p> : !doc ? <p className="nb-message">본문노트를 열고 있어요…</p> : <>
-      {list ? <WordList auth={auth} assignment={assignment.id} meta={meta} events={events} replay={readWord} speechNote={speechNote} close={()=>{stopVoice();setList(false);}}
-        onDenied={message=>{stopVoice();journal.current?.close();setError(message);}}/> : <>
-      <nav className="nb-tools" aria-label="필기 도구" data-expanded={moreTools}>
-        {Object.entries(toolNames).map(([id,label])=>
-          <button key={id} className={["remove","mask"].includes(id)?"nb-extra":undefined} aria-pressed={tool===id} onClick={()=>chooseTool(id)}>{iconPaths[id] && <ReaderIcon name={id}/>}{label}</button>)}
-        <button className="nb-extra" disabled={!target} onClick={()=>journal.current.append({kind:"undo",page,target:target.id})}>되돌리기</button>
-        <button className="nb-finger nb-extra" aria-pressed={finger} onClick={()=>{
-          if (!finger && (tool === "word" || tool === "move")) chooseTool("pen");
-          setFinger(!finger);
-        }}>손가락 필기</button>
-        <button className="nb-extra" onClick={()=>{clearWord();setList(true);}}><ReaderIcon name="book"/>내 단어</button>
-        <button className="nb-more" aria-expanded={moreTools} onClick={()=>setMoreTools(!moreTools)}>{moreTools?"도구 접기":"도구 더보기"}</button>
-      </nav>
-      <div className="nb-reader">
-      <TurnButton className="nb-turn nb-prev" disabled={page===1} onTurn={()=>turn(page-1)} label="이전 쪽" icon="back" penAt={penAt}/>
-      <div className="nb-scroll" ref={scroll} data-locked={locked}>
-        <InkPage key={page} doc={doc} page={page} ink={visibleInk(events,page)} tool={tool} locked={locked}
-          append={journal.current.append} zoom={zoom} setZoom={scale} scrollRef={scroll} onTurn={turn} onError={setError} onWord={pickWord} selectedBox={word} penAt={penAt}/>
+    {error?<p role="alert" className="nb-message">{error}</p>:!doc?<p className="nb-message">본문노트를 열고 있어요…</p>:<>
+      {list&&<WordList auth={auth} assignment={assignment.id} meta={meta} events={events} replay={readWord} speechNote={speechNote} close={()=>{stopVoice();setList(false);}}
+        onDenied={message=>{stopVoice();journal.current?.close();setError(message);}}/>}
+      <div className="nb-workspace" data-vertical={vertical} hidden={list}>
+        <nav className="nb-tools" aria-label="필기 도구" data-expanded={moreTools}>
+          <button aria-pressed={tool==="word"} onClick={()=>chooseTool("word")}><ReaderIcon name="word"/>단어 뜻</button>
+          <button aria-pressed={tool==="pen"} onClick={()=>{apply(pen);setTray(!tray);}}>
+            <ReaderIcon name="pen"/><i style={{background:pen.color}}/>펜</button>
+          <button className="nb-settings" aria-label="펜 설정" title="펜 설정" aria-expanded={tray} onClick={()=>{apply(pen);setTray(!tray);}}><ReaderIcon name="settings"/></button>
+          {favorites.map((p,i)=><button className="nb-extra nb-pin" key={i} title={penTypes[p.type].label+" · "+p.width}
+            aria-label={"빠른 펜 "+(i+1)+" "+penTypes[p.type].label} aria-pressed={tool==="pen"&&samePen(p,pen)}
+            onClick={()=>{apply(p);setTray(false);}}><StrokeSample pen={p}/></button>)}
+          {["remove","mask"].map(id=><button key={id} className="nb-extra" aria-pressed={tool===id} onClick={()=>chooseTool(id)}>{toolNames[id]}</button>)}
+          <button className="nb-extra" disabled={!target} onClick={()=>journal.current.append({kind:"undo",page:target.page,target:target.id})}>되돌리기</button>
+          <button className="nb-finger nb-extra" aria-pressed={finger} onClick={()=>{
+            if(!finger&&(tool==="word"||tool==="move"))apply(pen);
+            setTray(false);setFinger(!finger);
+          }}>손가락 필기</button>
+          <button className="nb-extra" onClick={()=>{clearWord();setTray(false);setList(true);}}><ReaderIcon name="book"/>내 단어</button>
+          <button className="nb-layout" title={vertical?"좌우로 넘기기":"상하로 넘기기"}
+            onClick={()=>{clearWord();setTray(false);update({...prefs,direction:vertical?"horizontal":"vertical"});}}>
+            <span>쪽 넘김</span>{vertical?"↕ 상하":"↔ 좌우"}</button>
+          <button className="nb-more" aria-expanded={moreTools} onClick={()=>setMoreTools(!moreTools)}>{moreTools?"접기":"더보기"}</button>
+        </nav>
+        <div className="nb-reader">
+          {tray&&<PenTray pen={pen} apply={apply} favorites={favorites} keep={favorites=>update({...prefs,favorites})} close={()=>setTray(false)}/>}
+          {!vertical&&prev}
+          <Pages ref={pages} layout={layout} doc={doc} events={events} page={page} direction={direction} tool={tool} locked={locked}
+            append={append} zoom={zoom} changeZoom={setZoom} onTurn={turn} onPage={remember} onError={setError} onWord={pickWord}
+            word={word} penAt={penAt} writing={writing} pen={pen}/>
+          {!vertical&&next}
+          {word?<WordCard key={word.page+":"+word.x+":"+word.y} box={word} page={word.page} meta={meta} auth={auth} events={events} append={append}
+            replay={()=>readWord(word.text)} speechNote={speechNote} close={clearWord}/>:speechNote&&<p className="nb-speech" role="status">{speechNote}</p>}
+          <footer className="nb-foot">
+            <div className="nb-pager">{vertical&&prev}
+              <label className="nb-position" style={{"--read":(100*page/doc.numPages)+"%"}}><strong aria-live="polite">{page} / {doc.numPages}쪽</strong>
+                <select aria-label="쪽 선택" value={page} onChange={e=>{turn(Number(e.target.value));e.target.blur();}}>
+                  {layout.ratios.map((_,i)=><option key={i} value={i+1}>{i+1}쪽</option>)}
+                </select>
+              </label>
+              {vertical&&next}
+            </div>
+            <div className="nb-zoom">
+              <button disabled={zoom<=25} onClick={()=>pages.current.scale(1/1.25)} aria-label="축소">−</button>
+              <button title="기본 크기" aria-label="기본 크기" onClick={()=>pages.current.scale(100/zoom)}>{Math.round(zoom)}%</button>
+              <button disabled={zoom>=275} onClick={()=>pages.current.scale(1.25)} aria-label="확대">＋</button>
+            </div>
+          </footer>
+        </div>
       </div>
-      <TurnButton className="nb-turn nb-next" disabled={page===doc.numPages} onTurn={()=>turn(page+1)} label="다음 쪽" icon="next" penAt={penAt}/>
-      {word ? <WordCard key={page+":"+word.x+":"+word.y} box={word} page={page} meta={meta} events={events} append={journal.current.append}
-        replay={()=>readWord(word.text)} speechNote={speechNote} close={clearWord}/> : speechNote && <p className="nb-speech" role="status">{speechNote}</p>}
-      <footer className="nb-foot"><strong className="nb-position" style={{"--read":(100*page/doc.numPages)+"%"}} aria-live="polite">{page} / {doc.numPages}쪽</strong>
-        <div className="nb-zoom"><button disabled={zoom<=100} onClick={()=>scale(1/1.25)} aria-label="축소">−</button>
-        <span>{Math.round(zoom)}%</span><button disabled={zoom>=275} onClick={()=>scale(1.25)} aria-label="확대">＋</button></div></footer>
-      </div>
-    </>}</>}
+    </>}
   </dialog>,document.body);
 }

@@ -4,7 +4,7 @@ import {request} from "../notebook/journal.mjs";
 const Notebook=lazy(()=>import("../notebook/Notebook.jsx"));
 const number=n=>String(n).padStart(2,"0");
 
-export function ReadingContents({book,auth}){
+export function ReadingContents({book,auth,onBooks}){
   const shelf="shelf-"+book.notebookShelf;
   const [rows,setRows]=useState([]),[error,setError]=useState(""),[attempt,retry]=useState(0);
   const [group,show]=useState(0),[selected,choose]=useState(null),[opened,open]=useState(null);
@@ -40,7 +40,7 @@ export function ReadingContents({book,auth}){
       </div>;
     })}
     {opened&&<Suspense fallback={<p role="status">본문노트를 열고 있어요…</p>}>
-      <Notebook assignment={opened} auth={auth} close={()=>open(null)}/>
+      <Notebook onBooks={onBooks} assignment={opened} auth={auth} close={()=>open(null)}/>
     </Suspense>}
   </div>;
 }

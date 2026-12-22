@@ -1,0 +1,25 @@
+.wf-sheet{box-sizing:border-box;width:min(390px,calc(100vw - 24px));max-width:none;max-height:86dvh;margin:auto;padding:20px;background:white;color:#183f3a;border:1px solid #ceded9;border-radius:19px;box-shadow:0 14px 64px #132d3440;overflow:auto;overscroll-behavior:contain;word-break:keep-all;overflow-wrap:anywhere;font-family:"Pretendard Variable",system-ui,sans-serif}
+.wf-sheet::backdrop{background:#10233169}
+.wf-heading,.wf-entry,.wf-items label{display:flex;align-items:center;gap:8px}
+.wf-heading{justify-content:space-between}
+.wf-sheet h2{font-size:19px;margin:0}
+.wf-sheet form>strong{display:block;font-size:26px;margin:10px 0 2px}
+.wf-sheet form p{font-size:14px;line-height:1.6;margin:4px 0 14px;color:#526660}
+.wf-sheet form p[role=alert]{color:#a23821}
+.wf-sheet form button,.wf-filter button{min-height:44px;min-width:44px;cursor:pointer;font:inherit;font-size:14px;font-weight:650;color:#1b5148;border:1px solid #dce5e2;background:#fff;border-radius:10px;padding:8px}
+.wf-sheet form .wf-heading button{font-size:24px;line-height:1;border:0}
+.wf-items{max-height:32dvh;overflow:auto}
+.wf-items label{padding:12px 2px;cursor:pointer;border-top:1px solid #e4ece8;font-size:16px}
+.wf-items input{margin:0 6px 0 0;flex:0 0 20px;height:20px;accent-color:#17615a}
+.wf-entry input{font:inherit;border:1.5px solid #9cbfb2;padding:10px;border-radius:10px;min-width:0;flex:1}
+.wf-sheet form .wf-add,.wf-sheet form .wf-save{width:100%;background:#edf6f2;border:0}
+.wf-sheet form .wf-save{margin-top:16px;background:#165b50;color:white;font-size:16px;min-height:48px}
+.wf-sheet form button:disabled{opacity:.5}
+.wf-filter,.nb-list .wf-filter{display:flex;gap:6px;justify-content:flex-start;overflow-x:auto;margin:0 0 12px;padding:3px 1px}
+.wf-filter button{white-space:nowrap;padding:8px 13px;flex-shrink:0}
+.wf-filter button[aria-pressed=true]{background:#175d53;color:white;border-color:#175d53}
+.pw .wf-filter button[aria-pressed=true]{background:#185cd5;color:white}
+.pw .pw-file{color:#1855af;background:#f0f5ff;font-size:13px;padding:6px 9px;border:none;max-width:120px;overflow-wrap:anywhere}
+.pw-row .pw-controls{display:flex;align-items:center;gap:5px}
+.nb-room .nb-save-word{background:#165b50;color:white;border-color:transparent}
+@media(max-width:540px){.pw-row .pw-controls{flex-direction:column;max-width:85px}.pw .pw-file{max-width:85px}}

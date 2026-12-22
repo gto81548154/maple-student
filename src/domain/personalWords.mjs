@@ -30,6 +30,8 @@ export async function readStars(stars,load){
 }
 
 const normalize=s=>String(s||"").normalize("NFKC").toLowerCase().replace(/[’‘]/g,"'").trim().replace(/\s+/g," ");
+export const folderKey=w=>"w:"+normalize(w);
+export const inFolder=(folders,id,w)=>!id||!!folders?.items?.[folderKey(w)]?.includes(id);
 export function savedDate(at){
   const t=Number(at);
   if(!Number.isFinite(t)||t<946684800000||t>253402268799999-9*3600000)return "";

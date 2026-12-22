@@ -76,7 +76,7 @@ export function BookShelf({C,busyRef,drafts}){
     <button className="ms-link" onClick={back}>‹ 내 교재</button>
     <div className="ms-panel"><small>{labels[selected.shelf]}</small><h2>{selected.name.replace(/^(단어|독해|문법|구문|듣기|모의고사)-/,"").replace(/-/g," ")}</h2>
       {selected.choice&&<button className="ms-link" onClick={()=>setReading(false)}>‹ 학습 선택</button>}
-      {selected.contents?<ReadingContents key={selected.key} book={selected} auth={C.notebookAuth}/>:
+      {selected.contents?<ReadingContents onBooks={back} key={selected.key} book={selected} auth={C.notebookAuth}/>:
         selected.chapters?<ChapterContents area={selected.areaId}/>:<p>이 교재의 공부 범위는 숙제에서 확인하세요.</p>}
       <div className="ms-actions">
         {selected.videoKey&&<button onClick={()=>C.goTab("videos",{videoBook:selected.videoKey})}>강의 보기</button>}
