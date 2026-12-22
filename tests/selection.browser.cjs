@@ -83,6 +83,27 @@ const {chromium}=require('playwright');
       assert.equal(dims[0],dims[1],JSON.stringify(dims));
       console.log('layout',dims);
     }
+    const first=f.locator('[data-word="jigak-0401"]');
+    const count=f.locator('.ss-count');
+    const waitCount=async n=>count.filter({hasText:'남은 단어 '+n+' / 200'}).waitFor();
+    await first.locator('.ss-action').click();
+    await waitCount(199);
+    await a.f.locator(shelf).nth(2).click();
+    await a.f.locator('[data-word="jigak-0401"] .ss-action').click();
+    await a.f.getByText(/다른 변경/).waitFor();
+    await page.reload();
+    await f.locator(shelf).nth(2).click();
+    await waitCount(199);
+    assert.equal(await first.locator('.ss-action').innerText(),'되돌리기');
+    await first.locator('.ss-action').click();
+    await waitCount(200);
+    const save=mock.env.PRINT_FILES.put;
+    mock.env.PRINT_FILES.put=async()=>{throw Error('offline');};
+    await first.locator('.ss-action').click();
+    await f.getByText(/저장 확인에 실패/).waitFor();
+    await waitCount(200);
+    mock.env.PRINT_FILES.put=save;
+    console.log('PASS 200 → 199 → reload → 200 / conflict / failed save');
     // Later stages
     await f.locator('#btnShelf').click();
     assert.equal(await f.locator('#bookGrid').innerText(),origBooks);

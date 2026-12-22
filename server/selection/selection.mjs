@@ -53,7 +53,32 @@ export function createSelection(books, accounts, auth) {
         }));
         return reply(200,{groups});
       }
-      return reply(405);
+      if (request.method!=='PUT') return reply(405);
+      if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply(415);
+      const input=await request.json().catch(()=>null);
+      const match=index.get(input?.id);
+      if (!match || !allowed.includes(match.key)) return reply(403);
+      const {key,row}=match;
+      const {path,edits,etag}=await read(env.PRINT_FILES,key);
+      const old=stateOf(row,edits);
+      if (old.rev!==input.rev) return reply(409);
+      let {level,status}=old;
+      if (input.action==='remove' && status==='남김') status='뺌';
+      else if (input.action==='restore' && status==='뺌') status='남김';
+      else return reply(400);
+      edits[row.id]={level,status,rev:old.rev+1,actor:tid,
+        editor:owner?'원장':String(user.name || '담당 선생님'),time:new Date().toISOString()};
+      // One conditional write per kind. Never overwrite a newer snapshot, even on first save.
+      const saved=await env.PRINT_FILES.put(path,JSON.stringify(edits),{
+        onlyIf:etag ? {etagMatches:etag} : {etagDoesNotMatch:'*'},
+        httpMetadata:{contentType:'application/json; charset=utf-8',cacheControl:'private, no-store'}
+      });
+      if (!saved) return reply(409);
+      const changes=Object.keys(edits).map(id=>{
+        const {actor,...edit}=edits[id];
+        return {id,...edit};
+      });
+      return reply(200,{changes});
     } catch { return reply(503); }
   };
 }

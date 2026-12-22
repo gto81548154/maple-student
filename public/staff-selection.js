@@ -21,7 +21,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
   css.href='/staff-selection.css';
   document.head.append(css);
   shelf.className=panel.className='ss';
-  let groups=[], active='', level=1, busy=false;
+  let groups=[], active='', level=1, busy=false, notice='누를 때마다 바로 저장됩니다.';
   const current=()=>groups.find(g=>g.key===active);
   const layout=on=>{
     document.documentElement.classList.toggle('ss-open',on);
@@ -60,20 +60,54 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     shelf.hidden=err.status===403 || err.status===404;
     if (!shelf.hidden) shelf.append(button('시험용 단어장 다시 불러오기','ss-plain',refresh));
   }
-  async function refresh(){
+  async function refresh(message){
     if (busy) return;
     busy=true;
     try {
       const data=await request();
       if (!data.groups?.length) throw Error('목록 없음');
       groups=data.groups;
+      notice=typeof message==='string'?message:'누를 때마다 바로 저장됩니다.';
       renderShelf();
       if (active && !current()) goShelf();
-      if (active) draw();
+      if (active) draw(panel.querySelector('.ss-list')?.scrollTop);
     } catch(err){
       if (active) goShelf();
       fallback(err);
     } finally { busy=false; }
+  }
+  function lock(locked){
+    busy=locked;
+    for (const node of [shelf,panel]) {
+      node.querySelectorAll('button,select').forEach(b=>b.disabled=locked);
+      node.setAttribute('aria-busy',String(locked));
+    }
+  }
+  async function change(w,action,to){
+    if (busy || !active) return;
+    const group=current();
+    const y=panel.querySelector('.ss-list').scrollTop;
+    lock(true);
+    panel.querySelector('.ss-status').textContent='저장 중…';
+    try {
+      const {changes}=await request({id:w.id,rev:w.rev,action,to});
+      const updates=new Map(changes.map(x=>[x.id,x]));
+      if (!updates.has(w.id)) throw Error('저장 결과 없음');
+      for (const item of group.rows) if (updates.has(item.id)) Object.assign(item,updates.get(item.id));
+      notice=w.word+' · 저장됨';
+      renderShelf();
+      if (active) draw(y,w.id);
+      lock(false);
+    } catch(e){
+      lock(false);
+      if (e.status===403){
+        if (active) goShelf();
+        fallback(e);
+        return;
+      }
+      await refresh(e.status===409 ? '다른 변경이 있어 최신 내용을 불러왔습니다. 확인 후 다시 선택해 주세요.'
+        : '저장 확인에 실패해 다시 읽었습니다. 단어 상태를 확인해 주세요.');
+    }
   }
   function select(key,n){
     if (busy) return;
@@ -118,9 +152,14 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const meaning=element('div','ss-meaning',w.meaning);
     if (w.check) meaning.append(element('span','ss-tag','뜻 확인'));
     row.append(element('span','ss-number',w.num??'—'),english,meaning);
+    const out=w.status==='뺌';
+    row.classList.toggle('ss-out',out);
+    const action=button(out?'되돌리기':'빼기','ss-plain ss-action',()=>change(w,out?'restore':'remove'));
+    action.setAttribute('aria-label',w.word+' '+action.textContent);
+    row.append(action);
     return row;
   }
-  function draw(){
+  function draw(y=0,focus=''){
     const group=current();
     const layout=element('div','ss-layout');
     const main=element('div','ss-main');
@@ -133,7 +172,11 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const labels=element('div','ss-row ss-labels');
     for (const label of ['번호','단어','뜻','']) labels.append(element('span','',label));
     list.append(labels,...rows.map(line));
-    main.append(head,list);
+    const foot=element('div','ss-foot');
+    const status=element('span','ss-status',notice);
+    status.setAttribute('role','status');
+    foot.append(status,button('새로 읽기','ss-plain',refresh));
+    main.append(head,list,foot);
     const picker=element('select','ss-select');
     picker.setAttribute('aria-label','시험용 단어장 선택');
     for (const item of groups) for (const n of levels){
@@ -149,6 +192,8 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     try { panel.style.setProperty('--ss-height',(window.parent.innerHeight-390)+'px'); } catch {}
     layout.append(choices(true),picker,main);
     panel.replaceChildren(layout);
+    list.scrollTop=y;
+    if (focus) list.querySelector('[data-word="'+focus+'"] .ss-action')?.focus({preventScroll:true});
   }
   return {back,leave,refresh};
 }
