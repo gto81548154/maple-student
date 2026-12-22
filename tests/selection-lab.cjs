@@ -27,6 +27,10 @@ async function run(tid){
       return r.fulfill({contentType:p==="/"?"text/html; charset=utf-8":p.endsWith(".css")?"text/css":p.endsWith(".js")?"application/javascript":"application/json",body:await files(p)});
     }
     if(u.hostname!=="sync.invalid")return r.abort();
+    if(req.method()==="OPTIONS"&&p==="/voca/staff-selection"){
+      const res=await send(p+u.search,null,req.headers(),"OPTIONS");
+      return r.fulfill({headers:Object.fromEntries(res.headers),status:res.status,body:""});
+    }
     if(req.method()==="OPTIONS")return r.fulfill({headers,body:""});
     routes.push(p);
     let json={success:true},status=200;
@@ -36,7 +40,8 @@ async function run(tid){
     if(p==="/voca/staff-selection"){
       if(tablet)assert(token?.startsWith("staff_"));
       const res=await send(p+u.search,body,token?{"X-Mapl-Tablet":token}:{Authorization:req.headers().authorization},req.method());
-      return r.fulfill({headers,json:await res.json(),status:res.status});
+      assert(["*",origin].includes(res.headers.get("access-control-allow-origin")));
+      return r.fulfill({headers:Object.fromEntries(res.headers),json:await res.json(),status:res.status});
     }
     if(p.startsWith("/tablet/")||p==="/teacher/home"||p==="/teacher/students"||p==="/student-bundle"){
       const res=await send(p+u.search,body,token?{"X-Mapl-Tablet":token}:{},req.method());

@@ -18,6 +18,7 @@ const {webkit}=require('playwright');
       const errors=[];
       page.on('pageerror',e=>errors.push(e.message.slice(0,100)));
       await page.addInitScript(isPad=>{
+        delete AbortSignal.timeout;
         Object.defineProperty(navigator,'platform',{value:isPad?'MacIntel':'iPhone'});
         Object.defineProperty(navigator,'maxTouchPoints',{value:5});
         // An iPad with file sharing, and an iPhone without that permission.

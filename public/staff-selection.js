@@ -46,6 +46,20 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     return true;
   }
   async function request(change){
+    // Older WebKit lacks AbortSignal.timeout. Include response parsing in the same deadline.
+    const controller=typeof AbortController==='function'?new AbortController():null;
+    let timer;
+    const deadline=new Promise((_,reject)=>{
+      timer=setTimeout(()=>{
+        reject(Error('응답 시간 초과'));
+        controller?.abort();
+      },15000);
+    });
+    try {
+      return await Promise.race([send(change,controller?.signal),deadline]);
+    } finally { clearTimeout(timer); }
+  }
+  async function send(change,signal){
     const url=new URL(auth.api+'/voca/staff-selection');
     url.searchParams.set('id',auth.id);
     const headers={};
@@ -55,17 +69,25 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const r=await fetch(url.href,{headers,method:change?'PUT':'GET',
       body:change ? JSON.stringify(change) : undefined,
       cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
-      signal:AbortSignal.timeout(15000)});
+      signal});
     if (!r.ok) throw Object.assign(Error('단어 선별'),{status:r.status});
     const data=await r.json();
     if (data?.feature!=='staff-selection/v1') throw Object.assign(Error('선별 서버 확인 필요'),{status:404});
     return data;
   }
-  function fallback(err){
+  function showFailure(err,message,initial=false){
+    // A transient network failure must not replace a loaded list or its scroll position.
+    if (![401,403,404].includes(err.status) && !initial){
+      if (!active) return;
+      notice=message;
+      panel.querySelector('.ss-status').textContent=notice;
+      return;
+    }
+    if (active) goShelf();
     leave();
     groups=[];
     shelf.replaceChildren();
-    shelf.hidden=err.status===403;
+    shelf.hidden=err.status===401 || err.status===403;
     if (shelf.hidden) return;
     const alert=element('div','ss-error');
     alert.setAttribute('role','alert');
@@ -77,6 +99,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
   }
   async function refresh(message){
     if (busy) return;
+    const initial=!active;
     lock(true);
     try {
       const data=await request();
@@ -87,8 +110,9 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       if (active && !current()) goShelf();
       if (active) draw(panel.querySelector('.ss-list')?.scrollTop);
     } catch(err){
-      if (active) goShelf();
-      fallback(err);
+      showFailure(err,typeof message==='string' ?
+        '다른 변경이 있습니다. 연결 후 새로 읽기를 눌러 주세요.' :
+        '새로 읽지 못했습니다. 연결 후 다시 시도해 주세요.',initial);
     } finally { lock(false); }
   }
   function lock(locked){
@@ -117,13 +141,9 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       lock(false);
     } catch(e){
       lock(false);
-      if (e.status===403 || e.status===404){
-        if (active) goShelf();
-        fallback(e);
-        return;
-      }
-      await refresh(e.status===409 ? '다른 변경이 있어 최신 내용을 불러왔습니다. 확인 후 다시 선택해 주세요.'
-        : '저장 확인에 실패해 다시 읽었습니다. 단어 상태를 확인해 주세요.');
+      if (e.status===409)
+        await refresh('다른 변경이 있어 최신 내용을 불러왔습니다. 확인 후 다시 선택해 주세요.');
+      else showFailure(e,'저장 확인 실패. 연결 후 다시 눌러 주세요.');
     }
   }
   async function exportLatest(){
@@ -163,8 +183,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
         area.scrollIntoView({block:'nearest'});
       } else file.save();
     } catch(e){
-      if (e.status===403 || e.status===404) { if (active) goShelf(); fallback(e); }
-      else if (active) panel.querySelector('.ss-status').textContent='내려받지 못했습니다. 다시 시도해 주세요.';
+      showFailure(e,'내려받지 못했습니다. 다시 시도해 주세요.');
     } finally { lock(false); }
   }
   function select(key,n){

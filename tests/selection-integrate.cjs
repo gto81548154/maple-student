@@ -30,6 +30,19 @@ delete require.cache[require.resolve('./tablet/mock.cjs')];
 const fixture=load(prepared);
 const {tokens,save,send,secret,env,students}=fixture;
 async function verify(){
+  for(const fields of ['authorization','x-mapl-tablet']){
+    for(const method of ['GET','PUT']){
+      const headers=method==='GET'?fields:fields+',content-type';
+      const r=await send('/voca/staff-selection',null,{Origin:'https://app.invalid',
+        'Access-Control-Request-Method':method,'Access-Control-Request-Headers':headers},'OPTIONS');
+      assert.ok(r.ok);
+      assert.ok(['*','https://app.invalid'].includes(r.headers.get('access-control-allow-origin')));
+      const allowed=kind=>(r.headers.get('access-control-allow-'+kind)||'').toLowerCase().split(/,\s*/);
+      assert.ok(allowed('methods').includes(method.toLowerCase()));
+      for (const field of headers.split(',')) assert.ok(allowed('headers').includes(field));
+    }
+  }
+  console.log('PASS actual combined worker OPTIONS for GET/PUT with Authorization and tablet headers');
   tokens.admin={token:secret()};
   save('teacher_tokens3',tokens);
   const ask=async(tid,payload,as=tid)=>{

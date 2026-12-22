@@ -4274,7 +4274,8 @@ async function prefetchBooks(){
   await loadBookIndex();                        // 완성된 책만 책장에 올리기
   await Promise.all([loadNaesin(), loadNsIndex()]);   // [내신 2차수] 내 학교 시험범위 단어책 · [128차수] 올린 내신 묶음 목록
   renderShelf(); show('shelf');
-  if (PICKMODE && STU.api && STU.t && !STU.ro) loadStaffSelection();
+  // 선생님 화면은 원장도 pk=1이다. 마스터 홈(mk=1만 있음)은 기존 교재만 연다.
+  if (PICKMODE && STU.pk && STU.api && STU.t && !STU.ro) loadStaffSelection();
   // 교체 직후에는 서버 기록과 대조하기 전에 빈 판을 열지 않는다.
   const waitForRecords = STU && !STU.master && !IS_TEACHER_VOCA && BOOKS.some(b=>editionGroup(b)&&STU.books.includes(b.id));
   const ready = () => { SHELF_READY = true; tryOpenTodayPick(); tryOpenLastBook(); tryOpenTaskBook(); tryOpenHwBook(); };

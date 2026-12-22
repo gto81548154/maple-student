@@ -10,21 +10,23 @@ const {chromium}=require('playwright');
   const errors=[],writes=[],events=[];
   const read=f=>fs.readFileSync(path.join(process.env.BUILT?'dist':'public',f));
   const screens=process.env.TEST_ROOT;
-  async function start(user,width=1250,student=false,tablet=false,extra=''){
+  async function start(user,width=1250,student=false,tablet=false,masterHome=false){
     const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<900,acceptDownloads:true});
+    await page.addInitScript(()=>{delete AbortSignal.timeout;});
     page.setDefaultTimeout(4800);
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('console',m=>{ if(m.text()==='picked')events.push('picked'); });
     const id=student?'pupil':user==='admin'?'__master__':'__teacher__'+user;
     const params=new URLSearchParams({api:'http://local.test',id,t:user+(tablet?'-tablet':'-key'),
-      ...(!student?{pk:'1',pick:'1'}:{}),...(user==='admin'?{mk:'1'}:{})});
-    const url=tablet?'tablet=1':params.toString()+extra;
+      ...(!student?{pick:'1'}:{}),...(!student&&!masterHome?{pk:'1'}:{}),...(user==='admin'?{mk:'1'}:{})});
+    const url=tablet?'tablet=1':params.toString();
     const frame='<meta charset="utf-8"><style>body{margin:0}section{max-width:568px;margin:auto;padding:16px}iframe{border:0;width:100%;height:900px}</style><style>'+
       fs.readFileSync('src/screens/teacher/teacher.css','utf8')+'</style>'+
       '<script>window.mapleTabletVoca=win=>{const f=win.fetch.bind(win);win.fetch=(src,init={})=>{let u=new URL(src,location.href);if(u.searchParams.has("t")){const headers=new Headers(init.headers); headers.set("X-Mapl-Tablet",u.searchParams.get("t"));u.searchParams.delete("t");return f(u.href,{...init,headers})}return f(src,init)};return '+JSON.stringify(params.toString())+'}; window.onmessage=e=>{if(e.data?.type==="maplVocaPicked")console.log("picked")}</script>'+
       '<section><div class="th-voca-pick"><iframe src="/voca.html?'+url+'"></iframe></div></section>';
     await page.route('**/*',async route=>{
       const req=route.request(),u=new URL(req.url()),p=u.pathname;
+      if(masterHome && /staff-(selection|export)/.test(p)) errors.push('master home requested '+p);
       if(u.host!=='local.test') return route.abort();
       if(p==='/') return route.fulfill({contentType:'text/html',body:frame});
       if(['/voca.html','/staff-selection.js','/staff-selection.css','/book-drawer.css','/staff-export.js'].includes(p)){
@@ -51,6 +53,12 @@ const {chromium}=require('playwright');
     const {page,f}=await start('admin');
     const shelf='#staffSelectionShelf .ss-level';
     const row='#staffSelection [data-word]';
+    const master=await start('admin',1250,false,false,true);
+    assert.ok(await master.f.locator('#bookGrid > *').count());
+    assert.equal(await master.f.locator('#staffSelectionShelf').isVisible(),false);
+    assert.equal(await master.f.locator(shelf).count(),0);
+    assert.equal(await page.frames()[1].evaluate(()=>typeof AbortSignal.timeout),'undefined');
+    console.log('PASS master home ordinary books only; native timeout unavailable');
     await f.locator(shelf).first().waitFor();
     assert.equal(await f.locator(shelf).count(),10);
     assert.equal(await f.locator('#staffSelectionShelf').getByText('200 / 200',{exact:true}).count(),10);
@@ -104,10 +112,62 @@ const {chromium}=require('playwright');
     const save=mock.env.PRINT_FILES.put;
     mock.env.PRINT_FILES.put=async()=>{throw Error('offline');};
     await first.locator('.ss-action').click();
-    await f.getByText(/저장 확인에 실패/).waitFor();
+    await f.getByText(/저장 확인 실패/).waitFor();
     await waitCount(200);
     mock.env.PRINT_FILES.put=save;
     console.log('PASS 200 → 199 → reload → 200 / conflict / failed save');
+    const offline=await start('staff-A',390);
+    const view=offline.f;
+    await view.locator(shelf).nth(3).click();
+    const word=view.locator('.ss-action').nth(127);
+    await word.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const state=async()=>view.locator('#staffSelection').evaluate(el=>[
+      el.querySelector('.ss-select').value,el.querySelector('.ss-list').scrollTop,
+      el.querySelector('.ss-count').textContent,el.querySelectorAll('.ss-action')[127].textContent]);
+    const before=await state();
+    assert.ok(before[1]>0 && before[0]==='jigak-4');
+    const requests=[];
+    const pathMatch='**/voca/staff-selection?*';
+    let mode='offline',resumeRequest;
+    await offline.page.route(pathMatch,async r=>{
+      const verb=r.request().method();
+      requests.push(verb);
+      if(mode==='conflict' && verb==='PUT') return r.fulfill({status:409,json:{}});
+      if(mode==='stall') await new Promise(resolve=>{resumeRequest=resolve;});
+      return r.abort('internetdisconnected');
+    });
+    await word.tap();
+    await view.getByText(/저장 확인 실패/).waitFor();
+    assert.deepEqual(requests,['PUT']);
+    assert.deepEqual(await state(),before);
+    if(screens) await view.locator('#staffSelection').screenshot({path:path.join(screens,'offline.png')});
+    await view.getByRole('button',{name:'새로 읽기',exact:true}).tap();
+    await view.getByText(/새로 읽지 못했습니다/).waitFor();
+    assert.deepEqual(await state(),before);
+    mode='conflict';
+    await word.tap();
+    await view.getByText(/다른 변경이 있습니다/).waitFor();
+    assert.deepEqual(requests,['PUT','GET','PUT','GET']);
+    assert.deepEqual(await state(),before);
+    mode='stall';
+    const since=Date.now();
+    await word.tap();
+    await view.getByText(/저장 확인 실패/).waitFor({timeout:19500});
+    assert.ok(Date.now()-since>=14800);
+    resumeRequest();
+    assert.deepEqual(await state(),before);
+    await offline.page.unroute(pathMatch);
+    await view.getByRole('button',{name:'새로 읽기',exact:true}).tap();
+    await view.getByText(/누를 때마다/).waitFor();
+    assert.deepEqual(await state(),before);
+    await offline.page.route(pathMatch,r=>r.fulfill({status:403,json:{}}));
+    await word.tap();
+    await view.locator('#staffSelection').waitFor({state:'hidden'});
+    assert.equal(await view.locator(row).count(),0);
+    assert.equal(await view.locator(shelf).count(),0);
+    console.log('PASS access revoked while editing clears private words and shelf');
+    await offline.page.close();
+    console.log('PASS offline PUT, manual reload failure, conflict with failed GET, 15s timeout, reconnect: level 4, count, word and scroll preserved');
     await f.getByRole('button',{name:'예비 단어 40'}).click();
     assert.equal(await f.locator('.ss-reason').count(),40);
     assert.match(await f.locator('.ss-status').innerText(),/바로 저장/);
