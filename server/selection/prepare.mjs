@@ -1,9 +1,10 @@
-// Builds a review copy only. No network, deployment, or storage writes.
+// Shared by the sealed review source and the offline release builder. No network or storage writes.
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 
 export const baseline = '2fe7d6012872f07ba5b55e0d3d8afa42d90fae9a60efc97b6ab82d237183a422';
+export const buildLabel = '마플싱커 1223 선생님 지각·숙제 미완료 단어 선별';
 export const sha = text => createHash('sha256').update(text).digest('hex');
 export const kinds = {jigak:'지각 단어 선별', sukje:'숙제 미완료 단어 선별'};
 
@@ -58,6 +59,11 @@ export function mergeSource(worker, books, accounts) {
   const hook='async function handleVoca(request, env, url, path, corsHeaders) {';
   assert.equal(worker.split(hook).length,2);
   assert.ok(!worker.includes('handleStaffSelection'));
+  const previous='const WORKER_PATCH_BUILD = "마플싱커 1222 교직원 태블릿 사용 종료까지 연결 유지";';
+  if (worker.includes('const WORKER_PATCH_BUILD')) {
+    assert.equal(worker.split(previous).length,2,'서버 판 표시가 달라졌습니다.');
+    worker=worker.replace(previous,'const WORKER_PATCH_BUILD = '+JSON.stringify(buildLabel)+';');
+  }
   const code=readFileSync(new URL('./selection.mjs',import.meta.url),'utf8')
     .replace('export function createSelection','function createSelection');
   const mount='  if (path === "/voca/staff-selection") return handleStaffSelection(request, env, url, corsHeaders);';

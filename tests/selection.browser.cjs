@@ -10,7 +10,7 @@ const {chromium}=require('playwright');
   const errors=[],writes=[],events=[];
   const read=f=>fs.readFileSync(path.join(process.env.BUILT?'dist':'public',f));
   const screens=process.env.TEST_ROOT;
-  async function start(user,width=1250,student=false,tablet=false,masterHome=false,backend=mock){
+  async function start(user,width=1250,student=false,tablet=false,masterHome=false,backend=mock,delay=null){
     const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<900,acceptDownloads:true});
     await page.addInitScript(()=>{delete AbortSignal.timeout;});
     page.setDefaultTimeout(4800);
@@ -19,6 +19,7 @@ const {chromium}=require('playwright');
     const id=student?'pupil':user==='admin'?'__master__':'__teacher__'+user;
     const params=new URLSearchParams({api:'http://local.test',id,t:user+(tablet?'-tablet':'-key'),
       ...(!student?{pick:'1'}:{}),...(!student&&!masterHome?{pk:'1'}:{}),...(user==='admin'?{mk:'1'}:{})});
+    if(delay){params.set('pbook','wm_basic');params.set('plec','1,2');}
     const url=tablet?'tablet=1':params.toString();
     const frame='<meta charset="utf-8"><style>body{margin:0}section{max-width:568px;margin:auto;padding:16px}iframe{border:0;width:100%;height:900px}</style><style>'+
       fs.readFileSync('src/screens/teacher/teacher.css','utf8')+'</style>'+
@@ -28,6 +29,17 @@ const {chromium}=require('playwright');
       const req=route.request(),u=new URL(req.url()),p=u.pathname;
       if(masterHome && /staff-(selection|export)/.test(p)) errors.push('master home requested '+p);
       if(u.host!=='local.test') return route.abort();
+      if(delay && p==='/voca/books-meta')return route.fulfill({json:{books:[{id:'wm_basic',v:'slow',n:40}],ready:['wm_basic']}});
+      if(delay && (p==='/voca/books/wm_basic.json'||p.startsWith('/voca/picks/'))){
+        if(p===delay.path){
+          delay.started.resolve();
+          await delay.release.promise;
+        }
+        const json=p.startsWith('/voca/picks/')?{}:Array.from({length:40},(_,i)=>({id:i+1,w:'slow'+i,senses:[{m:['뜻']}],lec:1+Math.floor(i/10),p:'',st:'',ef:'',ed:'',wr:['가','나','다']}));
+        await route.fulfill({json});
+        if(p===delay.path)delay.finished.resolve();
+        return;
+      }
       if(p==='/') return route.fulfill({contentType:'text/html',body:frame});
       if(['/voca.html','/staff-selection.js','/staff-selection.css','/book-drawer.css','/staff-export.js'].includes(p)){
         const type=p.endsWith('css')?'text/css':p.endsWith('js')?'application/javascript':'text/html';
@@ -59,6 +71,23 @@ const {chromium}=require('playwright');
     assert.equal(await master.f.locator(shelf).count(),0);
     assert.equal(await page.frames()[1].evaluate(()=>typeof AbortSignal.timeout),'undefined');
     console.log('PASS master home ordinary books only; native timeout unavailable');
+    for (const path of ['/voca/books/wm_basic.json','/voca/picks/wm_basic.json']){
+      const delay={path,started:Promise.withResolvers(),release:Promise.withResolvers(),finished:Promise.withResolvers()};
+      const slow=await start('admin',390,false,false,false,mock,delay);
+      await Promise.race([delay.started.promise,slow.page.waitForTimeout(3500).then(()=>{throw Error('Missing delayed '+path);})]);
+      await slow.f.locator(shelf).nth(2).tap();
+      await slow.f.locator('.ss-count').waitFor();
+      delay.release.resolve();
+      await delay.finished.promise;
+      await slow.page.waitForTimeout(200);
+      assert.equal(await slow.f.locator('#brandSub').textContent(),'시험용 단어 선별');
+      assert.equal(await slow.f.locator('.ss-select').inputValue(),'jigak-3');
+      assert.ok(await slow.f.locator('.ss-count').isVisible());
+      await slow.f.locator('#btnShelf').tap();
+      assert.equal(await slow.f.locator('#brandSub').textContent(),'단어장 선택');
+      await slow.page.close();
+      console.log('PASS late ordinary response ignored and shelf restored',path);
+    }
     await f.locator(shelf).first().waitFor();
     assert.equal(await f.locator(shelf).count(),10);
     assert.equal(await f.locator('#staffSelectionShelf').getByText('200 / 200',{exact:true}).count(),10);

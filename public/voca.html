@@ -2124,12 +2124,17 @@ async function inheritVoca(b,list){
 async function openBook(id){
   const b = BOOKS.find(x => x.id === id);
   if (!b) return;
+  const view = pickView;
+  const stale = () => PICKMODE && (view !== pickView || document.documentElement.classList.contains('ss-open'));
+  if (stale()) return;
   let list;
   try { list = await loadBookData(b); }
-  catch(e){ toast('단어 데이터를 불러오지 못했어요 — 인터넷 연결과 주소를 확인하세요'); return; }
+  catch(e){ if (!stale()) toast('단어 데이터를 불러오지 못했어요 — 인터넷 연결과 주소를 확인하세요'); return; }
+  if (stale()) return;
   let carried = false;
   try { carried = await inheritVoca(b,list); }
-  catch(e){ toast('이전 판 기록을 확인할 수 없어요. 연결을 확인하고 다시 열어 주세요.'); return; }
+  catch(e){ if (!stale()) toast('이전 판 기록을 확인할 수 없어요. 연결을 확인하고 다시 열어 주세요.'); return; }
+  if (stale()) return;
   BOOK = b;
   if (b.ns) nsPointTo(b.id, null);                  // [128차수] 내신 책 — 이 책이 보이는 보기로 맞춘다(이미 맞으면 그대로)
   lecListExpanded = false;                          // [107차수] 새 책은 단원 목록을 접힌 상태(10칸)로
@@ -2145,6 +2150,7 @@ async function openBook(id){
 }
 function goShelf(){
   if (HW){ askConfirm(HW_QUIT_ASK, () => { hwAbort(); goShelf(); }); return; }   // [171차수] 숙제 TEST 중에는 물어본 뒤에만 책장으로
+  if (PICKMODE) pickView++;
   BOOK = null; S = null; BOOKST = null;
   LAYER = 'main'; document.documentElement.classList.remove('bh');
   $('#brandSub').textContent = '단어장 선택';
@@ -3662,13 +3668,20 @@ let navArmed = false;
  * 선별은 항상 일반 층(표제어) 기준 — 블랙홀 파생어는 대상이 아니다. */
 // 일반 책의 진도·숙제·선별 파일은 열지 않는다. 교직원 선별 탭에서만 불러온다.
 let staffSelection = null;
+let pickView = 0; // 시험용 단어장에 들어가거나 책장으로 나가면 먼저 시작한 일반 책 응답을 무시한다.
 async function loadStaffSelection(){
   const shelf = $('#staffSelectionShelf');
   try {
     const { mountSelection } = await import('/staff-selection.js');
     staffSelection = mountSelection({
       shelf, panel:$('#staffSelection'), auth:STU, goShelf,
-      open(){ show('pick'); }, scrollTop(){ window.scrollTo(0,0); embScrollTop(); }
+      open(){
+        pickView++;
+        PK_AUTO_PENDING = PK_AUTO_ENTER = false;
+        BOOK = S = BOOKST = null;
+        $('#brandSub').textContent = '시험용 단어 선별';
+        show('pick');
+      }, scrollTop(){ window.scrollTo(0,0); embScrollTop(); }
     });
     await staffSelection.refresh();
   } catch {
@@ -3709,7 +3722,9 @@ async function loadPicks(bookId, merged){
 }
 async function enterPick(){
   if (!BOOK || !STU || !CAN_PICK) return;
+  const view = pickView, book = BOOK;
   const p = await loadPicks(BOOK.id);
+  if (view !== pickView || BOOK !== book) return;
   if (p === null) toast('저장된 선별 목록을 못 불러왔어요 — 지금 보이는 "미선별"은 진짜가 아닐 수 있어요. 인터넷 확인 후 다시 들어와 주세요');
   PICKS = p || {};
   enterPickLecs();
