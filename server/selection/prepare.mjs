@@ -47,18 +47,21 @@ export function readBooks(source) {
   return result;
 }
 
-export function prepare(worker, books, accounts) {
-  assert.equal(sha(worker),baseline,'171판과 달라졌습니다. 최신 변경분을 대조한 뒤 기준을 갱신하세요.');
+export function validateAccounts(accounts) {
   const ids=Object.keys(kinds).map(key=>accounts[key]);
   assert.ok(ids.every(id=>typeof id==='string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id) && id!=='admin'));
   assert.notEqual(...ids);
+  return Object.fromEntries(Object.keys(kinds).map(key=>[key,accounts[key]]));
+}
+
+export function mergeSource(worker, books, accounts) {
   const hook='async function handleVoca(request, env, url, path, corsHeaders) {';
   assert.equal(worker.split(hook).length,2);
   assert.ok(!worker.includes('handleStaffSelection'));
   const code=readFileSync(new URL('./selection.mjs',import.meta.url),'utf8')
     .replace('export function createSelection','function createSelection');
   const mount='  if (path === "/voca/staff-selection") return handleStaffSelection(request, env, url, corsHeaders);';
-  const data=JSON.stringify([books,Object.fromEntries(Object.keys(kinds).map(key=>[key,accounts[key]]))]);
+  const data=JSON.stringify([books,accounts]);
   return worker.replace(hook,hook+'\n'+mount)+'\n'+code+
     '\nconst handleStaffSelection = createSelection(...'+data+
     ',{assertTeacherAccess,MASTER_ID,TEACHER_OWNER_ID,TEACHER_VOCA_PREFIX});\n';

@@ -3,21 +3,31 @@
 const {readFileSync}=require('node:fs');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
-const {prepare,readBooks,sha,baseline}=require('../server/selection/prepare.mjs');
-const text=readFileSync(0,'utf8');
-const source=[text,text.replace(/\r?\n$/,''),text.replace(/\r\n/g,'\n').slice(0,-1)].find(s=>sha(s)===baseline);
-if(!source) throw Error('171판 일치 확인 필요');
+const {readBooks}=require('../server/selection/prepare.mjs');
+const {resolveCandidate,readBase}=require('../server/selection/candidate.mjs');
+const {assertSelection,checkReleaseSource}=require('../server/selection/verify.mjs');
+const source=readBase(readFileSync(0,'utf8'));
 const books=readBooks(readFileSync(process.env.SELECTION_SOURCE,'utf8'));
-const prepared=prepare(source,books,{jigak:'u1',sukje:'u2'});
-function load(){
+const snapshot=readFileSync(process.env.SELECTION_CANDIDATE,'utf8');
+const prepared=resolveCandidate(source,snapshot,books,{jigak:'u1',sukje:'u2'});
+assert.throws(()=>assertSelection(source));
+assert.throws(()=>checkReleaseSource(snapshot));
+assert.throws(()=>checkReleaseSource(prepared.replaceAll('env.PRINT_FILES.put(', 'skipPersist(')));
+assert.ok(checkReleaseSource(prepared));
+assert.throws(()=>assertSelection(prepared.replace('return handleStaffSelection(', 'return wrongRoute(')));
+assert.throws(()=>resolveCandidate(source,snapshot+' ',books,{jigak:'u1',sukje:'u2'}));
+console.log('PASS rejected old worker, unfilled template, missing route, missing save and changed source');
+function load(code){
   process.env.SYNC_SOURCE='memory:selection';
   process.env.SYNC_PATCH='memory:patch';
-  fs.readFileSync=(file,...args)=>file==='memory:selection'?prepared:
+  fs.readFileSync=(file,...args)=>file==='memory:selection'?code:
     file==='memory:patch'?'':readFileSync(file,...args);
   try {return require('./tablet/mock.cjs');}
   finally {fs.readFileSync=readFileSync;}
 }
-const fixture=load();
+const previous=load(source);
+delete require.cache[require.resolve('./tablet/mock.cjs')];
+const fixture=load(prepared);
 const {tokens,save,send,secret,env,students}=fixture;
 async function verify(){
   tokens.admin={token:secret()};
@@ -33,7 +43,9 @@ async function verify(){
   const get=async tid=>{
     const r=await ask(tid);
     assert.equal(r.status,200);
-    return (await r.json()).groups;
+    const data=await r.json();
+    assert.equal(data.feature,'staff-selection/v1');
+    return data.groups;
   };
   assert.deepEqual((await get('admin')).map(g=>g.rows.length),[1201,1115]);
   assert.deepEqual((await get('u1')).map(g=>g.key),['jigak']);
@@ -59,6 +71,11 @@ async function run(){
     r2Buckets:['PRINT_FILES'],r2Persist:false,host:'127.0.0.1'});
   try{
     env.PRINT_FILES=await mf.getR2Bucket('PRINT_FILES');
+    previous.env.PRINT_FILES=env.PRINT_FILES;
+    const oldResponse=await previous.send('/voca/staff-selection?id=__teacher__u1',null,
+      {Authorization:'Bearer '+previous.tokens.u1.token},'GET');
+    console.log('Frozen 171 GET before merge',oldResponse.status);
+    assert.notEqual(oldResponse.status,403,'권한 없음과 기능 없음 구별 필요');
     await verify();
     if(process.env.SELECTION_LAB) await require('./selection-lab.cjs');
   }finally {await mf.dispose();}

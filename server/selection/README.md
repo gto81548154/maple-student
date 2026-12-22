@@ -7,8 +7,16 @@
 - 선생님앱 원본은 maple-student 235차수 07f4afd51bf3cffebf64b6f54e18d4fe39409168이다.
 - 서버 원본은 171판 worker.js이며 prepare.mjs의 baseline이 일치해야 한다. 다른 판이면 중단하고 바뀐 부분을 먼저 검토한다. 이전 서버 원고를 덮어씌우지 않는다.
 - 원본 JSON은 MYBOX 학원/커리큘럼/정규커리/정규커리-코워크/지각숙제 동사-1222/챗GPT 지시문-1222/단어 데이터 1222.json이다. SHA-256은 b3803a3b9bd9a2ae4089bc7a6579b39ed2809542a808491c94ee112314dbface이다.
-- prepare.mjs는 원본 구조, 10개 이름, 개수, 고유 ID와 단계별 번호를 검사한다. prepare 함수에는 171판 문자열, readBooks 결과, 담당 계정 ID 두 개를 넘긴다. 계정 객체에서 jigak은 김은민, sukje는 추예은의 승인된 내부 계정 ID를 문자열로 넣는다. admin, 중복, 빈 ID는 허용하지 않는다. 테스트의 u1과 u2는 가상 계정에만 쓴다.
-- assemble.mjs는 같은 변환을 표준 입출력으로 쓸 수 있는 로컬 도구다. 첫 인수는 원본 JSON, 둘째는 비공개 계정 매핑 JSON이다. 표준 입력은 서버 원문이며 출력은 통합 원문이다. 실제 원문과 출력은 키가 포함될 수 있으므로 화면·로그·MYBOX·Git에 남기지 않는다. 검사는 메모리에서 prepare를 직접 호출한다. 도구에는 업로드 기능이 없다.
+- 준비된 통합 원고는 MYBOX 작업 폴더의 서버정본후보/worker.review.mjs다. 선별 경로와 처리기, 2,316개 원본, 인증 연동 코드가 함께 있다. 기존 비공개 값·주석 등은 171판에서만 복원할 수 있는 번호로 바꾸었다. 실제 교직원 ID는 비웠다. 이 파일은 직접 실행을 막았다. 검토 ZIP이나 학생앱 공개 폴더에 넣지 않는다.
+- prepare.mjs의 readBooks는 원본 구조, 10개 이름, 개수, 고유 ID와 단계별 번호를 검사한다. candidate.mjs의 resolveCandidate에 검증된 171판 원문, 통합 원고, readBooks 결과, 교직원 계정 객체를 전달한다. jigak은 김은민, sukje는 추예은의 승인된 계정 ID를 문자열로 넣는다. admin, 중복, 빈 ID는 허용하지 않는다. u1과 u2는 가상 계정 전용이다.
+- assemble.mjs는 메모리 검증만 하고 통합된 운영 코드를 출력하지 않는다. 표준 입력으로 171판 UTF-8 원문을 전달한다. 인수는 --check, 원본 단어 JSON 경로, 통합 원고 경로 순서다. --freeze는 처음 보관할 때만 쓰며 기존 파일은 덮어쓰지 않는다. 검증은 복원 결과와 직접 조합한 결과가 같아야 통과한다. 어느 명령에도 배포 기능은 없다.
+
+## 다음 서버 판에서 선별을 보존하는 법
+
+1. 지금은 통합 검토본이다. 기존 운영 171판과 다르면 다른 채팅의 변경분을 먼저 대조한다. 해시만 바꾸거나 옛 원문으로 되돌리지 않는다. 승인 후 서버를 먼저 반영해 확인하고, 그다음 앱을 반영한다.
+2. 처음 운영 반영한 뒤에는 **선별 기능을 포함한 최신 활성 서버 판**에서 다음 작업을 시작한다. 이미 포함한 원고에 171판 조합을 다시 하지 않는다. 실제 반영한 판 번호와 지문은 그때 인계 기록에 추가한다.
+3. 이후 변경할 때마다 로컬 검증 시 최종 서버 소스 전체를 표준 입력으로 node server/selection/verify.mjs에 전달한다. 기존 판, 복원하지 않은 검토용 원고, 연결·저장 처리·원본 누락이면 종료 코드 1로 중단한다. 실제 코드나 인증값을 화면에 출력하지 않는다. 검사는 @babel/parser를 사용한다. 구조를 리팩터링하면 해당 검사와 연동 시험을 함께 갱신한다.
+4. 가상 원장과 두 담당자, 비담당 계정으로 조회 및 수정 검사를 함께 한다. 정상 응답의 feature 값은 staff-selection/v1이다. 403은 권한 없음, 404 또는 응답 형식 불일치는 서버 확인 안내다. 일반 교재는 계속 열려야 한다. 이 검사는 배포 시스템에 자동 설치되지 않았다.
 
 ## 검토할 동작
 
@@ -26,4 +34,5 @@ Node 24에서 의존성을 설치하고 SELECTION_SOURCE 환경 변수로 MYBOX 
 - npx vite build — 검사 빌드는 VITE_STUDENT_SYNC_API_URL을 https://sync.invalid/student-bundle 로, VITE_VIDEO_WATCH_API_URL을 https://sync.invalid/video-watch 로 설정한다.
 - node tests/selection.browser.cjs — Playwright와 Edge가 필요하다. EDGE는 브라우저 실행 파일이며 TEST_ROOT는 앱 밖 임시 폴더다. BUILT=1로 두면 빌드 결과를 검사한다.
 - python tests/selection-export.py — 위에서 받은 세 개의 XLSX를 openpyxl로 대조한다.
-- node tests/selection-integrate.cjs — 검증한 171판 UTF-8 원문을 표준 입력으로만 전달한다. 기존 tests/tablet/mock.cjs와 Miniflare 3 로컬 R2를 이용한다. SELECTION_LAB=1이면 QR 및 화면 연동 검사까지 진행한다. CHROME은 Edge 경로이며 playwright-core, jsqr, pngjs가 필요하다. 외부 통신은 가상 DB와 브라우저 경로 처리기로 막았다. 시험 의존성은 MYBOX 밖에만 설치한다.
+- node tests/selection-webkit.cjs — Windows WebKit에서 아이폰·아이패드의 화면 폭과 기기 식별 정보를 모사한다. 공유 기능은 모의 처리이며 실제 기기 확인과 구분한다.
+- node tests/selection-integrate.cjs — SELECTION_CANDIDATE에 통합 검토 원고 경로를 지정하고 검증한 171판 UTF-8 원문을 표준 입력으로만 전달한다. 기존 tests/tablet/mock.cjs와 Miniflare 3 로컬 R2를 이용한다. SELECTION_LAB=1이면 QR 및 화면 연동 검사까지 진행한다. CHROME은 Edge 경로이며 playwright-core, jsqr, pngjs가 필요하다. 외부 통신은 가상 DB와 브라우저 경로 처리기로 막았다. 시험 의존성은 MYBOX 밖에만 설치한다.

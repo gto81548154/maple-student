@@ -51,7 +51,7 @@ export function createSelection(books, accounts, auth) {
           const {edits}=await read(env.PRINT_FILES,key);
           return {key,title:books[key].title,rows:books[key].rows.map(row=>present(row,edits))};
         }));
-        return reply(200,{groups});
+        return reply(200,{feature:'staff-selection/v1',groups});
       }
       if (request.method!=='PUT') return reply(405);
       if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply(415);
@@ -81,7 +81,7 @@ export function createSelection(books, accounts, auth) {
         const {actor,...edit}=edits[id];
         return {id,...edit};
       });
-      return reply(200,{changes});
+      return reply(200,{feature:'staff-selection/v1',changes});
     } catch { return reply(503); }
   };
 }
