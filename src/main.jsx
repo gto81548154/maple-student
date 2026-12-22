@@ -1,3 +1,4 @@
+import './core/install.mjs';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { enterStudentWindow } from './core/studentWindow.js';

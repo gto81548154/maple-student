@@ -2,13 +2,13 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { WordFolders, FolderFilter } from "../words/WordFolders.jsx";
 import { inFolder } from "../../domain/personalWords.mjs";
 import { request } from "./journal.mjs";
-import { wordForms } from "./wordForms.mjs";
+import {lookupEnglish,plainLatin} from "../../domain/english.mjs";
 
 import {getWordIndex,startWordIndex,subscribeWordIndex} from "../../core/wordIndex.jsx";
 import {WORKER_ORIGIN} from "../../core/config.jsx";
-import {naverDictUrl} from "../../domain/wordSearch.jsx";
+import {DictionaryCredit,loadEnglish,useEnglish} from "../../core/english.jsx";
 
-const normalize = text=>text.toLowerCase().replace(/’/g,"'");
+const normalize = text=>plainLatin(text).toLowerCase().replace(/’/g,"'");
 // 홈의 단어장 자료를 공유한다. 부분 일치나 철자가 비슷한 다른 단어의 뜻을 보여 주지 않는다.
 let indexed, dictionary;
 function definitions(sources) {
@@ -29,10 +29,11 @@ export function WordCard({box, meta, auth, page, events, append, replay, speechN
   useEffect(()=>{
     if(["idle","error"].includes(getWordIndex().status)) startWordIndex({origin:WORKER_ORIGIN});
   },[]);
-  const candidates=wordForms(box.text,meta.material,definitions(index.sources));
+  const english=useEnglish();
+  const candidates=lookupEnglish(box.text,meta.material,definitions(index.sources),english.data);
   const [picked,choose]=useState("");
   const choice=candidates.length===1 ? candidates[0].base : picked;
-  const loading=index.status==="idle"||index.status==="loading";
+  const loading=index.status==="idle"||index.status==="loading"||english.status==="loading";
   const selected=candidates.find(c=>c.base===choice);
   const saved=events.some(e=>e.kind==="word" && e.page===page && normalize(e.surface)===normalize(box.text) && e.base===choice);
   return <section className="nb-word-panel" aria-label="낱말 뜻">
@@ -42,10 +43,12 @@ export function WordCard({box, meta, auth, page, events, append, replay, speechN
       <option value="">선택해 주세요</option>{candidates.map(c=><option key={c.base} value={c.base}>{c.base} · {c.meaning || "뜻 확인 필요"}</option>)}</select></label> :
       selected?.meaning ? <span>{selected.base} · {selected.meaning}</span> :
       loading ? <span role="status">뜻을 찾고 있어요…</span> :
-      <span>단어장에 뜻이 없어요. <a target="_blank" rel="noopener noreferrer" href={naverDictUrl(box.text)}>네이버 사전에서 찾기</a></span>}
+      english.status==="error" ? <span>영한사전을 열지 못했어요. <button onClick={loadEnglish}>다시 시도</button></span> :
+      <span>아직 뜻을 찾지 못했어요. 단어를 목록에 담아 둘 수 있어요.</span>}
+    {candidates.some(c=>c.extra)&&<DictionaryCredit/>}
     {candidates.length>1&&<span>{selected?.meaning || candidates.map(c=>c.base+" · "+c.meaning).join(" / ")}</span>}
-    {filing&&<WordFolders auth={auth} w={choice||box.text} close={()=>file(false)} saved={()=>{
-      if(!saved)append({kind:"word",page,surface:box.text,base:choice,meaning:selected?.meaning||""});
+    {filing&&<WordFolders auth={auth} w={choice||plainLatin(box.text)} close={()=>file(false)} saved={()=>{
+      if(!saved)append({kind:"word",page,surface:plainLatin(box.text),base:choice,meaning:selected?.meaning||""});
       file(false);notify("목록에 반영했어요");
     }}/>}
     <div className="nb-actions"><button className="nb-save-word" disabled={(loading&&!selected?.meaning)||(candidates.length>1&&!choice)} onClick={()=>file(true)}>

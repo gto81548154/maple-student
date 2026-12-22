@@ -6,6 +6,7 @@ import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { Pages } from "./Pages.jsx";
 import { PenTray, StrokeSample } from "./PenTray.jsx";
 import { arrowStep, pageLayout, readTools, penTypes, samePen } from "./readerTools.mjs";
+import {loadEnglish} from "../../core/english.jsx";
 import {WordCard, WordList} from "./WordPanel.jsx";
 import { useWordVoice } from "../../ui/useWordVoice.jsx";
 import {speakableWord} from "./wordSpeech.mjs";
@@ -54,6 +55,7 @@ function ReaderIcon({name}) {
 }
 
 export default function Notebook({ assignment, auth, close, onBooks }) {
+  useEffect(()=>{loadEnglish();},[]);
   const [doc,setDoc]=useState(null), [events,setEvents]=useState([]), [error,setError]=useState("");
   const [layout,setLayout]=useState(null),[page,setPage]=useState(1),[zoom,setZoom]=useState(100);
   const [tool,setTool]=useState("word"),[tray,setTray]=useState(false);

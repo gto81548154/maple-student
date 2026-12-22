@@ -115,19 +115,9 @@ export const subscribeMaplPush = async (student) => {
 //   브라우저 권한·설치 조건은 우회하지 않는다 — 설정 화면은 "지금 상태"를 글자로 보여주고, 할 수 있는 동작만 단추로 준다.
 export const PWA_BANNER_DISMISS_KEY = "mapl_pwa_banner_dismissed_v1";
 const UA_STR = (() => { try { return navigator.userAgent || ""; } catch (e) { return ""; } })();
-export const IS_IOS_UA = /iPhone|iPad|iPod/i.test(UA_STR);
+export const IS_IOS_UA = /iPhone|iPad|iPod/i.test(UA_STR) || (globalThis.navigator?.platform==="MacIntel" && navigator.maxTouchPoints>1);
 export const IS_MOBILE_UA = IS_IOS_UA || /Android/i.test(UA_STR);
 export const IS_KAKAO_UA = /KAKAOTALK/i.test(UA_STR);
-// 안드로이드 "설치" 신호(beforeinstallprompt)는 앱이 뜨자마자 한 번만 온다. 설정 화면은 나중에 열리므로 여기(모듈 위)에서 미리 받아 둔다.
-export let PWA_INSTALL_EVT = null;
-export let PWA_INSTALLED_FLAG = false;
-export const PWA_INSTALL_LISTENERS = new Set();
-try {
-  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); PWA_INSTALL_EVT = e; PWA_INSTALL_LISTENERS.forEach((f) => { try { f(); } catch (err) {} }); });
-  window.addEventListener("appinstalled", () => { PWA_INSTALLED_FLAG = true; PWA_INSTALL_EVT = null; PWA_INSTALL_LISTENERS.forEach((f) => { try { f(); } catch (err) {} }); });
-} catch (e) {}
-// [118차수] 다른 파일(설정 화면의 설치 단추)은 가져온 값을 직접 바꿀 수 없으므로 이 함수로 "설치됨"을 적는다. 읽는 쪽은 위 두 값을 그대로 가져다 쓰면 늘 최신 값이 보인다.
-export const markPwaInstalled = () => { PWA_INSTALLED_FLAG = true; };
 export const openOutsideKakao = () => {
   try { window.location.href = "kakaotalk://web/openExternal?url=" + encodeURIComponent(window.location.href); } catch (e) {}
 };

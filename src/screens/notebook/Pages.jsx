@@ -1,4 +1,5 @@
-import {useLayoutEffect, useRef, useState, forwardRef, useImperativeHandle} from "react";
+import {readerMotion} from "./scrollMotion.mjs";
+import {useMemo, useLayoutEffect, useRef, useState, forwardRef, useImperativeHandle} from "react";
 import {flushSync} from "react-dom";
 import {InkPage} from "./InkPage.jsx";
 import {visibleInk} from "./journal.mjs";
@@ -9,6 +10,21 @@ export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,z
   const scroll=useRef(null), flow=useRef(null);
   const [near,setNear]=useState(new Set());
   const vertical=direction==="vertical";
+  const motion=useMemo(()=>readerMotion(scroll),[]);
+  const pan=vertical&&(props.tool==="word"||props.tool==="move");
+  useLayoutEffect(()=>{
+    if(!pan)return;
+    const el=scroll.current;
+    document.addEventListener("pointerdown",motion.interrupt,true);
+    document.addEventListener("visibilitychange",motion.stop);
+    el.addEventListener("wheel",motion.spin,{passive:true});
+    return ()=>{
+      motion.stop();
+      document.removeEventListener("pointerdown",motion.interrupt,true);
+      document.removeEventListener("visibilitychange",motion.stop);
+      el.removeEventListener("wheel",motion.spin);
+    };
+  },[doc,pan,motion,props.tool]);
   const slots=()=>flow.current.children;
   const slot=n=>slots()[vertical?n-1:0];
   function resizeBottom(){
@@ -18,6 +34,7 @@ export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,z
     flow.current.style.paddingBottom=Math.max(12,sc.clientHeight-last.offsetHeight*(1-title)+1)+"px";
   }
   function jump(n){
+    motion.stop();
     const sc=scroll.current,el=slot(n);
     if(!el)return;
     const pos=el.getBoundingClientRect(),start=n===1?layout.start:0;
@@ -60,6 +77,7 @@ export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,z
     if(lo!==page)onPage(lo);
   }
   function scale(ratio,x,y){
+    motion.stop();
     const z=clampedZoom(zoom*ratio);
     if(z===zoom)return;
     const sc=scroll.current,el=flow.current;
@@ -83,7 +101,7 @@ export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,z
     <div className="nb-flow" ref={flow} style={{width:`min(${zoom}%, ${zoom*11}px)`}}>
       {(vertical?layout.ratios.map((_,i)=>i+1):[page]).map(n=>
         <div className="nb-slot" key={n} data-page={n} style={{aspectRatio:layout.ratios[n-1]}}>
-          {(n===page||near.has(n))&&<InkPage {...props} doc={doc} page={n} direction={direction} embedded
+          {(n===page||near.has(n)||n===motion.held)&&<InkPage motion={pan?motion:null} {...props} doc={doc} page={n} direction={direction} embedded
             ink={visibleInk(events,n)} append={append} zoom={zoom} scrollRef={scroll} setZoom={scale} onTurn={onTurn}
             onWord={(box,msg)=>onWord(box?{...box,page:n}:null,msg)} selectedBox={word?.page===n?word:null}/>}
         </div>)}

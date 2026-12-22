@@ -39,7 +39,7 @@ export function paint(ctx, item, w, h) {
 const PALM_SIZE = 60, PAIR_GAP_MS = 350, PEN_QUIET_MS = 500;
 function isPalm(e) { return Math.max(e.width || 0, e.height || 0) > PALM_SIZE; }
 
-export function InkPage({ doc, page, ink, tool, locked, append, zoom, setZoom, scrollRef, onTurn, onError, onWord, selectedBox, penAt, pen=defaultPen, direction="horizontal", embedded, writing }) {
+export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, setZoom, scrollRef, onTurn, onError, onWord, selectedBox, penAt, pen=defaultPen, direction="horizontal", embedded, writing }) {
   const paper = useRef(null), layer = useRef(null), pdf = useRef(null);
   const session = useRef(null), touches = useRef(new Map()), frame = useRef(0);
   const [size, setSize] = useState(null);
@@ -165,6 +165,8 @@ export function InkPage({ doc, page, ink, tool, locked, append, zoom, setZoom, s
         tap.current=null; swipe.current=null;
         session.current = null; if(writing)writing.current=false; later(); return;
       }
+      const stopped=motion?.start(e,page);
+      if(stopped)return;
       if (direction==="horizontal" && zoom <= 100 && (tool === "move" || tool === "word")) {
         swipe.current = {id:e.pointerId, x:e.clientX, y:e.clientY};
       }
@@ -212,9 +214,10 @@ export function InkPage({ doc, page, ink, tool, locked, append, zoom, setZoom, s
     if (other) {
       const distance = p => Math.hypot(p.x-other.x,p.y-other.y);
       if (distance(prev) > 1) setZoom(distance(next)/distance(prev), (other.x+next.x)/2,(other.y+next.y)/2);
-    } else { sc.scrollLeft += prev.x-next.x; sc.scrollTop += prev.y-next.y; }
+    } else { motion?.move(e); sc.scrollLeft += prev.x-next.x; sc.scrollTop += prev.y-next.y; }
   }
   function end(e, cancelled) {
+    motion?.end(e,cancelled);
     if (pair.current.touches.delete(e.pointerId)) { pair.current.on = false; return; }
     touches.current.delete(e.pointerId);
     if (swipe.current?.id === e.pointerId) {

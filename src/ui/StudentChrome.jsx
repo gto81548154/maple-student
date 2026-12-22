@@ -1,3 +1,4 @@
+import { InstallButton } from "./InstallButton.jsx";
 import { isTablet, endTablet } from "../core/tablet.js";
 import { IS_STAFF_VIEW } from "../core/auth.jsx";
 import { MAX_W, TAB_BAR_H, TAP, UI } from "../theme/tokens.jsx";
@@ -16,7 +17,7 @@ export function StudentHeader({ home, staff, chatEntry, innerRef, student, attTo
       paddingRight: "calc(16px + env(safe-area-inset-right, 0px))",
       boxShadow: "0 1px 0 rgba(15,23,42,.06)"
     }}>
-      <style>{`@media(max-width:430px){[data-student-header] .mp-mark{display:none!important}}@media(max-width:370px){[data-student-header] .mp-refresh{display:none}[data-student-header] button[aria-label="새로고침"]{min-width:44px;justify-content:center}}`}</style>
+      <style>{`@media(max-width:430px){[data-student-header] .mp-mark{display:none!important}}@media(max-width:465px){[data-student-header] .mp-refresh{display:none}[data-student-header] button[aria-label="새로고침"]{min-width:44px;justify-content:center}}`}</style>
       <div style={{ maxWidth: MAX_W, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 6, overflow: "hidden" }}>
           <span className="mp-mark" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 24, height: 20, borderRadius: 5, background: UI.navy, color: "#fff", fontSize: 12, fontWeight: 900, letterSpacing: -0.5, flexShrink: 0 }}>{home ? <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg> : "MP"}</span>
@@ -42,6 +43,7 @@ export function StudentHeader({ home, staff, chatEntry, innerRef, student, attTo
             <span className="mp-refresh">새로고침</span>
           </button>
           )}
+          {!staff && !IS_STAFF_VIEW && <InstallButton/>}
           {/* [마스터·교사] 남의 화면에서 출석 QR을 띄워 잘못 찍히는 일이 없도록 숨긴다(원본 규칙 그대로). */}
           {staff ? staff.action : isTablet() ? (
             <button type="button" aria-label="사용 종료" onClick={endTablet} style={{minHeight:TAP,border:0,borderRadius:12,fontSize:14,fontWeight:800,padding:"0 14px",background:UI.navy,color:"#fff",cursor:"pointer"}}><span>사용 종료</span></button>

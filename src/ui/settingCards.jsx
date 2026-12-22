@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { IS_STAFF_VIEW } from "../core/auth.jsx";
-import { IS_IOS_UA, IS_KAKAO_UA, IS_MOBILE_UA, PWA_INSTALLED_FLAG, PWA_INSTALL_EVT, PWA_INSTALL_LISTENERS, isPwaStandalone, markPwaInstalled, openOutsideKakao, pushSupport, registerMaplSw, subscribeMaplPush } from "../core/pwa.jsx";
+import { IS_IOS_UA, isPwaStandalone, pushSupport, registerMaplSw, subscribeMaplPush } from "../core/pwa.jsx";
+import { InstallButton } from "./InstallButton.jsx";
 import { UI, TAP } from "../theme/tokens.jsx";
 
 // 설정 화면 공용 모양 — 흰 카드 + 제목 + 설명 + 상태 딱지
@@ -103,42 +104,11 @@ export function PushSettingCard({ student }) {
 }
 // 홈 화면 추가(설치) 안내 카드 — 이미 추가됨·카카오톡·아이폰·안드로이드·PC를 실제 상태로 구분한다
 export function PwaInstallCard() {
-  const [installEvt, setInstallEvt] = useState(PWA_INSTALL_EVT);
-  const [installed, setInstalled] = useState(PWA_INSTALLED_FLAG);
-  useEffect(() => {
-    const f = () => { setInstallEvt(PWA_INSTALL_EVT); setInstalled(PWA_INSTALLED_FLAG); };
-    PWA_INSTALL_LISTENERS.add(f); f();
-    return () => { PWA_INSTALL_LISTENERS.delete(f); };
-  }, []);
-  let body;
-  if (installed || isPwaStandalone()) {
-    body = <SettingStatus tone="ok">이미 추가됨 — 지금 앱처럼 열려 있어요</SettingStatus>;
-  } else if (IS_KAKAO_UA) {
-    body = (
-      <>
-        <SettingStatus tone="warn">카카오톡 안에서는 추가가 안 돼요</SettingStatus>
-        <div><button type="button" onClick={openOutsideKakao} style={SETTING_BTN}>{IS_IOS_UA ? "Safari로 열기" : "브라우저로 열기"}</button></div>
-      </>
-    );
-  } else if (!IS_MOBILE_UA) {
-    body = <SettingStatus tone="dim">폰에서 열면 홈 화면에 추가할 수 있어요</SettingStatus>;
-  } else if (IS_IOS_UA) {
-    body = <div style={{ ...SETTING_DESC, marginTop: 8 }}>Safari 아래쪽 <b>공유 버튼(네모+화살표)</b> → <b>홈 화면에 추가</b>를 누르면 돼요.</div>;
-  } else if (installEvt) {
-    body = (
-      <div>
-        <button type="button" style={SETTING_BTN}
-          onClick={async () => { try { installEvt.prompt(); const r = await installEvt.userChoice; if (r && r.outcome === "accepted") { markPwaInstalled(); setInstalled(true); } } catch (e) {} }}>설치</button>
-      </div>
-    );
-  } else {
-    body = <div style={{ ...SETTING_DESC, marginTop: 8 }}>브라우저 메뉴(⋮) → <b>홈 화면에 추가</b>를 누르면 돼요.</div>;
-  }
   return (
     <div style={SETTING_CARD}>
       <div style={SETTING_TITLE}>📲 홈 화면에 추가</div>
       <div style={SETTING_DESC}>앱처럼 한 번에 열려요</div>
-      {body}
+      <InstallButton settings/>
     </div>
   );
 }

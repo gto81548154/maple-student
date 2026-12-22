@@ -4,15 +4,31 @@
 //   낱말 = 영어 글자 묶음. don't · well-known처럼 사이에 ' 나 - 가 낀 것은 한 낱말로 본다.
 //   앞뒤에 붙은 쉼표·마침표·따옴표·괄호, 한글·숫자는 낱말에 넣지 않는다.
 
+import {plainLatin} from "../../domain/english.mjs";
+
 const WORD_RE = /[A-Za-z]+(?:['’\-][A-Za-z]+)*/g;
 
 // 글에서 영어 낱말을 차례로 꺼낸다 → [{ text, start, end }] (start·end는 글 안의 자리)
 export function englishWordsIn(str) {
   const out = [];
   const s = String(str ?? "");
+  // 외래 지명과 인명도 한 번에 누를 수 있도록 글자 위치는 유지하고 발음 기호만 접어 본다.
+  // 일부 PDF는 줄을 바꾸는 붙임표를 제어 문자로 내보낸다. 복합어의 나머지 붙임표가 있을 때만 잇는다.
+  const latin = plainLatin(s).replace(/\b([a-z]+(?:-[a-z]+)+)\u0002(?=[a-z])/gi,"$1-")
+    .replace(/([a-z])\u0002(?=[a-z]+-[a-z])/gi,"$1-");
   WORD_RE.lastIndex = 0;
   let m;
-  while ((m = WORD_RE.exec(s))) out.push({ text: m[0], start: m.index, end: m.index + m[0].length });
+  while ((m = WORD_RE.exec(latin))) {
+    const start=m.index;
+    let end=WORD_RE.lastIndex;
+    // 교재의 favo(u)rable, analytic(al), dis(as)sociate 같은 영미식 병기.
+    const optional=latin[end]==="(" && latin.slice(end).match(/^\((u|al|as)\)([a-z]*)/);
+    if(optional && /^(?:unfavo|favo|labo|colo|neighbo|behavio|analytic|periodic|dis)$/i.test(m[0])){
+      end+=optional[0].length;
+      WORD_RE.lastIndex=end;
+      out.push({text:m[0]+optional[1]+optional[2],start,end});
+    }else out.push({text:s.slice(start,end).replace(/\u0002/g,"-"),start,end});
+  }
   return out;
 }
 

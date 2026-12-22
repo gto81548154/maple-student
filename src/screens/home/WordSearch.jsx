@@ -1,16 +1,17 @@
 import {SaveStar,SaveNotice,SavedWords,useSavedWords} from "./SavedWords.jsx";
-import {isTablet} from "../../core/tablet.js";
+import {DictionaryCredit,loadEnglish,useEnglish} from "../../core/english.jsx";
+import {withEnglishResults} from "../../domain/english.mjs";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { VOCA_TAB_ENABLED, WORKER_ORIGIN } from "../../core/config.jsx";
 import { getWordIndex, startWordIndex, subscribeWordIndex } from "../../core/wordIndex.jsx";
 import { getNaesinVocaParams } from "../../domain/examRange.jsx";
 import { assignedEditions, familyOfId, studentShelf } from "../../domain/voca.jsx";
-import { groupHitsByMean, matchRange, naverDictUrl, pushRecentWord, readRecentWords, searchWords } from "../../domain/wordSearch.jsx";
+import { groupHitsByMean, matchRange, pushRecentWord, readRecentWords, searchWords } from "../../domain/wordSearch.jsx";
 import { useWordVoice } from "../../ui/useWordVoice.jsx";
 import { TAP, UI } from "../../theme/tokens.jsx";
 
 // ─── [125차수 10-12] 홈 맨 위 단어 검색 칸 (원장 결정 10-07, 화면 모형 "학생앱-새기능-화면모형-1007") ───
-//   한 글자 칠 때마다 아래에 낱말·뜻·"어느 책 몇 단원"이 뜬다. 낱말을 누르면 뜻 카드 + [단어장 열기] + [네이버 사전].
+//   한 글자 칠 때마다 아래에 낱말·뜻·"어느 책 몇 단원"이 뜬다. 낱말을 누르면 뜻 카드 + [단어장 열기]과 영한사전.
 //   찾는 범위 = 정규 단어장 + 내 학교 내신 단어(지금 준비하는 시험범위). 시험이 끝나 달력의 "다음 시험"이 바뀌면 범위도 따라 바뀐다.
 //   검색 칸을 처음 누를 때 단어책을 받는다(앱을 켤 때는 받지 않는다).
 const GREEN = UI.okFg, GREEN_BG = UI.okBg, PURPLE = "#5B3FB8", PURPLE_BG = "#EFEAFB";
@@ -51,7 +52,8 @@ function WordSearchForStudent({ drawer, student, studentId, examRanges, examDday
   }, [focused]);
 
   const query = q.trim();
-  const results = useMemo(() => (query ? searchWords(idx.sources, query, 8) : []), [idx.sources, query]);
+  const english=useEnglish();
+  const results=useMemo(()=>query ? withEnglishResults(searchWords(idx.sources,query,8),query,english.data) : [],[idx.sources,query,english.data]);
   // 뜻 카드는 누른 순간의 결과로 굳히지 않는다 — 책이 뒤늦게 도착하면(처음 받는 중) 그 책의 뜻도 카드에 이어 붙는다.
   const card = useMemo(() => (picked ? (searchWords(idx.sources, picked.w, 30).find((e) => e.key === picked.key) || picked) : null), [idx.sources, picked]);
   const loading = idx.status === "loading";
@@ -85,9 +87,6 @@ function WordSearchForStudent({ drawer, student, studentId, examRanges, examDday
     if (e.key === "Escape") { stopVoice(); setQ(""); setPicked(null); setFocused(false); try { inputRef.current && inputRef.current.blur(); } catch (err) {} }
   };
   const openBook = (hit) => goTab("voca", { vocaTask: { book: hit.srcId, lecs: [hit.lec] } });
-  const naverLink = (word, children, style) => isTablet()?null:(
-    <a href={naverDictUrl(word)} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "none", fontFamily: "inherit", ...style }}>{children} <small style={{whiteSpace:"nowrap"}}>외부 연결 필요</small></a>
-  );
   const recentRow = recent.length > 0 && (
     <div style={{ padding: "12px 14px 13px" }}>
       <div style={{ fontSize: 13, fontWeight: 800, color: UI.sub, marginBottom: 8 }}>최근 찾은 단어</div>
@@ -152,8 +151,10 @@ function WordSearchForStudent({ drawer, student, studentId, examRanges, examDday
               <button type="button" onClick={() => begin(true)} style={{ flexShrink: 0, border: `1.5px solid ${GREEN}`, background: "#fff", color: GREEN, borderRadius: 10, padding: "0 14px", minHeight: 44, fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>다시 시도</button>
             </div>
           )}
-          {!loading && !failedAll && results.length === 0 && (
-            <div style={{ padding: "14px 14px 4px", fontSize: 15, fontWeight: 700, color: UI.text, wordBreak: "keep-all" }}>우리 단어장에 없는 단어예요.</div>
+          {!results.some(r=>r.key===query.toLowerCase()) && english.status==="loading" && <div role="status" style={{padding:12}}>영한사전을 불러오는 중이에요…</div>}
+          {english.status==="error"&&<div style={{padding:12}}>영한사전을 열지 못했어요. <button type="button" onClick={loadEnglish}>다시 시도</button></div>}
+          {!loading && !failedAll && english.status==="ready" && results.length === 0 && (
+            <div style={{ padding: "14px 14px 4px", fontSize: 15, fontWeight: 700, color: UI.text, wordBreak: "keep-all" }}>아직 뜻을 찾지 못했어요. 철자나 기본형을 확인해 주세요.</div>
           )}
           {!loading && !failedAll && (idx.failed > 0 || idx.nsMissed) && (
             <div style={{ padding: "10px 14px 0", display: "flex", alignItems: "center", gap: 10 }}>
@@ -161,8 +162,7 @@ function WordSearchForStudent({ drawer, student, studentId, examRanges, examDday
               <button type="button" onClick={() => begin(true)} style={{ flexShrink: 0, border: `1.5px solid ${GREEN}`, background: "#fff", color: GREEN, borderRadius: 10, padding: "0 12px", minHeight: 44, fontSize: 13.5, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>다시 시도</button>
             </div>
           )}
-          {naverLink(query, <span><b style={{ color: GREEN }}>네이버 사전에서 ‘{query}’ 찾기</b></span>,
-            { display: "flex", alignItems: "center", minHeight: 48, padding: "6px 14px", fontSize: 14.5, fontWeight: 600, lineHeight: 1.45, color: UI.sub, boxSizing: "border-box", wordBreak: "break-word" })}
+          {results.some(r=>r.hits.some(h=>h.extra))&&<div style={{padding:"4px 14px"}}><DictionaryCredit/></div>}
         </div>
       )}
 
@@ -182,7 +182,7 @@ function WordSearchForStudent({ drawer, student, studentId, examRanges, examDday
                 {g.hits.map((h) => (
                   <div key={h.srcId + "-" + h.lec} style={{ display: "flex", alignItems: "center", gap: 10, borderTop: `1px solid ${UI.line}`, padding: "6px 0", minHeight: TAP }}>
                     <div style={{ flex: 1, minWidth: 0 }}><span style={chip(h.ns)}>{h.label}</span></div>
-                    {VOCA_TAB_ENABLED && canOpen(h.srcId) && (
+                    {!h.dictionary && VOCA_TAB_ENABLED && canOpen(h.srcId) && (
                       <button type="button" onClick={() => openBook(h)} aria-label={`${h.label} 단어장 열기`}
                         style={{ flexShrink: 0, border: `1.5px solid ${GREEN}`, background: "#fff", color: GREEN, borderRadius: 10, padding: "0 13px", minHeight: TAP, fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>단어장 열기</button>
                     )}
@@ -191,8 +191,7 @@ function WordSearchForStudent({ drawer, student, studentId, examRanges, examDday
               </div>
             ))}
           </div>
-          {naverLink(card.w, "네이버 사전에서 더 보기",
-            { display: "flex", alignItems: "center", justifyContent: "center", minHeight: 46, marginTop: 10, border: `1.5px solid ${GREEN}`, borderRadius: 12, color: GREEN, fontSize: 15, fontWeight: 800, boxSizing: "border-box" })}
+          {card.hits.some(h=>h.extra)&&<DictionaryCredit/>}
         </div>
       )}
 

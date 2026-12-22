@@ -1,0 +1,55 @@
+마플영어 학생앱 • 보충 영한사전
+
+영어 표제어와 한국어 뜻, 활용형만 선별해 병합하고 중복, 예문, 일부 표지와 서식을 제거했습니다.
+이 보충 사전 데이터는 CC BY-SA 4.0으로 배포됩니다. 학원 교재와 개인 단어장은 이 파일에 포함되지 않습니다.
+보충 사전 데이터  /en-ko-231.json
+Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+
+1. 한국어 위키낱말사전 기여자 • English entries from Korean Wiktionary
+https://ko.wiktionary.org/  •  https://kaikki.org/kowiktionary/rawdata.html
+Wiktextract, Tatu Ylönen et al., via Kaikki.org, raw-wiktextract-data.jsonl.gz (2026-12-19).
+
+2. English Wiktionary contributors • https://en.wiktionary.org/
+KOReader Dicts, Daniel Gregorini and contributors, English → Korean (2026-09-11)
+https://danielgregorini.github.io/koreader-dicts/en/en-ko/
+https://github.com/DanielGregorini/koreader-dicts
+This dictionary is distributed under Creative Commons Attribution-ShareAlike 4.0 International (CC-BY-SA-4.0).
+https://creativecommons.org/licenses/by-sa/4.0/
+
+It is built from the following sources:
+
+  * pwn30: Princeton University WordNet 3.0
+  * wikt-en-ko: English Wiktionary via kaikki.org (wiktextract)
+
+WordNet Release 3.0
+
+This software and database is being provided to you, the LICENSEE, by
+Princeton University under the following license.  By obtaining, using
+and/or copying this software and database, you agree that you have
+read, understood, and will comply with these terms and conditions.:
+
+Permission to use, copy, modify and distribute this software and
+database and its documentation for any purpose and without fee or
+royalty is hereby granted, provided that you agree to comply with
+the following copyright notice and statements, including the disclaimer,
+and that the same appear on ALL copies of the software, database and
+documentation, including modifications that you make for internal
+use or for distribution.
+
+WordNet 3.0 Copyright 2006 by Princeton University.  All rights reserved.
+
+THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON
+UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT-
+ABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE
+OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT
+INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR
+OTHER RIGHTS.
+
+The name of Princeton University or Princeton may not be used in
+advertising or publicity pertaining to distribution of the software
+and/or database.  Title to copyright in this software, database and
+any associated documentation shall at all times remain with
+Princeton University and LICENSEE agrees to preserve same.

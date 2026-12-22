@@ -516,16 +516,23 @@ textarea.io{width:100%; height:110px; border:1px solid var(--line); border-radiu
 .bkmeans.show{visibility:visible}
 .bkbar{height:7px; border-radius:0; background:var(--line); margin-top:16px; overflow:hidden}
 .bkbar i{display:block; height:100%; width:0; background:var(--teal)}
-.bkctl{margin-top:14px; background:var(--card); border:1px solid var(--line); border-radius:0; padding:14px}
-.bkctl .bkbar{margin:0 0 12px}
-.bkrow{display:flex; align-items:center; gap:9px}
-.bklabel{font-size:13px; font-weight:800; color:var(--ink-soft); flex:none}
-.bkseg{display:flex; flex:1; background:var(--paper); border:1px solid var(--line); border-radius:0; padding:4px; gap:4px}
-.bkseg .bkspeed{flex:1; padding:12px 2px; border:none; border-radius:0; background:none; min-height:44px;
-  font-size:14.5px; font-weight:700; color:var(--ink-soft); white-space:nowrap}
-.bkseg .bkspeed.on{background:var(--ink); color:var(--on-fill); font-weight:800}
-.bkctl .bkpause{display:block; width:100%; margin-top:10px; padding:16px; border-radius:0; text-align:left; min-height:56px;
-  background:var(--ink); color:var(--on-fill); font-size:16px; font-weight:800}
+.bkctl{margin-top:14px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px}
+.bkctl .bkbar{margin:0 0 16px; border-radius:6px; height:5px}
+.bkctl .bkbar i{border-radius:inherit}
+.bkrow,.bkactions,.bkseg,.bkseg .bkspeed,.bkactions button{display:flex; align-items:center}
+.bkrow{gap:12px}
+.bklabel{font-size:14px; font-weight:800; color:var(--ink-soft); flex:none}
+.bkseg{flex:1; min-width:0; background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:4px; gap:3px}
+.bkseg .bkspeed,.bkactions button{flex:1 1 0; justify-content:center; text-align:center; cursor:pointer;
+  line-height:1.3; min-height:44px; touch-action:manipulation; font-weight:700; white-space:nowrap}
+.bkseg .bkspeed{padding:10px 0; border:0; border-radius:10px; background:none; font-size:14px; color:var(--ink-soft)}
+.bkseg .bkspeed.on{background:var(--teal); color:var(--on-fill); font-weight:800; box-shadow:0 2px 5px #1023401a}
+.bkactions{gap:10px; margin-top:14px}
+.bkactions button{min-height:56px; padding:14px 0; border:1px solid transparent; border-radius:13px;
+  background:var(--ink); color:var(--on-fill); font-size:17px; font-weight:800}
+.bkactions .bkexit{background:var(--card); border-color:var(--line); color:var(--ink)}
+.bkactions button[hidden]{display:none}
+.bkactions button:active,.bkseg .bkspeed:active{opacity:.75}
 
 /* ── 객관식 ── */
 .mcops{display:flex; flex-direction:column; gap:8px; margin-top:20px}
@@ -826,7 +833,6 @@ try{ if (window.parent !== window) document.documentElement.classList.add('stu')
         <span class="prog-num" id="bkProgNum">1 / 25</span>
       </span>
       <span class="modetag">블링크</span>
-      <button class="quit" id="bkQuit">종료</button>
     </div>
     <div class="card bkcard">
       <button class="exchip" id="bkEx">제외</button>
@@ -838,13 +844,16 @@ try{ if (window.parent !== window) document.documentElement.classList.add('stu')
       <div class="bkbar"><i id="bkBar"></i></div>
       <div class="bkrow">
         <span class="bklabel">속도</span>
-        <div class="bkseg">
-          <button class="bkspeed" data-s="slow">느리게</button>
-          <button class="bkspeed on" data-s="mid">보통</button>
-          <button class="bkspeed" data-s="fast">빠르게</button>
+        <div class="bkseg" role="group" aria-label="블링크 속도">
+          <button class="bkspeed" data-s="slow" aria-pressed="false">느리게</button>
+          <button class="bkspeed on" data-s="mid" aria-pressed="true">보통</button>
+          <button class="bkspeed" data-s="fast" aria-pressed="false">빠르게</button>
         </div>
       </div>
-      <button class="bkpause" id="bkPause">일시정지</button>
+      <div class="bkactions">
+        <button type="button" class="bkpause" id="bkPause">일시정지</button>
+        <button type="button" class="bkexit" id="bkQuit" hidden>종료</button>
+      </div>
     </div>
   </section>
 
@@ -2974,7 +2983,7 @@ const BLINK_SPEED = { slow:{ w:2000, m:3000 }, mid:{ w:1500, m:1500 }, fast:{ w:
 let bkSpeed = 'mid', bkTick = null, bkElapsed = 0, bkPhase = 0, bkPaused = false;
 function startBlink(){
   bkPaused = false;
-  $('#bkPause').textContent = '일시정지';
+  renderBlinkControls();
   bkShowWord();
   if (!bkTick) bkTick = setInterval(bkStep, 100);
 }
@@ -3012,16 +3021,23 @@ function stopBlink(){
   }
   bkPaused = false;
 }
+function renderBlinkControls(){
+  $('#bkPause').textContent = bkPaused ? '재생' : '일시정지';
+  $('#bkQuit').hidden = !bkPaused;
+}
 function bkTogglePause(){
   bkPaused = !bkPaused;
-  $('#bkPause').textContent = bkPaused ? '재생' : '일시정지';
+  renderBlinkControls();
   if (bkPaused) stopVoice();
   else speak(Q[qi].w);
 }
 $('#bkPause').onclick = bkTogglePause;
 document.querySelectorAll('.bkspeed').forEach(b => b.onclick = () => {
   bkSpeed = b.dataset.s;
-  document.querySelectorAll('.bkspeed').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.bkspeed').forEach(x => {
+    x.classList.toggle('on', x === b);
+    x.setAttribute('aria-pressed', String(x === b));
+  });
 });
 $('#bkWord').onclick = () => speak(Q[qi].w);
 $('#bkQuit').onclick = () => { renderHome(); show('home'); };

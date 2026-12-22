@@ -2,7 +2,7 @@ import { masterIds, vocaShortLabel, vocaUnitLabel } from "./voca.jsx";
 
 // ─── [125차수 10-12] 단어 검색 — 계산만 하는 곳(화면·인터넷 없음) ───
 // 원장 결정(10-07): 홈 맨 위 검색 칸. 찾는 범위 = 정규 단어장 + 내 학교 내신 단어(지금 준비하는 시험 범위).
-//   우리 단어장에 없는 단어는 네이버 사전 링크로 넘긴다(네이버 뜻을 앱 안으로 가져오지 않는다).
+//   교재에서 찾지 못한 단어는 홈 화면에서 내장 영한사전으로 보완한다.
 
 // 검색에 넣는 정규 단어장(쉬운 책 → 어려운 책 순서).
 // [150차수 원장 결정 11-04] 보카바이블(잠긴 책)·해커스 토익 보카(원장 전용)도 검색에는 넣는다 — 책장에서 잠겨 있어도 뜻 찾기는 되게.
@@ -177,9 +177,6 @@ export function groupHitsByMean(hits) {
   }
   return out;
 }
-
-// 네이버 영어사전 검색 주소(새 창으로 연다).
-export const naverDictUrl = (word) => `https://en.dict.naver.com/#/search?query=${encodeURIComponent(String(word || "").trim())}`;
 
 // 최근 찾은 단어(이 폰에만 저장, 학생별, 8개까지)
 const RECENT_MAX = 8;
