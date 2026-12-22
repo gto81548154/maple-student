@@ -104,7 +104,19 @@ export function computeTodoView(D) {
     }
     return getCheckValue(itemOrType) === undefined;
   };
-  const isCheckedView = (itemOrType, idx) => isChecked(itemOrType, idx) || isAutoVocaDone(itemOrType);
+  const motherTasks=allDatesFull.flatMap(day=>todos[day]?.[studentId]?.motherTasks||[]);
+  const isAutoMotherDone = item => {
+    if(item?.type!=="hw"||!item.stableKey?.startsWith("step1_"))return false;
+    const line=String(item.text||"").normalize("NFKC").replace(/\s+/g," ").trim();
+    const match=todo.motherTasks?.find(t=>t.submitted&&t.day===activeDate&&t.line===line);
+    if(!match||getCheckValue(item)!==undefined)return false;
+    for(const key of [item.stableKey,item.key,item.legacyKey]){
+      if(chk[key]===0)break;
+      if(chk[key]===TODO_CHECK_CLEAR_VALUE)return false;
+    }
+    return true;
+  };
+  const isCheckedView = (itemOrType, idx) => isChecked(itemOrType, idx) || isAutoVocaDone(itemOrType) || isAutoMotherDone(itemOrType);
   // 진행률: 모든 step의 모든 item 합산
   const allItems = stepGroups.flatMap(s => s.items);
   // 미완료(fail) 항목은 진행률 계산에서 완전히 제외 (분모/분자 둘 다 빠짐)
@@ -112,5 +124,5 @@ export function computeTodoView(D) {
   const totalTasks = countableItems.length;
   const doneTasks = countableItems.filter(item => isCheckedView(item)).length;   // [0825 5차수] 앱 단어 자동 완료 포함
   const pct = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
-  return { activeDate, allDates, doneTasks, getFailReason, isCheckedView, isFailed, pct, pinnedMessages, stepGroups, todayStrForTab, todoRevealHeld, totalTasks };
+  return { motherTasks, motherLookupFailed:allDatesFull.some(d=>todos[d]?.[studentId]?.motherLookupFailed), activeDate, allDates, doneTasks, getFailReason, isCheckedView, isFailed, pct, pinnedMessages, stepGroups, todayStrForTab, todoRevealHeld, totalTasks };
 }

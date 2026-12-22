@@ -84,3 +84,14 @@
  .ms-cover{height:144px}
  .ms-cover img{max-height:124px}
 }
+
+.ms-books .ms-homework{margin-bottom:14px;border:1px solid #b7d1ff;background:#f1f6ff}
+.ms-books .ms-homework button{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;padding:12px;text-align:left}
+.ms-books .ms-homework button+button{margin-top:7px}
+.ms-books .ms-homework small{display:block;margin-top:3px;font-size:13px}
+.ms-books .ms-homework b,.ms-books .ms-submission{color:#2054be;font-weight:750;font-size:14px}
+.ms-books .ms-submission{margin:5px 0 10px}
+.ms-books .ms-practice{display:flex;align-items:center;gap:6px;min-height:40px;margin:-7px 0 8px;color:#344b6e;font-size:14px}
+.ms-practice input{width:18px;height:18px;accent-color:#2054be}
+.ms-rounds button:has(small){background:#edf4ff;border-color:#a7c5ff;color:#1f55b6}
+.ms-rounds button small{display:block;font-size:12px;color:#1f55b6}

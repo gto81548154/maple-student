@@ -275,7 +275,7 @@ export default function App() {
   }
 
   if (!student) return null;
-  const { activeDate, allDates, doneTasks, getFailReason, isCheckedView, isFailed, pct, pinnedMessages, stepGroups, todayStrForTab, todoRevealHeld, totalTasks } = computeTodoView({ checklistData, records, selectedDate, studentId, todos, progressTree, vocaHwRec:dayRecord });
+  const { motherTasks, motherLookupFailed, activeDate, allDates, doneTasks, getFailReason, isCheckedView, isFailed, pct, pinnedMessages, stepGroups, todayStrForTab, todoRevealHeld, totalTasks } = computeTodoView({ checklistData, records, selectedDate, studentId, todos, progressTree, vocaHwRec:dayRecord });
   const { hasVocabWrong, startVocaHwTest, studentVideos, originalTask, vocaSource, taskVoca, vocaPassLabel, vocabWarn } = computeVocaView({ drawer:curriculum?.drawer, activeDate, customHolidays, makeups, progressTree, setVocaHwTask, stepGroups, student, studentId, videos, vocabWrongWords });
   // 진도, 홈, 단어 탭과 자동 시작에서 다른 범위의 도장을 완료로 보지 않는다.
   const vocaHwRec = (matchesVocaTask(dayRecord,taskVoca) || (taskVoca && matchesVocaTask(dayRecord,originalTask))) ? dayRecord : null;
@@ -315,7 +315,13 @@ export default function App() {
   // [119차수] 탭별 그리기 함수(screens/…)에 넘겨줄 값 묶음. 그리기 함수는 여기서 필요한 것만 꺼내 쓴다.
   const notebookToken = params.get("t");
   const notebookAuth = !IS_STAFF_VIEW && notebookToken ? {student: String(studentId), token: notebookToken} : null;
-  const C = { drawer: Array.isArray(curriculum?.drawer) ? curriculum.drawer : [], notebookAuth, pointsPeek, activeDate, activeSurveys, allDates, allTaskItems, attLog, attNoticeAll, attStatus, attWeek, calSub, customHolidays, doneTasks, examDdays, examRanges, exams, getFailReason, goTab, hasVocabWrong, isCheckedView, isFailed, lastVideoSaveStatus, makeups, nearestExam, pct, pendingVideoCount, phonicsState, phonicsTasks, picker, pinnedMessages, progressTree, scrollToVideoCard, selectedVideoBook, setSelectedDate, setSelectedVideoBook, setVocaHwTask, setVocaOpenLast, setVocaOpenTask, stepGroups, student, studentId, studentVideos, taskVoca, todayStrForTab, todoRevealHeld, toggleVideo, totalTasks, unansweredSurveys, videos, videosFeaturedId, viewingVideo, vocaExtraBook, vocaHwBusyRef, vocaHwDue, vocaHwRec, vocaHwTask, vocaOpenLast, vocaOpenTask, vocaPassLabel, vocabWarn, watchBySid, wrongCount };
+  const onMotherSaved=task=>setTodos(previous=>{
+    const day=previous[task.day],row=day?.[studentId];
+    if(!row?.motherTasks?.some(t=>t.id===task.id))return previous;
+    const tasks=row.motherTasks.map(t=>t.id===task.id?{...t,submitted:true}:t);
+    return {...previous,[task.day]:{...day,[studentId]:{...row,motherTasks:tasks}}};
+  });
+  const C = { motherTasks, motherLookupFailed, onMotherSaved, drawer: Array.isArray(curriculum?.drawer) ? curriculum.drawer : [], notebookAuth, pointsPeek, activeDate, activeSurveys, allDates, allTaskItems, attLog, attNoticeAll, attStatus, attWeek, calSub, customHolidays, doneTasks, examDdays, examRanges, exams, getFailReason, goTab, hasVocabWrong, isCheckedView, isFailed, lastVideoSaveStatus, makeups, nearestExam, pct, pendingVideoCount, phonicsState, phonicsTasks, picker, pinnedMessages, progressTree, scrollToVideoCard, selectedVideoBook, setSelectedDate, setSelectedVideoBook, setVocaHwTask, setVocaOpenLast, setVocaOpenTask, stepGroups, student, studentId, studentVideos, taskVoca, todayStrForTab, todoRevealHeld, toggleVideo, totalTasks, unansweredSurveys, videos, videosFeaturedId, viewingVideo, vocaExtraBook, vocaHwBusyRef, vocaHwDue, vocaHwRec, vocaHwTask, vocaOpenLast, vocaOpenTask, vocaPassLabel, vocabWarn, watchBySid, wrongCount };
   return (
     <div style={{ minHeight: "100vh", background: UI.bg, fontFamily: F, color: UI.text }}>
       {/* [103차수] 카카오톡 안에서 열었을 때만 "브라우저로 열기" 띠. 홈 화면 추가·알림 안내는 더보기 → 앱 설정으로 이사(원장 결정 09-08) */}

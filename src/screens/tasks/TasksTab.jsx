@@ -28,11 +28,12 @@ export function renderTasksTab(C) {
         {allDates.map(date=><button key={date} type="button" aria-pressed={date===activeDate}
           onClick={()=>setSelectedDate(date)}>{dateLabel(date)}</button>)}
       </div>
+      {C.motherLookupFailed&&<p className="td-reveal" role="status">마더텅 제출 확인 중이에요. 새로고침해 주세요.</p>}
       <div className="td-list">
         {stepGroups.map((step,idx)=><StepSection key={step.key+":"+activeDate}
           step={step} displayNum={idx+1} stampDate={shortDate(activeDate)}
           isChecked={isCheckedView} {...{notebookAuth,isFailed,getFailReason,studentVideos,viewingVideo,toggleVideo}}/>)}
-        <p className="td-hint"><span aria-hidden="true">✓</span>선생님이 확인한 항목에 체크가 표시돼요.</p>
+        <p className="td-hint"><span aria-hidden="true">✓</span>앱에서 완료하거나 선생님이 확인하면 체크돼요.</p>
       </div>
       {todoRevealHeld && <p className="td-reveal">다음 숙제는 오늘 밤 10시에 열려요</p>}
     </> : <p className="td-empty">등록된 과제가 아직 없어요</p>}
