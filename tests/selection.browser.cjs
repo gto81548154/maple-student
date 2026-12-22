@@ -1,0 +1,94 @@
+// Run with SELECTION_SOURCE and EDGE. No traffic leaves the test browser.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {chromium}=require('playwright');
+(async()=>{
+  const {fixture}=await import('./selection-fixture.mjs');
+  const mock=fixture();
+  const browser=await chromium.launch({executablePath:process.env.EDGE,headless:true});
+  const errors=[],writes=[],events=[];
+  const read=f=>fs.readFileSync(path.join(process.env.BUILT?'dist':'public',f));
+  const screens=process.env.TEST_ROOT;
+  async function start(user,width=1250,student=false,tablet=false,extra=''){
+    const page=await browser.newPage({viewport:{width,height:900},hasTouch:width<900,acceptDownloads:true});
+    page.setDefaultTimeout(4800);
+    page.on('pageerror',e=>errors.push(String(e)));
+    page.on('console',m=>{ if(m.text()==='picked')events.push('picked'); });
+    const id=student?'pupil':user==='admin'?'__master__':'__teacher__'+user;
+    const params=new URLSearchParams({api:'http://local.test',id,t:user+(tablet?'-tablet':'-key'),
+      ...(!student?{pk:'1',pick:'1'}:{}),...(user==='admin'?{mk:'1'}:{})});
+    const url=tablet?'tablet=1':params.toString()+extra;
+    const frame='<meta charset="utf-8"><style>body{margin:0}section{max-width:568px;margin:auto;padding:16px}iframe{border:0;width:100%;height:900px}</style><style>'+
+      fs.readFileSync('src/screens/teacher/teacher.css','utf8')+'</style>'+
+      '<script>window.mapleTabletVoca=win=>{const f=win.fetch.bind(win);win.fetch=(src,init={})=>{let u=new URL(src,location.href);if(u.searchParams.has("t")){const headers=new Headers(init.headers); headers.set("X-Mapl-Tablet",u.searchParams.get("t"));u.searchParams.delete("t");return f(u.href,{...init,headers})}return f(src,init)};return '+JSON.stringify(params.toString())+'}; window.onmessage=e=>{if(e.data?.type==="maplVocaPicked")console.log("picked")}</script>'+
+      '<section><div class="th-voca-pick"><iframe src="/voca.html?'+url+'"></iframe></div></section>';
+    await page.route('**/*',async route=>{
+      const req=route.request(),u=new URL(req.url()),p=u.pathname;
+      if(u.host!=='local.test') return route.abort();
+      if(p==='/') return route.fulfill({contentType:'text/html',body:frame});
+      if(['/voca.html','/staff-selection.js','/staff-selection.css','/book-drawer.css','/staff-export.js'].includes(p)){
+        const type=p.endsWith('css')?'text/css':p.endsWith('js')?'application/javascript':'text/html';
+        return route.fulfill({contentType:type+'; charset=utf-8',body:read(p.slice(1))});
+      }
+      if(p==='/voca/staff-selection'){
+        if(student) errors.push('student fetched staff data');
+        if(u.searchParams.has('t')) errors.push('token in URL');
+        if(tablet && !req.headers()['x-mapl-tablet']) errors.push('no tablet header');
+        const r=await mock.send(new Request(u,{method:req.method(),headers:req.headers(),body:req.postData()}));
+        return route.fulfill({status:r.status,contentType:'application/json',body:await r.text()});
+      }
+      if(req.method()!=='GET') writes.push([p,req.postData()]);
+      if(p==='/voca/progress') return route.fulfill({json:{success:true,data:null}});
+      return route.fulfill({json:{}});
+    });
+    await page.goto('http://local.test/');
+    const f=page.frameLocator('iframe');
+    await f.locator('#bookGrid > *').first().waitFor({state:'attached'});
+    return {page,f};
+  }
+  try{
+    const {page,f}=await start('admin');
+    const shelf='#staffSelectionShelf .ss-level';
+    const row='#staffSelection [data-word]';
+    await f.locator(shelf).first().waitFor();
+    assert.equal(await f.locator(shelf).count(),10);
+    assert.equal(await f.locator('#staffSelectionShelf').getByText('200 / 200',{exact:true}).count(),10);
+    const origBooks=await f.locator('#bookGrid').innerText();
+    await f.locator(shelf).nth(2).click();
+    await f.locator(row).first().waitFor();
+    assert.equal(await f.locator(row).count(),200);
+    assert.match(await f.locator(row).first().innerText(),/pollute/);
+    console.log('PASS owner 10 / first 200');
+    const mobile=await start('staff-B',390,false,true);
+    const mf=mobile.f;
+    await mf.locator(shelf).first().waitFor();
+    assert.equal(await mf.locator(shelf).count(),5);
+    assert(!/지각/.test(await mf.locator('#staffSelectionShelf').innerText()));
+    await mf.locator(shelf).nth(2).click();
+    assert.equal(await mf.locator('.ss-tag').filter({hasText:'뜻 확인'}).count(),45);
+    console.log('PASS tablet staff-B 5 / 45 flags');
+    const a=await start('staff-A',820);
+    await a.f.locator(shelf).first().waitFor();
+    assert.equal(await a.f.locator(shelf).count(),5);
+    assert(!/미완료/.test(await a.f.locator('#staffSelectionShelf').innerText()));
+    const other=await start('staff-C'),pupil=await start('pupil',360,true);
+    await other.page.waitForTimeout(250);
+    for(const x of [other,pupil]) assert.equal(await x.f.locator(shelf).count(),0);
+    console.log('PASS staff-A 5 / other 0 / pupil 0');
+    for(const b of [page,mobile.page]){
+      await b.waitForTimeout(140);
+      const frame=b.frames()[1];
+      const dims=await frame.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]);
+      assert.equal(dims[0],dims[1],JSON.stringify(dims));
+      console.log('layout',dims);
+    }
+    // Later stages
+    await f.locator('#btnShelf').click();
+    assert.equal(await f.locator('#bookGrid').innerText(),origBooks);
+    assert.deepEqual(writes.filter(([p])=>/picks|hw-clear/.test(p)),[]);
+    assert.deepEqual(events,[]);
+    assert.deepEqual(errors,[]);
+    console.log('PASS unchanged shelf / no legacy save or homework notification / no page errors');
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

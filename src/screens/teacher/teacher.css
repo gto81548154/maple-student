@@ -24,6 +24,12 @@
 .th-toeic span:first-of-type{flex:1}
 .th-toeic small{display:block;margin-top:4px;font-size:13px;font-weight:550;color:#4b678a}
 #th-search{margin-top:12px}
+/* 새 시험용 선별표를 열 때만 두 열로 넓힌다. */
+@media(min-width:880px){
+  .th-voca-pick:has(iframe[data-staff-selection]){
+    width:min(1152px,calc(100vw - 72px)); margin-left:calc(50% - min(576px,50vw - 36px));
+  }
+}
 .th-home .mh-quick button[aria-expanded=true]{background:#eef5ff;color:#1b5ad3}
 .th-home .mh-flow b{word-break:keep-all}
 @media(max-width:360px){.th-check{padding:0 8px;font-size:12px}.th-check svg{display:none}.th-home .mh-task-card .th-toggle{padding:9px 11px}.th-home .mh-quick button{font-size:12px}.th-schedule{padding-inline:8px}}

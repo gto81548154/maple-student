@@ -8,7 +8,7 @@ export function renderTeacherVocaTab(C) {
   const url = vocaMode==="pick" ? vocaPickSrc : vocaSrc;
   const frameSrc = isTablet() ? tabletVocaSrc(new URL(url,location.origin).searchParams) : url;
   return (
-          <div>
+          <div className={vocaMode === "pick" ? "th-voca-pick" : undefined}>
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               {[
                 { key: "study", label: "내 단어장" },

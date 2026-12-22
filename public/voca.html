@@ -643,6 +643,7 @@ try{ if (window.parent !== window) document.documentElement.classList.add('stu')
   <!-- 책장 -->
   <section class="screen show" id="scrShelf">
     <div class="shelfhead" id="shelfHead">단어장을 선택하세요</div>
+    <div id="staffSelectionShelf" hidden></div>
     <div class="bookgrid" id="bookGrid"></div>
     <div class="shelfnote">♛ 왕관은 회독을 완주할 때마다 얻어요 — 책마다 최대 3개, 초기화해도 사라지지 않습니다</div>
   </section>
@@ -729,6 +730,7 @@ try{ if (window.parent !== window) document.documentElement.classList.add('stu')
 
   <!-- [숙제 2차수] 단어 선별하기 (마스터 전용) -->
   <section class="screen" id="scrPick">
+    <div id="staffSelection" hidden></div>
     <div class="sechead" id="pkHead">단어 선별하기</div>
     <div class="pkinfo" id="pkInfoLec" style="display:none">유닛을 누르면 그 유닛의 단어가 전부 나옵니다. 다 고른 유닛은 아래로 내려가고, 아직 안 고른 유닛이 위에 남아요.</div>
     <div class="lecgrid" id="pkLecGrid" style="display:none"></div>
@@ -2305,6 +2307,7 @@ const $ = q => document.querySelector(q);
 const scr = { shelf:$('#scrShelf'), home:$('#scrHome'), study:$('#scrStudy'), sum:$('#scrSum'),
               flash:$('#scrFlash'), blink:$('#scrBlink'), mc:$('#scrMc'), pick:$('#scrPick') };
 function show(name){
+  if (name !== 'pick') staffSelection?.leave();
   stopVoice();
   if (HW && name !== 'mc') hwAbort();              // [171차수] 숙제 TEST는 문제 화면(mc)에 있을 때만 살아 있다 — 다른 화면으로 가면 숙제는 끝(통과 아님)
   if (name !== 'blink') stopBlink();               // 블링크 화면을 떠나면 자동 넘김 정지
@@ -3657,6 +3660,25 @@ let navArmed = false;
  * 원장이 유닛마다 "어려운 단어 10개"를 골라 서버(R2 voca/picks/{책id}.json)에 저장한다.
  * 학생 숙제 모드(3차수)는 이 목록으로 출제한다. 화면은 두 단계: 유닛 목록 → 단어 목록.
  * 선별은 항상 일반 층(표제어) 기준 — 블랙홀 파생어는 대상이 아니다. */
+// 일반 책의 진도·숙제·선별 파일은 열지 않는다. 교직원 선별 탭에서만 불러온다.
+let staffSelection = null;
+async function loadStaffSelection(){
+  const shelf = $('#staffSelectionShelf');
+  try {
+    const { mountSelection } = await import('/staff-selection.js');
+    staffSelection = mountSelection({
+      shelf, panel:$('#staffSelection'), auth:STU, goShelf,
+      open(){ show('pick'); }, scrollTop(){ window.scrollTo(0,0); embScrollTop(); }
+    });
+    await staffSelection.refresh();
+  } catch {
+    const retry = document.createElement('button');
+    retry.textContent = '시험용 단어장 다시 불러오기';
+    retry.onclick = loadStaffSelection;
+    shelf.replaceChildren(retry);
+    shelf.hidden = false;
+  }
+}
 let PICKS = {};                 // { "유닛번호": [단어 id, ...] } — 지금 연 책의 선별본
 let pkLec = null;               // 지금 고르는 중인 유닛 번호 (null = 유닛 목록 단계)
 let pkSel = new Set();          // 지금 화면에서 체크된 단어 id들
@@ -3880,6 +3902,7 @@ function navBackStep(){
   if (scr.flash.classList.contains('show')){ $('#flQuit').click(); return true; }
   if (scr.blink.classList.contains('show')){ $('#bkQuit').click(); return true; }
   if (scr.mc.classList.contains('show')){ $('#mcQuit').click(); return true; }
+  if (staffSelection?.back()) return true;
   if (scr.pick.classList.contains('show')){                    // [숙제 2차수] 단어 목록이면 유닛 목록으로, 유닛 목록이면 홈으로
     if (pkLec != null) enterPickLecs();
     else if (PICKMODE) goShelf();                              // [0818 4차수] 선별 탭은 홈이 없으니 책장으로
@@ -4251,6 +4274,7 @@ async function prefetchBooks(){
   await loadBookIndex();                        // 완성된 책만 책장에 올리기
   await Promise.all([loadNaesin(), loadNsIndex()]);   // [내신 2차수] 내 학교 시험범위 단어책 · [128차수] 올린 내신 묶음 목록
   renderShelf(); show('shelf');
+  if (PICKMODE && STU.api && STU.t && !STU.ro) loadStaffSelection();
   // 교체 직후에는 서버 기록과 대조하기 전에 빈 판을 열지 않는다.
   const waitForRecords = STU && !STU.master && !IS_TEACHER_VOCA && BOOKS.some(b=>editionGroup(b)&&STU.books.includes(b.id));
   const ready = () => { SHELF_READY = true; tryOpenTodayPick(); tryOpenLastBook(); tryOpenTaskBook(); tryOpenHwBook(); };
