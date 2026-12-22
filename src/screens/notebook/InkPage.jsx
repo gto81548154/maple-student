@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPenFilter, pointerSamples } from "./penStroke.mjs";
 import { segmentsTouch, drawSmoothStroke } from "./geometry.mjs";
+import {attachContext} from "./contextMeaning.mjs";
 import { wordAt, wordBoxesFromTextItems } from "./wordSpeech.mjs";
 
 import {defaultPen, validPen} from "./readerTools.mjs";
@@ -88,6 +89,14 @@ export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, se
             return ctx.measureText(text).width;
           },
         });
+        // Extra context is optional. Damaged note labels must not disable a tap.
+        try {
+          const rows=content.items.filter(r=>r.str?.trim()).map(r=>{
+            const [x,y]=viewport.convertToViewportPoint(r.transform[4],r.transform[5]);
+            return {text:r.str,x,y,w:r.width,h:r.height};
+          });
+          attachContext(boxes.current,rows,viewport.width,viewport.height);
+        } catch { /* keep the ordinary dictionary */ }
       }).catch(()=>{ if (active) boxes.current=[]; });
       paper.current.style.aspectRatio = viewport.width + "/" + viewport.height;
       // Fixed page raster also stays under the iPad canvas memory limit while zooming.

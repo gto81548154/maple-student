@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { WordFolders, FolderFilter } from "../words/WordFolders.jsx";
 import { inFolder } from "../../domain/personalWords.mjs";
 import { request } from "./journal.mjs";
+import {contextMeaning} from "./contextMeaning.mjs";
 import {lookupEnglish,plainLatin} from "../../domain/english.mjs";
 
 import {getWordIndex,startWordIndex,subscribeWordIndex} from "../../core/wordIndex.jsx";
@@ -35,20 +36,27 @@ export function WordCard({box, meta, auth, page, events, append, replay, speechN
   const choice=candidates.length===1 ? candidates[0].base : picked;
   const loading=index.status==="idle"||index.status==="loading"||english.status==="loading";
   const selected=candidates.find(c=>c.base===choice);
+  const hint=contextMeaning(box.context,selected?.meaning,meta.material);
   const saved=events.some(e=>e.kind==="word" && e.page===page && normalize(e.surface)===normalize(box.text) && e.base===choice);
   return <section className="nb-word-panel" aria-label="낱말 뜻">
     <div><button type="button" onClick={replay}><strong lang="en">{box.text}</strong> 발음 다시 듣기</button>
     {speechNote && <small role="status">{speechNote}</small>}</div>
+    {hint&&<div className="nb-context">
+      <div><span>{hint.phrase?"이 문장의 표현":hint.fromNote?"이 문장에서":"해석에서 찾은 뜻"}</span>
+        {hint.phrase&&<b lang="en">{hint.phrase}</b>}
+        <strong>{hint.first}</strong></div>
+      {hint.other&&<small>{hint.phrase?choice+"의 뜻":"다른 뜻"} · {hint.other}</small>}
+    </div>}
     {candidates.length>1 ? <label>본문에 맞는 기본형 <select value={choice} onChange={e=>{choose(e.target.value);notify("");}}>
-      <option value="">선택해 주세요</option>{candidates.map(c=><option key={c.base} value={c.base}>{c.base} · {c.meaning || "뜻 확인 필요"}</option>)}</select></label> :
+      <option value="">선택해 주세요</option>{candidates.map(c=><option key={c.base} value={c.base}>{c.base} · {c.meaning || "뜻 확인 필요"}</option>)}</select></label> : hint ? null :
       selected?.meaning ? <span>{selected.base} · {selected.meaning}</span> :
       loading ? <span role="status">뜻을 찾고 있어요…</span> :
       english.status==="error" ? <span>영한사전을 열지 못했어요. <button onClick={loadEnglish}>다시 시도</button></span> :
       <span>아직 뜻을 찾지 못했어요. 단어를 목록에 담아 둘 수 있어요.</span>}
     {candidates.some(c=>c.extra)&&<DictionaryCredit/>}
-    {candidates.length>1&&<span>{selected?.meaning || candidates.map(c=>c.base+" · "+c.meaning).join(" / ")}</span>}
+    {candidates.length>1&&!hint&&<span>{selected?.meaning || candidates.map(c=>c.base+" · "+c.meaning).join(" / ")}</span>}
     {filing&&<WordFolders auth={auth} w={choice||plainLatin(box.text)} close={()=>file(false)} saved={()=>{
-      if(!saved)append({kind:"word",page,surface:plainLatin(box.text),base:choice,meaning:selected?.meaning||""});
+      if(!saved)append({kind:"word",page,surface:plainLatin(box.text),base:choice,meaning:hint?.save||selected?.meaning||""});
       file(false);notify("목록에 반영했어요");
     }}/>}
     <div className="nb-actions"><button className="nb-save-word" disabled={(loading&&!selected?.meaning)||(candidates.length>1&&!choice)} onClick={()=>file(true)}>

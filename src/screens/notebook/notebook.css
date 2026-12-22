@@ -77,4 +77,12 @@
 
 .nb-word-panel>span,.nb-word-panel>label{overflow-wrap:anywhere;font-weight:600;max-width:100%}
 .nb-word-panel select{max-width:100%}
+.nb-context { flex:1 1 240px; min-width:0; overflow-wrap:anywhere; }
+.nb-context>div { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 9px; }
+.nb-context>div>span { background:#e1f3e9; color:#175642; font-size:13px; font-weight:700; padding:4px 8px; border-radius:7px; }
+.nb-context small { margin-top:5px; font-size:14px; line-height:1.5; }
+@media(max-width:560px) {
+  .nb-word-panel:has(.nb-context) { gap:7px; padding:10px 14px; }
+  .nb-context { flex-basis:100%; }
+}
 .nb-word-panel a{color:#155c9c}
