@@ -22,6 +22,8 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
   document.head.append(css);
   shelf.className=panel.className='ss';
   let groups=[], active='', level=1, busy=false, notice='누를 때마다 바로 저장됩니다.';
+  let spare=false;
+  let lastPick=null;
   const current=()=>groups.find(g=>g.key===active);
   const layout=on=>{
     document.documentElement.classList.toggle('ss-open',on);
@@ -94,7 +96,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       const updates=new Map(changes.map(x=>[x.id,x]));
       if (!updates.has(w.id)) throw Error('저장 결과 없음');
       for (const item of group.rows) if (updates.has(item.id)) Object.assign(item,updates.get(item.id));
-      notice=w.word+' · 저장됨';
+      notice=w.word+(action==='include'?' · 단어에 넣었습니다.':' · 저장됨');
       renderShelf();
       if (active) draw(y,w.id);
       lock(false);
@@ -114,6 +116,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const first=!active;
     active=key;
     level=n;
+    spare=false;
     layout(true);
     draw();
     if (first) open();
@@ -151,10 +154,18 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const english=element('strong','ss-word',w.word);
     const meaning=element('div','ss-meaning',w.meaning);
     if (w.check) meaning.append(element('span','ss-tag','뜻 확인'));
+    if (spare) meaning.append(element('div','ss-reason',w.reason));
+    if (!spare && w.initial==='예비') english.append(element('span','ss-tag','예비에서 추가'));
     row.append(element('span','ss-number',w.num??'—'),english,meaning);
     const out=w.status==='뺌';
     row.classList.toggle('ss-out',out);
-    const action=button(out?'되돌리기':'빼기','ss-plain ss-action',()=>change(w,out?'restore':'remove'));
+    const action=button(spare?'넣기':out?'되돌리기':'빼기','ss-plain ss-action',e=>{
+      // 예비 단어가 사라져 같은 자리에 다음 줄이 올라와도 두 번째 탭으로 처리하지 않는다.
+      if (spare && e.detail && lastPick && e.timeStamp-lastPick.t<380 &&
+        Math.hypot(e.clientX-lastPick.x,e.clientY-lastPick.y)<16) return;
+      lastPick=spare && e.detail ? {t:e.timeStamp,x:e.clientX,y:e.clientY} : null;
+      change(w,spare?'include':out?'restore':'remove');
+    });
     action.setAttribute('aria-label',w.word+' '+action.textContent);
     row.append(action);
     return row;
@@ -165,18 +176,29 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const main=element('div','ss-main');
     const head=element('div','ss-head');
     head.append(element('h2','',title(group,level)),element('b','ss-count','남은 단어 '+kept(group,level)+' / 200'));
-    const rows=group.rows.filter(w=>w.level===level && w.status!=='예비');
+    const part=group.rows.filter(w=>w.level===level);
+    const rows=part.filter(w=>(w.status==='예비')===spare);
+    const tools=element('div','ss-tools');
+    const tabs=element('div','ss-tabs');
+    for (const s of [false,true]){
+      const label=(s?'예비 단어 ':'단어 ')+part.filter(w=>(w.status==='예비')===s).length;
+      const tab=button(label,'ss-tab',()=>{ if (!busy && spare!==s){ spare=s; draw(); } });
+      tab.setAttribute('aria-pressed',String(spare===s));
+      tabs.append(tab);
+    }
+    tools.append(tabs);
     const list=element('div','ss-list');
     list.setAttribute('aria-label',title(group,level));
     list.tabIndex=0;
     const labels=element('div','ss-row ss-labels');
     for (const label of ['번호','단어','뜻','']) labels.append(element('span','',label));
     list.append(labels,...rows.map(line));
+    if (!rows.length) list.append(element('p','ss-empty',spare?'예비 단어를 모두 넣었습니다.':'이 단계에는 단어가 없습니다.'));
     const foot=element('div','ss-foot');
     const status=element('span','ss-status',notice);
     status.setAttribute('role','status');
     foot.append(status,button('새로 읽기','ss-plain',refresh));
-    main.append(head,list,foot);
+    main.append(head,tools,list,foot);
     const picker=element('select','ss-select');
     picker.setAttribute('aria-label','시험용 단어장 선택');
     for (const item of groups) for (const n of levels){

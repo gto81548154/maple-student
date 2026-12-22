@@ -41,6 +41,11 @@
 .ss-out>:is(.ss-word,.ss-meaning,.ss-number){color:#848d9e;text-decoration:line-through}
 .ss-out .ss-action{background:var(--violet);color:var(--purple);border-color:#d2c3e9}
 .ss-foot{margin-top:12px}
+.ss-tools{margin-bottom:12px}
+.ss .ss-tab{font-weight:700;font-size:14px;border:1px solid var(--line);border-radius:9px;padding:7px 13px}
+.ss .ss-tab[aria-pressed=true]{color:#fff;background:var(--purple);border-color:var(--purple)}
+.ss-reason{color:var(--purple);font-weight:600;font-size:13px;margin-top:4px}
+.ss-empty{padding:26px 10px;text-align:center;color:var(--sub)}
 .ss-status{font-size:13px;color:var(--sub);flex:1;min-width:140px;overflow-wrap:anywhere}
 .ss .ss-select{display:none}
 @media(max-width:830px){

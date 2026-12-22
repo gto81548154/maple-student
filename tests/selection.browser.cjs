@@ -104,6 +104,17 @@ const {chromium}=require('playwright');
     await waitCount(200);
     mock.env.PRINT_FILES.put=save;
     console.log('PASS 200 → 199 → reload → 200 / conflict / failed save');
+    await f.getByRole('button',{name:'예비 단어 40'}).click();
+    assert.equal(await f.locator('.ss-reason').count(),40);
+    await f.locator('.ss-action').first().dblclick({delay:55});
+    await page.waitForTimeout(180);
+    await f.locator('.ss-status').filter({hasText:/넣었|실패|변경/}).waitFor();
+    console.log('After double click:',await count.innerText(),await f.locator('.ss-status').innerText());
+    await waitCount(201);
+    assert.equal(await f.locator('.ss-reason').count(),39);
+    await f.getByRole('button',{name:'단어 201',exact:true}).click();
+    assert.equal(await f.getByText('예비에서 추가').count(),1);
+    console.log('PASS reserve 40 → 39, included once, 201 allowed');
     // Later stages
     await f.locator('#btnShelf').click();
     assert.equal(await f.locator('#bookGrid').innerText(),origBooks);

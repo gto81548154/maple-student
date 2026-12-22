@@ -13,6 +13,19 @@ async function groups(m,user='admin'){
 }
 const change=(id,rev,action,to)=>({id,rev,action,to});
 const sample=change('jigak-0401',0,'remove');
+suite('예비 단어 316개 뺀 이유 · 넣기 중복 차단 · 목표 초과 허용',async()=>{
+  const m=ctx.fixture();
+  const spare=(await groups(m)).flatMap(g=>g.rows).filter(w=>w.status==='예비' && w.reason);
+  assert.equal(spare.length,316);
+  const x=change(spare[0].id,0,'include');
+  assert.equal((await m.call('staff-A',x)).status,200);
+  assert.equal((await m.call('staff-A',x)).status,409);
+  assert.equal((await m.call('staff-A',{...x,rev:1})).status,400);
+  const g=await groups(m);
+  assert.equal(count(g,1),201);
+  assert.equal(item(g,x.id).status,'남김');
+  assert.equal(item(g,x.id).initial,'예비');
+});
 const item=(g,id=sample.id)=>g.flatMap(g=>g.rows).find(w=>w.id===id);
 const count=(g,l)=>g[0].rows.filter(w=>w.status==='남김' && w.level===l).length;
 
