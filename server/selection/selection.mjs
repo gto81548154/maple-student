@@ -37,21 +37,29 @@ export function createSelection(books, accounts, auth) {
     if (!tid || tid.trim()!==tid) return reply(403);
     const token=request.headers.get('X-Mapl-Tablet') ||
       (request.headers.get('Authorization')||'').match(/^Bearer (.+)$/)?.[1];
-    if (!token) return reply(403);
+    if (!token) return reply(403,{loginRequired:true});
     let user;
     try { user=await auth.assertTeacherAccess(env,tid,token); }
-    catch(err){ return reply(err?.status===403 ? 403 : 503); }
-    if (!user || String(user.id)!==tid) return reply(403);
+    catch(err){ return [401,403].includes(err?.status) ? reply(403,{loginRequired:true}) : reply(503); }
+    if (!user || String(user.id)!==tid) return reply(403,{loginRequired:true});
     const owner=tid===auth.TEACHER_OWNER_ID;
     const allowed=keys.filter(k=>owner || accounts[k]===tid);
     if (!allowed.length) return reply(403);
     try {
       if (request.method==='GET') {
-        const groups=await Promise.all(allowed.map(async key=>{
+        // A corrupt record cannot be treated as an empty book or block another kind.
+        const results=await Promise.allSettled(allowed.map(async key=>{
           const {edits}=await read(env.PRINT_FILES,key);
           return {key,title:books[key].title,rows:books[key].rows.map(row=>present(row,edits))};
         }));
-        return reply(200,{feature:'staff-selection/v1',groups});
+        const groups=[], unavailable=[];
+        results.forEach((result,i)=>{
+          const key=allowed[i];
+          if(result.status==='fulfilled') groups.push(result.value);
+          else unavailable.push({key,title:books[key].title});
+        });
+        return groups.length ? reply(200,{feature:'staff-selection/v1',groups,unavailable})
+          : reply(503,{unavailable});
       }
       if (request.method!=='PUT') return reply(405);
       if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply(415);

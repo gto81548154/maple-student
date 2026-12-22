@@ -11,6 +11,15 @@
 - prepare.mjs의 readBooks는 원본 구조, 10개 이름, 개수, 고유 ID와 단계별 번호를 검사한다. candidate.mjs의 resolveCandidate에 검증된 171판 원문, 통합 원고, readBooks 결과, 교직원 계정 객체를 전달한다. jigak은 김은민, sukje는 추예은의 승인된 계정 ID를 문자열로 넣는다. admin, 중복, 빈 ID는 허용하지 않는다. u1과 u2는 가상 계정 전용이다.
 - assemble.mjs는 메모리 검증만 하고 통합된 운영 코드를 출력하지 않는다. 표준 입력으로 171판 UTF-8 원문을 전달한다. 인수는 --check, 원본 단어 JSON 경로, 통합 원고 경로 순서다. --freeze는 처음 보관할 때만 쓰며 기존 파일은 덮어쓰지 않는다. 검증은 복원 결과와 직접 조합한 결과가 같아야 통과한다. 어느 명령에도 배포 기능은 없다.
 
+## 처음 반영할 때의 파일 생성 절차
+
+현재는 미배포다. 원장님 승인 후 아래 절차를 적용한다. 서버 생성 도구에는 배포 기능이 없다.
+
+1. 원고/teacher236.bundle을 기존 235차수에서 분리된 작업 사본에 복원하고 해당 가지의 프로젝트 루트에서 진행한다. 최신 활성판을 확인한다. 171판과 다르면 작업을 멈추고 바뀐 코드에 선별 기능을 합쳐 기준판과 통합 검사를 갱신한다. 검토 파일을 그대로 사용하거나 이전 판으로 되돌리지 않는다.
+2. 먼저 node tests/selection-release.mjs를 실행한다. 가상 서버 파일을 만들어 다시 읽고 Miniflare에서 실행한다. 이어서 tests/selection-integrate.cjs에 검증된 171판을 표준 입력으로 전달한다. buildWorker가 실원문을 메모리에서만 조합하고 가상 계정으로 연동 검사를 진행한다.
+3. 최초 실제 파일은 node server/selection/release.mjs --emit "<원본 JSON 경로>" "<worker.review.mjs 경로>"로 만든다. 표준 입력은 UTF-8 JSON 객체 한 개다. worker 필드는 현재 활성판의 원문 문자열, accounts 필드는 승인된 계정 ID 두 개를 jigak과 sukje에 담은 객체다. 신뢰하는 로컬 프로세스에서 JSON.stringify({worker,accounts}) 결과를 파이프로 전달한다. 원문과 계정은 명령행 인수·기록·파일에 남기지 않는다. 임시 위치는 MYBOX·Git 밖의 개인 전용 로컬 폴더여야 한다.
+4. 원본 해시, 171판, 통합 원고, 담당 계정과 검사 결과가 맞아야 시스템 임시 폴더에 새 전용 하위 폴더와 worker.js가 생성된다. 출력에는 경로와 SHA-256만 남는다. 생성 파일은 비공개 값이 있으므로 검토 ZIP, 저장소와 공유 폴더에 넣지 않는다. 최종 파일을 다시 읽어 verify.mjs로 확인한 뒤 기존 서버 설정과 바인딩을 유지한다. 승인한 반영과 대조를 마치면 해당 임시 파일만 정리한다.
+
 ## 다음 서버 판에서 선별을 보존하는 법
 
 1. 지금은 통합 검토본이다. 기존 운영 171판과 다르면 다른 채팅의 변경분을 먼저 대조한다. 해시만 바꾸거나 옛 원문으로 되돌리지 않는다. 승인 후 서버를 먼저 반영해 확인하고, 그다음 앱을 반영한다.
@@ -34,7 +43,7 @@
 
 Node 24에서 의존성을 설치하고 SELECTION_SOURCE 환경 변수로 MYBOX 원본 JSON을 가리킨다. 가상 계정 검사는 운영과 연결하지 않는다.
 
-- node --test tests/*.test.mjs — SELECTION_SOURCE가 비어 있으면 새 6건은 건너뛰므로 합계를 확인한다.
+- node --test tests/*.test.mjs — SELECTION_SOURCE가 비어 있으면 새 7건은 건너뛰므로 합계를 확인한다.
 - npx vite build — 검사 빌드는 VITE_STUDENT_SYNC_API_URL을 https://sync.invalid/student-bundle 로, VITE_VIDEO_WATCH_API_URL을 https://sync.invalid/video-watch 로 설정한다.
 - node tests/selection.browser.cjs — Playwright와 Edge가 필요하다. EDGE는 브라우저 실행 파일이며 TEST_ROOT는 앱 밖 임시 폴더다. BUILT=1로 두면 빌드 결과를 검사한다.
 - python tests/selection-export.py — 위에서 받은 세 개의 XLSX를 openpyxl로 대조한다.

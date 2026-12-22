@@ -13,6 +13,23 @@ async function groups(m,user='admin'){
 }
 const change=(id,rev,action,to)=>({id,rev,action,to});
 const sample=change('jigak-0401',0,'remove');
+suite('깨진 기록만 격리하고 정상 종류와 권한을 유지한다',async()=>{
+  const m=ctx.fixture();
+  const broken='staff-selection/v1/sukje.json';
+  m.records.set(broken,{body:'{',etag:'bad'});
+  const partial=await (await m.call('admin')).json();
+  assert.deepEqual(partial.groups.map(x=>x.key),['jigak']);
+  assert.deepEqual(partial.unavailable,[{key:'sukje',title:'숙제 미완료 단어 선별'}]);
+  assert.equal((await m.call('staff-B')).status,503);
+  assert.equal((await m.call('admin',{...sample,id:'sukje-0401'})).status,503);
+  assert.equal((await m.call('admin',sample)).status,200);
+  assert.equal(m.records.get(broken).body,'{');
+  assert.deepEqual((await (await m.call('staff-A')).json()).unavailable,[]);
+  const expired=await m.call('staff-A',null,'staff-B');
+  assert.equal(expired.status,403);
+  assert.equal((await expired.json()).loginRequired,true);
+  assert.deepEqual(await (await m.call('staff-C')).json(),{});
+});
 suite('단계 이동은 원래 단계와 제외 상태를 보존하고 다른 종류로는 이동하지 않는다',async()=>{
   const m=ctx.fixture();
   const move=change(sample.id,0,'move',4);

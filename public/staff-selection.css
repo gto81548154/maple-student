@@ -41,7 +41,10 @@
 .ss-word{font-size:16px}
 .ss-meaning{font-size:14px}
 .ss .ss-action{color:var(--green);border-color:#b6d2c4}
-.ss .ss-action.ss-plain{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-weight:600;font-size:15px;line-height:1.55;letter-spacing:0;white-space:nowrap}
+.ss .ss-action.ss-plain{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-weight:400;font-size:16px;line-height:1.5;letter-spacing:0;white-space:nowrap;font-synthesis:none}
+.ss[aria-busy=false] .ss-action:disabled{cursor:default}
+.ss .ss-ack{background:var(--purple);color:white}
+.ss-nav .ss-error{margin-top:14px}
 .ss-error{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px;border:1px solid #d2c3e9;border-radius:12px;background:var(--violet);color:var(--purple)}
 .ss-error p{flex:1 1 200px;word-break:keep-all;font-size:14px}
 .ss-out>:is(.ss-word,.ss-meaning,.ss-number){color:#848d9e;text-decoration:line-through}

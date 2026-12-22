@@ -24,6 +24,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
   const ready='누를 때마다 바로 저장됩니다.';
   let groups=[], active='', level=1, busy=false, notice=ready;
   let spare=false;
+  let unavailable=[], pending=null, acknowledge=false;
   let lastPick=null;
   let clearExport=()=>{};
   const current=()=>groups.find(g=>g.key===active);
@@ -70,48 +71,77 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       body:change ? JSON.stringify(change) : undefined,
       cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
       signal});
-    if (!r.ok) throw Object.assign(Error('단어 선별'),{status:r.status});
+    if (!r.ok) {
+      const detail=await r.json().catch(()=>null);
+      throw Object.assign(Error('단어 선별'),{status:r.status,login:detail?.loginRequired===true,
+        unavailable:r.status===503 && Array.isArray(detail?.unavailable)?detail.unavailable:[]});
+    }
     const data=await r.json();
     if (data?.feature!=='staff-selection/v1') throw Object.assign(Error('선별 서버 확인 필요'),{status:404});
     return data;
   }
   function showFailure(err,message,initial=false){
     // A transient network failure must not replace a loaded list or its scroll position.
-    if (![401,403,404].includes(err.status) && !initial){
+    if (![401,403,404].includes(err.status) && !err.unavailable?.length && !initial){
       if (!active) return;
       notice=message;
       panel.querySelector('.ss-status').textContent=notice;
       return;
     }
+    const login=err.status===401 || (err.status===403 && (err.login || groups.length>0));
     if (active) goShelf();
     leave();
     groups=[];
+    pending=null;
+    acknowledge=false;
+    unavailable=[];
     shelf.replaceChildren();
-    shelf.hidden=err.status===401 || err.status===403;
+    shelf.hidden=err.status===403 && !login;
     if (shelf.hidden) return;
     const alert=element('div','ss-error');
     alert.setAttribute('role','alert');
-    alert.append(element('p','',err.status===404?
+    alert.append(element('p','',login?'다시 로그인해 주세요. 계속 보이지 않으면 담당 권한을 확인해 주세요.':
+      err.unavailable?.length?err.unavailable.map(x=>x.title).join(', ')+' 기록 확인 필요. 원장님께 알려 주세요.':
+      err.status===404?
       '시험용 단어장 기능을 찾을 수 없습니다. 원장님께 서버 버전 확인을 요청해 주세요.':
       '시험용 단어장을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.'),
       button('다시 불러오기','ss-plain',refresh));
     shelf.append(alert);
   }
-  async function refresh(message){
+  function applyBooks(data){
+    if (!data.groups?.length) throw Error('목록 없음');
+    groups=data.groups;
+    unavailable=data.unavailable||[];
+    renderShelf();
+    if (active && !current()) goShelf();
+  }
+  function resolved(edit){
+    const now=groups.find(g=>g.key===edit.key)?.rows.find(w=>w.id===edit.id);
+    if (!now) return '기록을 확인할 수 없습니다. 책장을 확인해 주세요.';
+    if (now.rev===edit.rev) return edit.word+' · 아직 저장되지 않았습니다. 현재 상태를 확인해 주세요.';
+    if (now.status===edit.status && now.level===edit.level)
+      return edit.word+' · 이미 저장되었습니다. 다시 누르지 마세요.';
+    return edit.word+' · 다른 변경이 있습니다. 최신 상태를 확인해 주세요.';
+  }
+  // The write might already have committed. Reconcile by immutable ID, never by row position.
+  async function reloadBooks(){
+    const data=await request();
+    const edit=pending;
+    applyBooks(data);
+    pending=null;
+    acknowledge=Boolean(active && edit);
+    notice=edit ? (edit.conflict?'다른 변경이 있어 최신 내용을 불러왔습니다. ':'')+resolved(edit) : ready;
+    if (active) draw(panel.querySelector('.ss-list')?.scrollTop);
+  }
+  async function refresh(){
     if (busy) return;
     const initial=!active;
     lock(true);
     try {
-      const data=await request();
-      if (!data.groups?.length) throw Error('목록 없음');
-      groups=data.groups;
-      notice=typeof message==='string'?message:ready;
-      renderShelf();
-      if (active && !current()) goShelf();
-      if (active) draw(panel.querySelector('.ss-list')?.scrollTop);
+      await reloadBooks();
     } catch(err){
-      showFailure(err,typeof message==='string' ?
-        '다른 변경이 있습니다. 연결 후 새로 읽기를 눌러 주세요.' :
+      showFailure(err,pending ?
+        '저장 여부 미확인. 연결 후 새로 읽기를 눌러 주세요.' :
         '새로 읽지 못했습니다. 연결 후 다시 시도해 주세요.',initial);
     } finally { lock(false); }
   }
@@ -119,13 +149,18 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     busy=locked;
     if (locked) clearExport();
     for (const node of [shelf,panel]) {
-      node.querySelectorAll('button,select').forEach(b=>b.disabled=locked);
+      node.querySelectorAll('button,select').forEach(b=>{
+        b.disabled=locked || (!!pending && b.matches('.ss-export')) ||
+          ((!!pending || acknowledge) && b.matches('.ss-action'));
+      });
       node.setAttribute('aria-busy',String(locked));
     }
   }
   async function change(w,action,to){
-    if (busy || !active) return;
+    if (busy || !active || pending || acknowledge) return;
     const group=current();
+    const edit={key:group.key,id:w.id,word:w.word,rev:w.rev,level:to??w.level,
+      status:action==='move'?w.status:action==='remove'?'뺌':'남김'};
     const y=panel.querySelector('.ss-list').scrollTop;
     lock(true);
     panel.querySelector('.ss-status').textContent='저장 중…';
@@ -133,33 +168,47 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       const {changes}=await request({id:w.id,rev:w.rev,action,to});
       const updates=new Map(changes.map(x=>[x.id,x]));
       if (!updates.has(w.id)) throw Error('저장 결과 없음');
-      for (const item of group.rows) if (updates.has(item.id)) Object.assign(item,updates.get(item.id));
+      let others=0;
+      for (const item of group.rows){
+        const update=updates.get(item.id);
+        if (!update || update.rev<=item.rev) continue;
+        if (item.id!==edit.id) others++;
+        Object.assign(item,update);
+      }
       notice=w.word+(action==='include'?' · 단어에 넣었습니다.':
         action==='move'?' · '+to+'단계로 옮겼습니다.':' · 저장됨');
+      if (others) notice+=' 다른 분이 바꾼 '+others+'개도 반영했습니다.';
       renderShelf();
       if (active) draw(y,w.id);
-      lock(false);
     } catch(e){
-      lock(false);
-      if (e.status===409)
-        await refresh('다른 변경이 있어 최신 내용을 불러왔습니다. 확인 후 다시 선택해 주세요.');
-      else showFailure(e,'저장 확인 실패. 연결 후 다시 눌러 주세요.');
-    }
+      if ([401,403,404].includes(e.status)) return showFailure(e,'');
+      pending={...edit,conflict:e.status===409};
+      if (active) panel.querySelector('.ss-status').textContent=edit.word+' · 저장 여부를 확인하고 있습니다…';
+      try { await reloadBooks(); }
+      catch(error){
+        showFailure(error,'저장 여부 미확인. 연결 후 새로 읽기를 눌러 주세요.');
+      }
+    } finally { lock(false); }
   }
   async function exportLatest(){
-    if (busy || !active) return;
+    if (busy || !active || pending) return;
     lock(true);
     const y=panel.querySelector('.ss-list').scrollTop;
     panel.querySelector('.ss-status').textContent='최신 기록을 확인하고 있습니다…';
     try {
       const [data,{prepareExport}]=await Promise.all([request(),import('/staff-export.js')]);
       if (!active) return;
-      groups=data.groups;
-      if (!current()) throw Object.assign(Error('권한 확인'),{status:403});
+      applyBooks(data);
+      if (!active) return;
+      acknowledge=false;
+      if (unavailable.length){
+        notice='일부 기록을 읽을 수 없어 엑셀을 만들지 않았습니다. 새로 읽기를 눌러 주세요.';
+        draw(y);
+        return;
+      }
       const file=prepareExport(groups);
       notice=file.manual?'엑셀 파일을 준비했습니다. 아래에서 저장 방법을 선택해 주세요.':
         '최신 기록으로 엑셀 파일을 만들었습니다.';
-      renderShelf();
       draw(y);
       if (file.manual) {
         const area=element('div','ss-save');
@@ -191,7 +240,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const first=!active;
     active=key;
     level=n;
-    notice=ready;
+    if (!pending && !acknowledge) notice=ready;
     spare=false;
     layout(true);
     draw();
@@ -218,6 +267,13 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       block.append(grid);
       nav.append(block);
     }
+    if (unavailable.length){
+      const warning=element('div','ss-error');
+      warning.setAttribute('role','alert');
+      warning.append(element('p','',unavailable.map(g=>g.title).join(', ')+' · 기록 확인 필요'),
+        button('다시 불러오기','ss-plain',refresh));
+      nav.append(warning);
+    }
     return nav;
   }
   function renderShelf(){
@@ -241,7 +297,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     }
     function showMenu(row,x,y,fromHold=false){
       cancel();
-      if (busy || !row?.isConnected) return;
+      if (busy || pending || acknowledge || !row?.isConnected) return;
       dismissMenu();
       const w=words.get(row.dataset.word);
       const menu=element('div','ss-menu');
@@ -336,10 +392,25 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     },true);
     list.onscroll=()=>{cancel();dismissMenu();};
   }
+  // A click may be synthesized after the menu has disappeared. Consume that
+  // gesture until the next real press, even if its final target has changed.
+  let closing=false;
+  function consume(e){
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
   document.addEventListener('pointerdown',e=>{
-    if (active && !e.target.closest('.ss-menu')) dismissMenu();
+    if (!e.isPrimary) return;
+    closing=!!(active && !e.target.closest('.ss-menu') && dismissMenu());
+    if (closing) consume(e);
   },true);
+  for (const type of ['click','contextmenu','auxclick']){
+    document.addEventListener(type,e=>{
+      if (closing || (type==='click' && active && !e.target.closest('.ss-menu') && dismissMenu())) consume(e);
+    },true);
+  }
   document.addEventListener('keydown',e=>{
+    closing=false;
     if (active && e.key==='Escape') dismissMenu();
   });
   function line(w){
@@ -374,11 +445,16 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     head.append(element('h2','',title(group,level)),element('b','ss-count','남은 단어 '+kept(group,level)+' / 200'));
     const part=group.rows.filter(w=>w.level===level);
     const rows=part.filter(w=>(w.status==='예비')===spare);
+    if (!spare) rows.sort((a,b)=>Number(b.initial==='예비')-Number(a.initial==='예비'));
     const tools=element('div','ss-tools');
     const tabs=element('div','ss-tabs');
     for (const s of [false,true]){
       const label=(s?'예비 단어 ':'단어 ')+part.filter(w=>(w.status==='예비')===s).length;
-      const tab=button(label,'ss-tab',()=>{ if (!busy && spare!==s){ spare=s; notice=ready; draw(); } });
+      const tab=button(label,'ss-tab',()=>{ if (!busy && spare!==s){
+        spare=s;
+        if (!pending && !acknowledge) notice=ready;
+        draw();
+      } });
       tab.setAttribute('aria-pressed',String(spare===s));
       tabs.append(tab);
     }
@@ -395,7 +471,13 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const foot=element('div','ss-foot');
     const status=element('span','ss-status',notice);
     status.setAttribute('role','status');
-    foot.append(status,button('새로 읽기','ss-plain',refresh),
+    foot.append(status);
+    if (acknowledge) foot.append(button('확인','ss-plain ss-ack',()=>{
+      acknowledge=false;
+      notice=ready;
+      draw(list.scrollTop);
+    }));
+    foot.append(button('새로 읽기','ss-plain',refresh),
       button('엑셀로 내려받기','ss-export',exportLatest));
     main.append(head,tools,list,foot);
     const picker=element('select','ss-select');
@@ -413,6 +495,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     try { panel.style.setProperty('--ss-height',(window.parent.innerHeight-390)+'px'); } catch {}
     layout.append(choices(true),picker,main);
     panel.replaceChildren(layout);
+    if (pending || acknowledge) lock(busy);
     list.scrollTop=y;
     if (focus) list.querySelector('[data-word="'+focus+'"] .ss-action')?.focus({preventScroll:true});
   }

@@ -9,7 +9,7 @@ const marker='__STAFF_ACCOUNTS_AT_RELEASE__';
 const tag='// 마플싱커 통합 검토 원고 · 운영용 비공개 값 제외 · 직접 배포 금지\n';
 const barrier='throw Error("비공개 항목을 복원하지 않은 검토용 원고입니다.");\n';
 export function readBase(text){
-  const original=[text,text.replace(/\r?\n$/,''),text.replace(/\r\n/g,'\n').slice(0,-1)]
+  const original=[text,text.replace(/\r?\n$/,''),text.replace(/\r\n/g,'\n').replace(/\n$/,'')]
     .find(s=>sha(s)===baseline);
   if(!original) throw Error('171판과 다릅니다. 다른 변경분부터 대조하세요.');
   return original;
