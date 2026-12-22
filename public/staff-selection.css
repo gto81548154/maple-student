@@ -46,6 +46,13 @@
 .ss .ss-tab[aria-pressed=true]{color:#fff;background:var(--purple);border-color:var(--purple)}
 .ss-reason{color:var(--purple);font-weight:600;font-size:13px;margin-top:4px}
 .ss-empty{padding:26px 10px;text-align:center;color:var(--sub)}
+.ss-help{color:var(--sub);font-size:12px}
+.ss [data-word]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.ss-menu{position:absolute;z-index:3;width:min(220px,95%);max-height:258px;overflow:auto;padding:6px;border-radius:12px;background:white;border:1px solid #c7cddb;box-shadow:0 6px 24px #202a472b}
+.ss-menu-title{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:6px 10px;font-size:13px;color:var(--sub);font-weight:700}
+.ss .ss-destination{width:100%;display:block;text-align:left;padding:7px 12px;font-size:15px;border-radius:8px}
+.ss .ss-destination:disabled{background:var(--pale);color:var(--green);cursor:default;font-weight:750;opacity:1}
+.ss .ss-destination:not(:disabled):hover{background:var(--violet);color:var(--purple)}
 .ss-status{font-size:13px;color:var(--sub);flex:1;min-width:140px;overflow-wrap:anywhere}
 .ss .ss-select{display:none}
 @media(max-width:830px){

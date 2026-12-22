@@ -13,6 +13,21 @@ async function groups(m,user='admin'){
 }
 const change=(id,rev,action,to)=>({id,rev,action,to});
 const sample=change('jigak-0401',0,'remove');
+suite('단계 이동은 원래 단계와 제외 상태를 보존하고 다른 종류로는 이동하지 않는다',async()=>{
+  const m=ctx.fixture();
+  const move=change(sample.id,0,'move',4);
+  for(const to of [0,3,6,'sukje',null])
+    assert.equal((await m.call('staff-A',{...move,to})).status,400);
+  assert.equal((await m.call('staff-B',move)).status,403);
+  assert.equal((await m.call('staff-A',move)).status,200);
+  m.reset();
+  const g=await groups(m);
+  assert.deepEqual([count(g,3),count(g,4),item(g).original,item(g).level],[199,201,3,4]);
+  await m.call('admin',change(move.id,1,'remove'));
+  await m.call('admin',change(move.id,2,'move',1));
+  const updated=await groups(m);
+  assert.deepEqual([item(updated).status,item(updated).original,item(updated).level,count(updated,1)],['뺌',3,1,200]);
+});
 suite('예비 단어 316개 뺀 이유 · 넣기 중복 차단 · 목표 초과 허용',async()=>{
   const m=ctx.fixture();
   const spare=(await groups(m)).flatMap(g=>g.rows).filter(w=>w.status==='예비' && w.reason);

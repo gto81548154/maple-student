@@ -38,6 +38,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
   }
   function back(){
     if (!active) return false;
+    if (dismissMenu()) return true;
     goShelf();
     return true;
   }
@@ -96,7 +97,8 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       const updates=new Map(changes.map(x=>[x.id,x]));
       if (!updates.has(w.id)) throw Error('저장 결과 없음');
       for (const item of group.rows) if (updates.has(item.id)) Object.assign(item,updates.get(item.id));
-      notice=w.word+(action==='include'?' · 단어에 넣었습니다.':' · 저장됨');
+      notice=w.word+(action==='include'?' · 단어에 넣었습니다.':
+        action==='move'?' · '+to+'단계로 옮겼습니다.':' · 저장됨');
       renderShelf();
       if (active) draw(y,w.id);
       lock(false);
@@ -148,10 +150,82 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     shelf.hidden=false;
     shelf.replaceChildren(choices(false));
   }
+  function dismissMenu(){
+    const menu=panel.querySelector('.ss-menu');
+    if (!menu) return false;
+    menu.remove();
+    return true;
+  }
+  function attachMoves(list,rows){
+    const words=new Map(rows.map(w=>[w.id,w]));
+    const find=e=>e.target.closest('[data-word]');
+    let press=null;
+    function cancel(){
+      clearTimeout(press?.timer);
+      press=null;
+    }
+    function showMenu(row,x,y){
+      cancel();
+      if (busy || !row?.isConnected) return;
+      dismissMenu();
+      const w=words.get(row.dataset.word);
+      const menu=element('div','ss-menu');
+      menu.setAttribute('role','group');
+      menu.setAttribute('aria-label',w.word+' 단계 옮기기');
+      menu.append(element('div','ss-menu-title',w.word+' · 단계 옮기기'));
+      for (const n of levels) {
+        const b=button(n===level?n+'단계 (지금)':n+'단계로','ss-destination',()=>{
+          dismissMenu();
+          change(w,'move',n);
+        });
+        b.disabled=n===level;
+        menu.append(b);
+      }
+      list.append(menu);
+      const bounds=list.getBoundingClientRect();
+      const clamp=(v,max)=>Math.max(2,Math.min(v,max-3));
+      menu.style.left=clamp(x-bounds.left,list.clientWidth-menu.offsetWidth)+'px';
+      menu.style.top=(list.scrollTop+clamp(y-bounds.top-24,list.clientHeight-menu.offsetHeight))+'px';
+      menu.querySelector('button:not(:disabled)').focus({preventScroll:true});
+    }
+    list.oncontextmenu=e=>{
+      const row=find(e);
+      if (!row) return;
+      e.preventDefault();
+      showMenu(row,e.clientX,e.clientY);
+    };
+    list.onkeydown=e=>{
+      const row=find(e);
+      if (row && (e.key==='ContextMenu' || (e.shiftKey && e.key==='F10'))){
+        const r=row.getBoundingClientRect();
+        e.preventDefault();
+        showMenu(row,r.left+35,r.top+20);
+      }
+    };
+    list.onpointerdown=e=>{
+      cancel();
+      const row=find(e);
+      if (!e.isPrimary || !row || e.pointerType==='mouse' || e.target.closest('button')) return;
+      const {clientX:x,clientY:y}=e;
+      press={x,y,timer:setTimeout(()=>showMenu(row,x,y),520)};
+    };
+    list.onpointermove=e=>{
+      if (press && Math.hypot(e.clientX-press.x,e.clientY-press.y)>10) cancel();
+    };
+    list.onpointerup=list.onpointercancel=list.onpointerleave=cancel;
+    list.onscroll=()=>{cancel();dismissMenu();};
+  }
+  document.addEventListener('pointerdown',e=>{
+    if (active && !e.target.closest('.ss-menu')) dismissMenu();
+  },true);
+  document.addEventListener('keydown',e=>{
+    if (active && e.key==='Escape') dismissMenu();
+  });
   function line(w){
     const row=element('div','ss-row');
     row.dataset.word=w.id;
     const english=element('strong','ss-word',w.word);
+    if (w.original!==w.level) english.append(element('span','ss-tag',w.original+'단계에서 옴'));
     const meaning=element('div','ss-meaning',w.meaning);
     if (w.check) meaning.append(element('span','ss-tag','뜻 확인'));
     if (spare) meaning.append(element('div','ss-reason',w.reason));
@@ -187,12 +261,14 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       tabs.append(tab);
     }
     tools.append(tabs);
+    if (!spare) tools.append(element('small','ss-help','단계 옮기기 · 오른쪽 클릭 또는 길게 누르기'));
     const list=element('div','ss-list');
     list.setAttribute('aria-label',title(group,level));
     list.tabIndex=0;
     const labels=element('div','ss-row ss-labels');
     for (const label of ['번호','단어','뜻','']) labels.append(element('span','',label));
     list.append(labels,...rows.map(line));
+    if (!spare) attachMoves(list,rows);
     if (!rows.length) list.append(element('p','ss-empty',spare?'예비 단어를 모두 넣었습니다.':'이 단계에는 단어가 없습니다.'));
     const foot=element('div','ss-foot');
     const status=element('span','ss-status',notice);

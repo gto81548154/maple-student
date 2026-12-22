@@ -66,6 +66,8 @@ export function createSelection(books, accounts, auth) {
       if (input.action==='remove' && status==='남김') status='뺌';
       else if (input.action==='restore' && status==='뺌') status='남김';
       else if (input.action==='include' && status==='예비') status='남김';
+      else if (input.action==='move' && status!=='예비' && levels.includes(input.to) && input.to!==level)
+        level=input.to;
       else return reply(400);
       edits[row.id]={level,status,rev:old.rev+1,actor:tid,
         editor:owner?'원장':String(user.name || '담당 선생님'),time:new Date().toISOString()};
