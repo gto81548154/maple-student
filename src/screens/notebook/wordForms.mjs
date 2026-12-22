@@ -3,6 +3,7 @@ import glossary from "./glossary.json" with {type:"json"};
 const lessonMaterial = "academy/misa1/neung-min/unit1/notebook";
 const irregular = new Map();
 for (const line of [
+  "wear wore worn", "draw drew drawn", "become became", "understand understood",
   "be am is are was were been being", "do does did done doing", "have has had", "write wrote written", "run ran",
   "find found", "stand stood", "hear heard", "know knew known", "go went gone", "take took taken", "lose lost",
   "get got gotten", "make made", "send sent", "say said", "see saw seen", "come came", "hold held",
@@ -19,13 +20,14 @@ for (const line of [
 
 const adjectives = new Set("big small high low close large fast easy hard young old happy early long tall short deep weak cold strong late hot near wide safe".split(" "));
 
-export function wordForms(surface, material) {
+export function wordForms(surface, material, dictionary = new Map()) {
   const word = surface.toLowerCase().replace(/’/g,"'");
   const lesson = material === lessonMaterial ? glossary.lesson : {};
-  const meaning = base => Object.hasOwn(lesson,base) ? lesson[base] : Object.hasOwn(glossary.common,base) ? glossary.common[base] : "";
+  const meaning = base => Object.hasOwn(lesson,base) ? lesson[base] : Object.hasOwn(glossary.common,base) ? glossary.common[base] : dictionary.get(base) || "";
   const bases = new Set(irregular.get(word) || []);
   if (meaning(word)) bases.add(word);
   function offer(base) { if (meaning(base)) bases.add(base); }
+  if (word.endsWith("'s")) offer(word.slice(0,-2));
   if (word.endsWith("ies") || word.endsWith("ied")) offer(word.slice(0,-3)+"y");
   if (word.endsWith("s")) offer(word.slice(0,-1));
   if (word.endsWith("es")) offer(word.slice(0,-2));
@@ -41,5 +43,6 @@ export function wordForms(surface, material) {
       } else offer(base);
     }
   }
-  return [...bases].map(base => ({base,meaning:meaning(base)}));
+  const choices=[...bases].map(base => ({base,meaning:meaning(base)}));
+  return choices.some(c=>c.meaning) ? choices.filter(c=>c.meaning) : choices;
 }

@@ -1,5 +1,4 @@
-import { useState, useEffect } from "react";
-import { isTablet, endTablet, tabletTimeLeft } from "../core/tablet.js";
+import { isTablet, endTablet } from "../core/tablet.js";
 import { IS_STAFF_VIEW } from "../core/auth.jsx";
 import { MAX_W, TAB_BAR_H, TAP, UI } from "../theme/tokens.jsx";
 
@@ -7,18 +6,6 @@ import { MAX_W, TAB_BAR_H, TAP, UI } from "../theme/tokens.jsx";
 // 계획서(01_IMPLEMENTATION_PLAN.md) 4·5·10절. 마스터 홈(MasterHome)은 이 틀을 쓰지 않는다. [178차수] 선생님 홈(TeacherHome)은 아래 탭 줄(StudentTabBar)을 같이 쓰고 머리글은 같은 모양으로 따로 그린다.
 // 머리글(시안 D 모양): 왼쪽 = MP 로고 + 이름 + 학교학년 / 오른쪽 한 줄 = 흰색 둥근 [↻ 새로고침] 버튼 + 남색 둥근 [출석 QR] 버튼. 폭 390px에서도 꺾이지 않게 배치.
 // [148차수] updateReady 가 켜지면 새로고침 단추가 빨간 점 달린 "업데이트!"로 바뀌고, 누르면 onUpdate(새 판 적용).
-function TabletLeft(){
-  const [remaining,show]=useState(tabletTimeLeft);
-  useEffect(()=>{
-    const timer=setInterval(()=>show(tabletTimeLeft()),1000);
-    return ()=>clearInterval(timer);
-  },[]);
-  if(!remaining)return null;
-  const secs=Math.ceil(remaining.sessionMs/1000);
-  return <span style={{display:"block",fontSize:11,color:secs<=300?"#ffc5ad":"white",fontVariantNumeric:"tabular-nums"}}>
-    남은 {Math.floor(secs/60)}:{String(secs%60).padStart(2,"0")}
-  </span>;
-}
 export function StudentHeader({ home, staff, chatEntry, innerRef, student, attToken, onQr, refreshing, onRefresh, updateReady, onUpdate }) {
   const schoolLine = staff ? staff.detail : [student?.school, student?.grade].filter(Boolean).join(" ");
   return (
@@ -57,7 +44,7 @@ export function StudentHeader({ home, staff, chatEntry, innerRef, student, attTo
           )}
           {/* [마스터·교사] 남의 화면에서 출석 QR을 띄워 잘못 찍히는 일이 없도록 숨긴다(원본 규칙 그대로). */}
           {staff ? staff.action : isTablet() ? (
-            <button type="button" aria-label="사용 종료" onClick={endTablet} style={{minHeight:TAP,border:0,borderRadius:12,fontSize:14,fontWeight:800,padding:"0 14px",background:UI.navy,color:"#fff",cursor:"pointer"}}><span>사용 종료</span><TabletLeft/></button>
+            <button type="button" aria-label="사용 종료" onClick={endTablet} style={{minHeight:TAP,border:0,borderRadius:12,fontSize:14,fontWeight:800,padding:"0 14px",background:UI.navy,color:"#fff",cursor:"pointer"}}><span>사용 종료</span></button>
           ) : IS_STAFF_VIEW ? (
             <span style={{ flexShrink: 0, whiteSpace: "nowrap", fontSize: 12, fontWeight: 700, color: UI.dim, padding: "0 4px" }}>QR 숨김</span>
           ) : !attToken ? (

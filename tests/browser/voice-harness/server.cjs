@@ -105,7 +105,7 @@ async function open(profile, options={}) {
   }
   async function readPdf() {
     await tap("#pdf");
-    await page.getByRole("button",{name:"낱말 듣기"}).tap();
+    await page.getByRole("button",{name:"단어 뜻"}).tap();
     await page.waitForSelector('.nb-paper[aria-busy="false"]');
     const box=await page.locator(".nb-ink").boundingBox();
     await page.touchscreen.tap(box.x+box.width*.23,box.y+box.height*.21);

@@ -3,13 +3,12 @@ import { WORKER_ORIGIN } from "./config.jsx";
 // 평소의 링크 복원·번들 백업 코드가 실행되기 전에 한 창의 수명을 정한다.
 const MARK = "maple:shared-window";
 const entry = new URL(location.href);
-const shared = entry.searchParams.has("tablet");
+let shared = entry.searchParams.has("tablet");
 // 계정관리에서 연 창은 이 탭에서만 읽고 폰에 저장한 선생님을 바꾸지 않는다.
 export let staffWindow = null;
 export const staffPath = params => location.pathname + "?staffTab=1#" + params.toString();
-const IDLE = 10 * 60 * 1000;
-const exams = new Set();
-let active = null, generation = "", stopped = false, expires = 0, idle = 0, timer;
+const SESSION = "maple:tablet-session";
+let active = null, generation = "", stopped = false;
 // 공용 브라우저로 연결된 뒤에는 기기에 남았던 자동 로그인과 읽기용 사본만 비운다.
 // 전송 대기 중인 답안·필기, 다른 앱의 저장값, 서버의 개인 링크는 지우지 않는다.
 function forgetCachedLogins(storage) {
@@ -23,12 +22,13 @@ let storage;
 try { storage = window.localStorage; } catch {}
 const readMark = () => { try { return storage?.getItem(MARK) || ""; } catch { return ""; } };
 export const isTablet = () => shared;
-// 읽기 전용. 시계가 다시 그려져도 사용 기록과 만료 시각은 연장하지 않는다.
-export function tabletTimeLeft() {
-  if (!shared || !active || stopped) return null;
-  const now = Date.now();
-  return { sessionMs: Math.max(0, expires - now), idleMs: exams.size ? Infinity : Math.max(0, idle - now) };
-}
+export const tabletConnected = () => !!active && !stopped && generation === readMark();
+const readSession = () => {
+  try {
+    const saved = JSON.parse(storage?.getItem(SESSION));
+    return saved?.generation === readMark() && /^tab_[a-f0-9]{64}$/.test(saved.session) ? saved : null;
+  } catch { return null; }
+};
 export const studentParams = () => shared
   ? new URLSearchParams(active ? {id:active.id, t:active.session} : {})
   : new URLSearchParams(location.search);
@@ -88,57 +88,30 @@ function isolate(win) {
     if (moving && url.pathname === "/student-bundle" && [401,403,404].includes(r.status)) endTablet();
     return r;
   };
-  win.addEventListener("mapl:yt-tick", e => { if (e.detail?.deltaSec > 0) touch(); });
-  win.addEventListener("timeupdate", e => {
-    if (e.target instanceof win.HTMLMediaElement && !e.target.paused) touch();
-  },true);
-  for (const type of ["pointerdown","keydown","touchstart","wheel"]) {
-    win.addEventListener(type, touch, {capture:true,passive:true});
-  }
 }
 
 function revoke(data) {
   if (data?.session) tabletPost("end", {session:data.session}).catch(() => {});
 }
-function stop() {
+// 다른 창에서 새 학생이 연결된 경우 그 연결은 절대 지우지 않는다.
+function clearSaved() {
+  if (generation && readMark() === generation) {
+    storage.removeItem(SESSION);
+    storage.setItem(MARK,crypto.randomUUID());
+  }
+}
+export function endTablet() {
   if (stopped) return;
   stopped = true;
-  clearTimeout(timer);
   document.documentElement.style.visibility = "hidden";
   const old = active;
   active = null;
   local.clear(); tab.clear();
   delete window.mapleTabletVoca;
-  revoke(old);
-}
-export function endTablet() {
-  if (stopped) return;
-  stop();
-  location.replace(location.pathname + "?tablet=ended");
-}
-function check() {
-  clearTimeout(timer);
-  if (stopped || !active) return;
-  const left = (exams.size ? expires : Math.min(idle, expires)) - Date.now();
-  if (left <= 0 || generation !== readMark()) return endTablet();
-  timer = setTimeout(check, left);
-}
-// 시험 화면에 머무르는 동안에만 미사용 제한을 유예한다. 접속 마감은 바꾸지 않는다.
-export function setTabletExam(key, running) {
-  if(!active || stopped || exams.has(key)===!!running)return;
-  check();
-  if(!active)return;
-  if(running)exams.add(key);
-  else exams.delete(key);
-  if(!exams.size)idle=Date.now()+IDLE;
-  check();
-}
-function touch() {
-  check();
-  if (!active || document.hidden) return;
-  const now = Date.now();
-  idle = now + IDLE;
-  check();
+  try { clearSaved(); } finally {
+    revoke(old);
+    location.replace(location.pathname + "?tablet=ended");
+  }
 }
 
 // 단어장도 같은 메모리만 사용한다. iframe 주소에는 이름·학생 번호·임시 키를 싣지 않는다.
@@ -155,6 +128,12 @@ export function tabletVocaSrc(q) {
 }
 
 export async function prepareWindow() {
+  const saved = readSession();
+  // 기기를 다시 켜고 기본 주소로 들어와도 같은 브라우저에 연결된 기기만 복원한다.
+  const route = /^#[a-zA-Z]{1,32}(?:\?[^#]*)?$/.test(entry.hash) ? entry.hash : "";
+  const resume = !!saved && (!entry.hash || !!route) && (!entry.search ||
+    (entry.searchParams.size === 1 && entry.searchParams.get("tablet") === "resume"));
+  if (resume) shared = true;
   if (!shared) {
     // 같은 브라우저의 이전 학생·직원 탭과 뒤로가기 복원을 잠근다.
     const mark = readMark();
@@ -186,7 +165,7 @@ export async function prepareWindow() {
   const clean = entry.searchParams.size === 1 && /^[a-f0-9]{64}$/.test(ticket);
   entry.hash = "";
   history.replaceState(null,"",location.pathname + "?tablet=closed");
-  if (!clean) return ticket && ticket.length === 64 ? "expired" : "closed";
+  if (!clean && !resume) return ticket && ticket.length === 64 ? "expired" : "closed";
   try {
     generation = readMark();
     if (!storage) return "offline";
@@ -195,16 +174,28 @@ export async function prepareWindow() {
       e.stopImmediatePropagation();
       if ((e.key === MARK || !e.key) && readMark() !== generation) endTablet();
     },true);
-    window.addEventListener("pagehide",stop);
-    window.addEventListener("pageshow", () => { if (stopped) location.replace(location.pathname+"?tablet=closed"); });
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) endTablet();
-      else check();
-    });
-    const start = Date.now();
-    const data = await tabletPost("exchange",{ticket});
-    if (stopped || document.hidden || readMark() !== generation || !data.id ||
-        !/^tab_[a-f0-9]{64}$/.test(data.session) || !Number.isFinite(data.ttl) || data.ttl <= 0) {
+    const validate = () => {
+      if (stopped || readMark() !== generation) return endTablet();
+      if (!active || document.hidden) return;
+      document.documentElement.style.visibility = "";
+      // 재개 중 통신이 잠시 끊겨도 진행 중인 필기를 버리지 않는다.
+      tabletPost("resume",{session:active.session}).catch(err => {
+        if (err.message === "expired") endTablet();
+      });
+    };
+    window.addEventListener("pagehide",()=>{ document.documentElement.style.visibility="hidden"; });
+    window.addEventListener("pageshow",e=>{ if(e.persisted) validate(); });
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden)validate(); });
+    if (resume) {
+      history.replaceState(null,"",location.pathname+"?tablet=resume"+route);
+      const data=await tabletPost("resume",{session:saved.session});
+      if (!data.id || stopped || readMark() !== generation || readSession()?.session !== saved.session) return "closed";
+      active={id:String(data.id),session:saved.session};
+      return "";
+    }
+    const data = await tabletPost("exchange",{ticket,remember:true});
+    if (stopped || readMark() !== generation || !data.id ||
+        !/^tab_[a-f0-9]{64}$/.test(data.session) || data.remember !== true) {
       revoke(data);
       return "closed";
     }
@@ -221,9 +212,15 @@ export async function prepareWindow() {
     storage.setItem(MARK,generation);
     if (generation !== readMark()) { revoke(active); active = null; return "closed"; }
     forgetCachedLogins(storage);
-    expires = start + Math.min(data.ttl,80*60*1000);
-    idle = Date.now() + IDLE;
-    check();
-    return stopped ? "closed" : "";
-  } catch (err) { revoke(active); active = null; return err.message === "expired" ? "expired" : "offline"; }
+    // 이름·개인 링크·답안 대신 이 브라우저의 취소 가능한 태블릿 키만 보존한다.
+    storage.setItem(SESSION,JSON.stringify({generation,session:active.session}));
+    if (readSession()?.session !== active.session) throw new Error("offline");
+    revoke(saved);
+    history.replaceState(null,"",location.pathname+"?tablet=resume");
+    return "";
+  } catch (err) {
+    if (active || (resume && err.message === "expired")) clearSaved();
+    revoke(active); active=null;
+    return err.message === "expired" ? (resume?"closed":"expired") : "offline";
+  }
 }

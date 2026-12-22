@@ -1,11 +1,35 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { request } from "./journal.mjs";
 import { wordForms } from "./wordForms.mjs";
 
+import {getWordIndex,startWordIndex,subscribeWordIndex} from "../../core/wordIndex.jsx";
+import {WORKER_ORIGIN} from "../../core/config.jsx";
+import {naverDictUrl} from "../../domain/wordSearch.jsx";
+
 const normalize = text=>text.toLowerCase().replace(/’/g,"'");
+// 홈의 단어장 자료를 공유한다. 부분 일치나 철자가 비슷한 다른 단어의 뜻을 보여 주지 않는다.
+let indexed, dictionary;
+function definitions(sources) {
+  if(indexed!==sources){
+    indexed=sources;
+    dictionary=new Map();
+    for(const source of sources)for(const [word,meaning] of source.rows) {
+      const key=normalize(word.trim());
+      if(meaning&&!dictionary.has(key))dictionary.set(key,meaning.slice(0,300));
+    }
+  }
+  return dictionary;
+}
+
 export function WordCard({box, meta, page, events, append, replay, speechNote, close}) {
-  const candidates=wordForms(box.text,meta.material);
-  const [choice,choose]=useState(candidates.length===1 ? candidates[0].base : "");
+  const index=useSyncExternalStore(subscribeWordIndex,getWordIndex);
+  useEffect(()=>{
+    if(["idle","error"].includes(getWordIndex().status)) startWordIndex({origin:WORKER_ORIGIN});
+  },[]);
+  const candidates=wordForms(box.text,meta.material,definitions(index.sources));
+  const [picked,choose]=useState("");
+  const choice=candidates.length===1 ? candidates[0].base : picked;
+  const loading=index.status==="idle"||index.status==="loading";
   const selected=candidates.find(c=>c.base===choice);
   const saved=events.some(e=>e.kind==="word" && e.page===page && normalize(e.surface)===normalize(box.text) && e.base===choice);
   return <section className="nb-word-panel" aria-label="낱말 뜻">
@@ -13,8 +37,11 @@ export function WordCard({box, meta, page, events, append, replay, speechNote, c
     {speechNote && <small role="status">{speechNote}</small>}</div>
     {candidates.length>1 ? <label>본문에 맞는 기본형 <select value={choice} onChange={e=>choose(e.target.value)}>
       <option value="">선택해 주세요</option>{candidates.map(c=><option key={c.base} value={c.base}>{c.base} · {c.meaning || "뜻 확인 필요"}</option>)}</select></label> :
-      <span>{selected ? selected.base+" · "+(selected.meaning || "뜻 확인 필요") : "기본형과 뜻 확인 필요"}</span>}
-    <div><button disabled={saved || (candidates.length>1 && !choice)} onClick={()=>
+      selected?.meaning ? <span>{selected.base} · {selected.meaning}</span> :
+      loading ? <span role="status">뜻을 찾고 있어요…</span> :
+      <span>단어장에 뜻이 없어요. <a target="_blank" rel="noopener noreferrer" href={naverDictUrl(box.text)}>네이버 사전에서 찾기</a></span>}
+    {candidates.length>1&&<span>{selected?.meaning || candidates.map(c=>c.base+" · "+c.meaning).join(" / ")}</span>}
+    <div><button disabled={saved || (loading&&!selected?.meaning) || (candidates.length>1 && !choice)} onClick={()=>
       append({kind:"word",page,surface:box.text,base:choice,meaning:selected?.meaning||""})}>{saved?"내 단어에 담음":"내 단어에 담기"}</button>
       <button onClick={close} aria-label="낱말 뜻 닫기">닫기</button></div>
   </section>;

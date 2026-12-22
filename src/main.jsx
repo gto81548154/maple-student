@@ -13,7 +13,7 @@ function notice(reason) {
   }[reason];
   root.render(<main style={{margin:"22vh auto",padding:28,textAlign:"center",color:"#172d50",lineHeight:1.7}}>
     <strong style={{fontSize:20}}>{message}</strong>
-    {reason === "staffClosed" ? <p>개인 기기에서 계정관리의 ‘열기’를 이용해 주세요.</p> : reason !== "loading" && <p style={{marginTop:10,color:"#526780"}}>휴대폰 학생앱에서 ‘태블릿에서 열기’를 눌러<br/>새 QR을 찍어 주세요.</p>}
+    {reason === "staffClosed" ? <p>개인 기기에서 계정관리의 ‘열기’를 이용해 주세요.</p> : reason === "offline" ? <p>인터넷 연결을 확인하고 <button onClick={()=>location.reload()}>다시 열기</button></p> : reason !== "loading" && <p style={{marginTop:10,color:"#526780"}}>휴대폰 학생앱에서 ‘태블릿에서 열기’를 눌러<br/>새 QR을 찍어 주세요.</p>}
   </main>);
 }
 

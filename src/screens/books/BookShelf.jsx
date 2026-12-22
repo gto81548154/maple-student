@@ -3,6 +3,7 @@ import {shelfFor,shelves} from "../../domain/bookShelves.mjs";
 import {pictures,lectureBooks,vocabSelection} from "../../domain/bookDrawer.mjs";
 import {vocaBookForTitle} from "../../domain/voca.jsx";
 import {MotherSheet} from "./MotherSheet.jsx";
+import {ReadingContents,ChapterContents} from "./ReadingContents.jsx";
 import "./books.css";
 
 const labels=Object.fromEntries(shelves);
@@ -20,8 +21,10 @@ function mine(C){
     const videoKey=video && lectureBooks([video],C.drawer).keys().next().value;
     const paused=C.student.pausedBooks?.includes(key);
     const hw=C.vocaHwDue && vocab && C.taskVoca?.book===vocab;
-    const action=paused?"일시정지":hw?"숙제 TEST":vocab?"단어 TEST":row.omr?"OMR 답안지":videoKey?"강의 보기":"교재 정보";
-    rows.push({...row,key,shelf,vocab,videoKey,hw,paused,action,urls:pictures(name,areaId,row)});
+    const contents=!!(row.notebookShelf&&C.notebookAuth);
+    const chapters=(areaId==="grammar"&&name==="문법-천일문-고등그래머")||(areaId==="syntax"&&name==="구문-천일문-기본");
+    const action=paused?"일시정지":hw?"숙제 TEST":vocab?"단어 TEST":row.omr?"OMR 답안지":contents||chapters?"목차 보기":videoKey?"강의 보기":"교재 정보";
+    rows.push({...row,key,shelf,vocab,contents,chapters,videoKey,hw,paused,action,urls:pictures(name,areaId,row)});
   }
   const order=shelves.map(([key])=>key);
   return rows.sort((a,b)=>order.indexOf(a.shelf)-order.indexOf(b.shelf));
@@ -40,7 +43,7 @@ export function BookShelf({C,busyRef,drafts}){
   function select(book){
     if(book.hw)return C.goTab("voca");
     if(book.vocab)return C.goTab("voca",{vocaTask:{book:book.vocab,lecs:[]}});
-    if(book.videoKey&&!book.omr)return C.goTab("videos",{videoBook:book.videoKey});
+    if(book.videoKey&&!book.omr&&!book.contents&&!book.chapters)return C.goTab("videos",{videoBook:book.videoKey});
     choose(book.key);
     window.scrollTo(0,0);
   }
@@ -51,8 +54,13 @@ export function BookShelf({C,busyRef,drafts}){
   if(selected)return <section className="ms-books">
     <button className="ms-link" onClick={back}>‹ 내 교재</button>
     <div className="ms-panel"><small>{labels[selected.shelf]}</small><h2>{selected.name}</h2>
-      <p>이 교재의 공부 범위는 숙제에서 확인하세요.</p>
-      <button className="ms-main" onClick={()=>C.goTab("tasks")}>숙제 확인</button></div>
+      {selected.chapters&&selected.videoKey&&<button className="ms-main" onClick={()=>C.goTab("videos",{videoBook:selected.videoKey})}>강의 보기</button>}
+      {selected.contents?<ReadingContents key={selected.key} book={selected} auth={C.notebookAuth}/>:
+        selected.chapters?<ChapterContents area={selected.areaId}/>:<p>이 교재의 공부 범위는 숙제에서 확인하세요.</p>}
+      <div className="ms-actions">
+        {selected.contents&&selected.videoKey&&<button onClick={()=>C.goTab("videos",{videoBook:selected.videoKey})}>강의 보기</button>}
+        <button className={selected.contents||selected.chapters?"":"ms-main"} onClick={()=>C.goTab("tasks")}>숙제 확인</button>
+      </div></div>
   </section>;
   return <section className="ms-books">
     <div className="ms-line"><h2>내 교재 <small>{books.length}권</small></h2>

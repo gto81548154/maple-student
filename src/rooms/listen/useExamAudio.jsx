@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 import { getSelfAccessToken } from "../../core/bundle.jsx";
 import { WORKER_ORIGIN } from "../../core/config.jsx";
-import { isTablet, tabletTimeLeft } from "../../core/tablet.js";
+import { isTablet, tabletConnected } from "../../core/tablet.js";
 import { TAP } from "../../theme/tokens.jsx";
 import { fetchExamAudio, needsPrivateAudio, publicAudioUrl } from "./files.mjs";
 
@@ -40,8 +40,7 @@ export function useExamAudio(audioRef, studentId, roundId, audioPath, enabled = 
     }
     function checkSession() {
       if (isTablet()) {
-        const left = tabletTimeLeft();
-        if (document.hidden || !left || left.sessionMs <= 0 || left.idleMs <= 0) fail();
+        if (!tabletConnected()) fail();
       }
       return current();
     }

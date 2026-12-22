@@ -95,3 +95,22 @@
 .ms-practice input{width:18px;height:18px;accent-color:#2054be}
 .ms-rounds button:has(small){background:#edf4ff;border-color:#a7c5ff;color:#1f55b6}
 .ms-rounds button small{display:block;font-size:12px;color:#1f55b6}
+
+.ms-actions,.ms-kinds{display:flex;gap:8px;margin-top:16px}
+.ms-actions button,.ms-kinds button{flex:1}
+.ms-toc .ms-line{margin:18px 0 12px}
+.ms-toc .ms-line h3{margin:0}
+.ms-ranges{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.ms-ranges button{flex:1 0 13%;font-size:14px;padding:4px;color:#23529c;border-radius:10px}
+.ms-passage{border-top:1px solid #e4eaf2}
+.ms-passage .ms-title,.ms-chapter{width:100%;display:flex;gap:12px;align-items:center;border:none;text-align:left;border-radius:0;padding:15px 2px}
+.ms-title span,.ms-chapter div{flex:1;overflow-wrap:anywhere;font-size:16px;font-weight:700;letter-spacing:-.01em}
+.ms-chapter div small{display:block;font-size:12px;margin-top:2px}
+.ms-title b,.ms-chapter b{color:#1b58b9;background:#edf4ff;min-width:38px;padding:6px;border-radius:9px;text-align:center;font:700 14px/1.4 system-ui}
+.ms-title svg{color:#637a99}
+.ms-title[aria-expanded=true] svg{transform:rotate(180deg);color:#225cc2}
+.ms-title[aria-expanded=true] span{color:#1554bc}
+.ms-kinds{margin:0 0 14px}
+.ms-kinds button{padding:8px 3px;font-size:15px}
+.ms-kinds button:not(.ms-main){color:#124bab;background:#eef4ff;border-color:#c6d9fa}
+@media(max-width:520px){.ms-ranges button{flex-basis:27%}.ms-kinds button{font-size:14px}.ms-toc .ms-title{gap:8px}}

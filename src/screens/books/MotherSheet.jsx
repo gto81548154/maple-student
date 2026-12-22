@@ -7,7 +7,7 @@ import {WORKER_ORIGIN} from "../../core/config.jsx";
 import {restoreDraft,markAnswer,submissionId,validGrade} from "./motherSubmission.mjs";
 import {fetchTextWithTimeout} from "../../core/net.jsx";
 import {motherPages,pageOf} from "./motherPages.mjs";
-import {isTablet,setTabletExam} from "../../core/tablet.js";
+import {isTablet} from "../../core/tablet.js";
 
 const top=()=>window.scrollTo({top:0,behavior:"auto"});
 
@@ -89,11 +89,6 @@ function Answers({studentId,book,round,reading,busyRef,drafts,back,onBack,task,o
     }
   },[page]);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[result,setResult]=useState(null);
-  useEffect(()=>{
-    if(result || IS_STAFF_VIEW)return;
-    setTabletExam("mother",true);
-    return ()=>setTabletExam("mother",false);
-  },[result]);
   const flight=useRef(false);
   useEffect(()=>()=>{busyRef.current=false;},[busyRef]);
   const title=book.name+" · "+round+"회",pages=spreads.length,spread=spreads[page];

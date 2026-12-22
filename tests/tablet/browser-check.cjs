@@ -70,22 +70,22 @@ async function tabletExam(){
     await c.close();
     continue;
   }
-  check((await banner.innerText()).includes("공용 태블릿 · 접속")&&await width(p),"공용 QR 접속 시간 안내");
+  check((await banner.innerText()).includes("공용 태블릿 · 시험 시간")&&await width(p),"공용 기기 시험 시간 안내");
   await p.getByText("답 입력",{exact:true}).first().click();
   check((await banner.innerText()).includes("제출하지 않은 답은 사라져요"),"답 입력 화면의 종료 안내");
   await p.getByText("← 회차 메뉴",{exact:true}).click();
   await p.getByText("듣기 없이 풀기 (50분)",{exact:true}).click();
   check(!(await banner.innerText()).includes("시험이 끝나기 전에"),"접속 여유가 있는 50분 시험");
   await p.clock.fastForward(490000);
-  check((await banner.innerText()).includes("후 자동 종료"),"입력 없이 종이에 풀 때 종료 예고");
+  check(!(await banner.innerText()).includes("후 자동 종료"),"미사용 접속 종료 예고 없음");
   await p.getByText("⏱ 50분 시작",{exact:true}).click();
   await p.clock.fastForward(135000);
   check(!(await banner.innerText()).includes("후 자동 종료"),"시험 시작 터치를 반영");
   await p.clock.fastForward(470000);
-  check((await banner.innerText()).includes("미사용으로 종료되지 않아요"),"일반 모의고사 시작 후 10분 넘게 미사용 가능");
+  check((await body(p)).includes(a.name),"일반 모의고사 시작 후 10분 넘게 미사용 가능");
   await p.clock.fastForward(63*60000);
-  await wait(p,"태블릿 연결이 끝났어요");
-  check(errors.length===0,"시험을 시작해도 접속 상한은 80분");
+  await wait(p,"사용 종료");
+  check(errors.length===0,"80분이 지나도 접속 유지");
   await c.close();
  }
 }
@@ -168,20 +168,18 @@ async function student(){
  await idle.clock.install();
  await idle.goto(base+'?tablet='+secret()+'#'+(await issue(a)).ticket);
  await wait(idle,"사용 종료");
- // 강의 재생과 10분 미사용 종료는 시험 화면 밖에서 그대로 동작한다.
- await idle.clock.fastForward(540000);
- await idle.evaluate(()=>dispatchEvent(new CustomEvent("mapl:yt-tick",{detail:{deltaSec:5}})));
- await idle.clock.fastForward(80000);
- check((await body(idle)).includes(a.name),"강의 재생은 사용 중으로 처리");
- await idle.clock.fastForward(521000);
- await wait(idle,"태블릿 연결이 끝났어요");
- check(await idle.evaluate(()=>Object.keys(localStorage).every(k=>k==="maple:shared-window")&&sessionStorage.length===0),"10분 무입력 종료와 새 브라우저 저장소");
+ await idle.clock.fastForward(120*60000);
+ await wait(idle,"사용 종료");
+ check((await body(idle)).includes(a.name),"120분 미사용 후에도 연결 유지");
+ await idle.getByRole("tab",{name:"교재"}).click();
+ await idle.reload();await wait(idle,"사용 종료");
+ check((await body(idle)).includes(a.name),"교재 화면에서 새로고침 후 연결 유지");
  stage="hidden";
- const hide=await visit(fresh,base+'?tablet='+secret()+'#'+(await issue(a)).ticket);
- await wait(hide,"사용 종료");
- await hide.evaluate(()=>{Object.defineProperty(document,"hidden",{value:true});document.dispatchEvent(new Event("visibilitychange"))}).catch(()=>{});
- await wait(hide,"태블릿 연결이 끝났어요");
- check(!(await body(hide)).includes(a.name),"화면 숨김 즉시 종료");
+ await idle.evaluate(()=>{Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"));delete document.hidden;document.dispatchEvent(new Event("visibilitychange"))});
+ const reopened=await visit(fresh,base);
+ await wait(reopened,"사용 종료");
+ check((await body(idle)).includes(a.name)&&(await body(reopened)).includes(a.name),"화면 잠금 해제와 다시 열기");
+ await named(reopened,"사용 종료").click();await wait(idle,"태블릿 연결이 끝났어요");
  const prior=await visit(phone,url);
  await wait(prior,"이미 사용했거나 만료된 QR이에요");
  check(await p.evaluate(()=>!localStorage.getItem("maple:shared-window")&&!!localStorage.getItem("mapl_student_link_v1")),"무효 QR로 개인 휴대폰 설정 변경 없음");

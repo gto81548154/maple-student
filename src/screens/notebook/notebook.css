@@ -11,7 +11,7 @@
 .nb-mode b { color:var(--accent); }
 .nb-mode[data-locked=true] span { padding:2px 8px; border-radius:6px; background:#deeee5; color:#175643; font-weight:650; }
 .nb-scroll[data-locked=true] { touch-action:none; }
-.nb-head h1 { margin:2px 0 0; font-family:Georgia,"Batang",serif; font-size:clamp(17px,2.2vw,24px); line-height:1.3; letter-spacing:-.025em; overflow-wrap:anywhere; }
+.nb-head h1 { word-break:keep-all; margin:2px 0 0; font-family:Georgia,"Batang",serif; font-size:clamp(17px,2.2vw,24px); line-height:1.3; letter-spacing:-.025em; overflow-wrap:anywhere; }
 .nb-status { margin-left:auto; color:#52665d; font-size:13px; }
 .nb-status::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:6px; background:#ab7734; }
 .nb-status[data-saved=true]::before { background:#34856c; }
@@ -74,3 +74,7 @@
 .nb-list > div { display:flex; justify-content:space-between; align-items:center; }
 .nb-list ul { list-style:none; padding:0; }
 .nb-list li { padding:12px 0; border-top:1px solid #d9e2da; }
+
+.nb-word-panel>span,.nb-word-panel>label{overflow-wrap:anywhere;font-weight:600;max-width:100%}
+.nb-word-panel select{max-width:100%}
+.nb-word-panel a{color:#155c9c}
