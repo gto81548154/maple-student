@@ -141,7 +141,18 @@ const {chromium}=require('playwright');
     assert.equal(await mf.locator('.ss-count').innerText(),'남은 단어 201 / 200');
     assert.match(await mf.locator('[data-word="sukje-0401"]').innerText(),/3단계에서 옴/);
     console.log('PASS right-click / hold / scroll cancel / tablet moves / both counters');
-    // Later stages
+    await f.locator('[data-word="jigak-0601"] .ss-action').click();
+    await waitCount(200);
+    if(screens) {
+      for(const [x,name] of [[{page,f},'owner'],[mobile,'staffB'],[a,'staffA']]){
+        const [download]=await Promise.all([x.page.waitForEvent('download'),x.f.locator('.ss-export').click()]);
+        assert.ok(download.suggestedFilename().endsWith('.xlsx'));
+        await download.saveAs(path.join(screens,name+'.xlsx'));
+        await x.f.getByText(/엑셀 파일을 만들었습니다/).waitFor();
+        await x.f.locator('#staffSelection').screenshot({path:path.join(screens,name+'.png')});
+      }
+      console.log('PASS 3 account downloads');
+    }
     await f.locator('#btnShelf').click();
     assert.equal(await f.locator('#bookGrid').innerText(),origBooks);
     assert.deepEqual(writes.filter(([p])=>/picks|hw-clear/.test(p)),[]);

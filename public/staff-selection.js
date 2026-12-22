@@ -113,6 +113,25 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
         : '저장 확인에 실패해 다시 읽었습니다. 단어 상태를 확인해 주세요.');
     }
   }
+  async function exportLatest(){
+    if (busy || !active) return;
+    lock(true);
+    const y=panel.querySelector('.ss-list').scrollTop;
+    panel.querySelector('.ss-status').textContent='최신 기록을 확인하고 있습니다…';
+    try {
+      const [data,{download}]=await Promise.all([request(),import('/staff-export.js')]);
+      if (!active) return;
+      groups=data.groups;
+      if (!current()) throw Object.assign(Error('권한 확인'),{status:403});
+      download(groups);
+      notice='최신 기록으로 엑셀 파일을 만들었습니다.';
+      renderShelf();
+      draw(y);
+    } catch(e){
+      if (e.status===403) { if (active) goShelf(); fallback(e); }
+      else if (active) panel.querySelector('.ss-status').textContent='내려받지 못했습니다. 다시 시도해 주세요.';
+    } finally { lock(false); }
+  }
   function select(key,n){
     if (busy) return;
     const first=!active;
@@ -273,7 +292,8 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const foot=element('div','ss-foot');
     const status=element('span','ss-status',notice);
     status.setAttribute('role','status');
-    foot.append(status,button('새로 읽기','ss-plain',refresh));
+    foot.append(status,button('새로 읽기','ss-plain',refresh),
+      button('엑셀로 내려받기','ss-export',exportLatest));
     main.append(head,tools,list,foot);
     const picker=element('select','ss-select');
     picker.setAttribute('aria-label','시험용 단어장 선택');
