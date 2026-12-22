@@ -65,24 +65,41 @@
 @media(max-width:375px) { .nb-tools button {gap:3px;padding-inline:6px;font-size:13px;} .nb-tools .nb-icon {width:15px;} }
 .nb-word-mark { position:absolute; pointer-events:none; background:#ffc45138; border-bottom:2px solid #9b671f; }
 .nb-word-panel,.nb-list { padding:12px 18px; background:white; }
-.nb-word-panel { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; border-top:1px solid #cdd8d0; }
-.nb-word-panel strong,.nb-list li strong { font-size:20px; color:#204c3e; margin-right:10px; }
-.nb-word-panel select { min-height:44px; font:inherit; }
+/* Keep the tapped word and definition on the page centreline even when
+   the save button changes its label or a confirmation appears. */
+.nb-word-panel {
+  display:grid; grid-template-columns:1fr minmax(0,min(660px,100% - 424px)) 1fr;
+  align-items:center; gap:8px; min-width:0; border-top:1px solid #cdd8d0;
+}
+.nb-word-content { grid-column:2; min-width:0; text-align:center; overflow-wrap:anywhere; line-height:1.4; }
+.nb-room .nb-replay {
+  display:inline-grid; grid-template-columns:26px minmax(0,auto) 26px; align-items:center;
+  max-width:100%; padding:0 4px; border:none; background:transparent; color:var(--accent);
+}
+.nb-replay strong { grid-column:2; color:var(--ink); font-size:22px; line-height:1.2; }
+.nb-replay svg { justify-self:end; }
+.nb-room .nb-replay:hover { background:#edf6f2; }
+.nb-word-panel .nb-actions { grid-column:3; justify-self:start; max-width:100%; justify-content:center; text-align:center; }
+.nb-list li strong { font-size:20px; color:#204c3e; margin-right:10px; }
+.nb-word-panel select { min-height:44px; font:inherit; max-width:100%; }
 .nb-word-panel small,.nb-list li small { display:block; color:#4a6357; }
-.nb-word-panel button + button { margin-left:6px; }
 .nb-list { overflow:auto; flex:1; }
 .nb-list > div { display:flex; justify-content:space-between; align-items:center; }
 .nb-list ul { list-style:none; padding:0; }
 .nb-list li { padding:12px 0; border-top:1px solid #d9e2da; }
 
-.nb-word-panel>span,.nb-word-panel>label{overflow-wrap:anywhere;font-weight:600;max-width:100%}
-.nb-word-panel select{max-width:100%}
-.nb-context { flex:1 1 240px; min-width:0; overflow-wrap:anywhere; }
-.nb-context>div { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 9px; }
-.nb-context>div>span { background:#e1f3e9; color:#175642; font-size:13px; font-weight:700; padding:4px 8px; border-radius:7px; }
-.nb-context small { margin-top:5px; font-size:14px; line-height:1.5; }
-@media(max-width:560px) {
-  .nb-word-panel:has(.nb-context) { gap:7px; padding:10px 14px; }
-  .nb-context { flex-basis:100%; }
+.nb-word-content>span,.nb-word-content>label { display:block; font-weight:600; }
+.nb-context strong { display:block; color:var(--ink); font-size:20px; }
+.nb-cue { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:4px 8px; }
+.nb-cue span { background:#e1f3e9; color:#175642; font-size:13px; font-weight:700; padding:2px 8px; border-radius:7px; }
+.nb-context small { margin-top:3px; font-size:14px; }
+@media(max-width:740px) {
+  .nb-word-panel { grid-template-columns:minmax(0,1fr); padding:6px 12px 10px; }
+  .nb-word-content,.nb-word-panel .nb-actions { grid-column:1; justify-self:center; width:100%; }
+}
+@media(min-width:741px) and (max-height:540px) {
+  .nb-word-panel { padding-block:0; }
+  .nb-context strong { font-size:18px; }
+  .nb-context small { margin-top:0; }
 }
 .nb-word-panel a{color:#155c9c}
