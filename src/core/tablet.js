@@ -29,7 +29,8 @@ export const tabletConnected = () => !!active && !stopped && generation === read
 const readSession = () => {
   try {
     const saved = JSON.parse(storage?.getItem(SESSION));
-    return saved?.generation === readMark() && /^tab_[a-f0-9]{64}$/.test(saved.session) ? saved : null;
+    if (!saved?.generation || saved.generation !== readMark() || !/^(tab|staff)_[a-f0-9]{64}$/.test(saved.session)) return null;
+    return {session:saved.session, staff:saved.session.startsWith("staff_")};
   } catch { return null; }
 };
 export const studentParams = () => shared
@@ -92,7 +93,10 @@ function isolate(win) {
     if (moving && active?.staff && ["/teacher/home","/teacher/students"].includes(url.pathname) && r.status===403) {
       endTablet(); throw new Error("교직원 연결 종료");
     }
-    if (moving && url.pathname === "/student-bundle" && [401,403,404].includes(r.status)) endTablet();
+    if (moving && url.pathname === "/student-bundle" && [401,403,404].includes(r.status)) {
+      // 열람할 학생 자료가 없어도 선생님 본인의 태블릿 연결은 유지한다.
+      if (active?.preview) active.preview.close(); else endTablet();
+    }
     return r;
   };
 }
@@ -116,13 +120,8 @@ export function endTablet() {
   active = null;
   local.clear(); tab.clear();
   delete window.mapleTabletVoca;
-  if(old?.staff) {
-    staffWindow=null;
-    delete window.mapleStaffPreview;
-    revoke(old);
-    location.replace(location.pathname+"?tablet=staff-closed");
-    return;
-  }
+  staffWindow=null;
+  delete window.mapleStaffPreview;
   try { clearSaved(); } finally {
     revoke(old);
     location.replace(location.pathname + "?tablet=ended");
@@ -142,52 +141,13 @@ export function tabletVocaSrc(q) {
   return "/voca.html?tablet=1";
 }
 
-// 선생님 연결은 해당 창에서만 사용한다. 개인 링크와 학생의 자동 로그인은 바꾸지 않는다.
-const staffMark = "maple:staff-switch";
-async function prepareStaffTablet() {
-  const ticket=entry.hash.slice(1);
-  entry.hash="";
-  history.replaceState(null,"",location.pathname+"?tablet=staff-closed");
-  if (window!==window.top || entry.searchParams.size!==1 || !/^[a-f0-9]{64}$/.test(ticket)) return "expired";
-  generation=readMark();
-  const start=Date.now();
-  try {
-    const data=await tabletPost("staff-exchange",{ticket});
-    if(!data.tid || !/^staff_[a-f0-9]{64}$/.test(data.session) || !(data.ttl>0)) return "closed";
-    active={staff:true,session:data.session,tid:String(data.tid)};
-    if(readMark()!==generation) {revoke(active); active=null; return "closed";}
-    const until=start+Math.min(data.ttl,80*60*1000);
-    const tag=crypto.randomUUID();
-    storage.setItem(staffMark,tag);
-    isolate(window);
-    staffWindow={tid:active.tid,tk:active.session};
-    const validate=async()=>{
-      if(stopped || document.hidden) return;
-      if(!active || Date.now()>=until || readMark()!==generation || storage.getItem(staffMark)!==tag) return endTablet();
-      try {
-        await tabletPost("staff-check",{tid:active.tid,session:active.session});
-        if(!stopped && !document.hidden) document.documentElement.style.visibility="";
-      } catch { endTablet(); }
-    };
-    window.addEventListener("storage",e=>{
-      if(!e.key || e.key===MARK || e.key===staffMark) endTablet();
-    });
-    document.addEventListener("visibilitychange",()=>{
-      if(document.hidden) document.documentElement.style.visibility="hidden";
-      else validate();
-    });
-    window.addEventListener("pagehide",()=>{
-      document.documentElement.style.visibility="hidden";
-      if(active) revoke(active);
-    });
-    window.addEventListener("pageshow",e=>{if(e.persisted) endTablet();});
-    setTimeout(endTablet,Math.max(0,until-Date.now()));
-    return "";
-  } catch(e) {
-    if(active) revoke(active);
-    active=null;
-    return e.message==="expired"?"expired":"offline";
-  }
+// 학생과 교직원은 같은 기기에서 한 연결만 유지한다. 교직원 계정 번호는
+// 복원할 때 서버가 확인한 값만 쓰고, 브라우저에는 취소할 수 있는 연결 키만 남긴다.
+function activateTablet(data, session, staff) {
+  if (staff) {
+    staffWindow={tid:String(data.tid),tk:session};
+    active={staff:true,session,tid:staffWindow.tid};
+  } else active={id:String(data.id),session};
 }
 
 // 공용 태블릿에서 학생 열람은 같은 출처의 자식 창 안에서만 허용한다.
@@ -222,12 +182,14 @@ export async function prepareWindow() {
   const mode=entry.searchParams.get("tablet")||"";
   if (mode==="staff-view") return staffPreview();
   if (mode==="staff-closed") return "closed";
-  if (mode.startsWith("staff-")) return prepareStaffTablet();
+  const staffQR=mode.startsWith("staff-");
   const saved = readSession();
   // 기기를 다시 켜고 기본 주소로 들어와도 같은 브라우저에 연결된 기기만 복원한다.
   const route = /^#[a-zA-Z]{1,32}(?:\?[^#]*)?$/.test(entry.hash) ? entry.hash : "";
   const resume = !!saved && (!entry.hash || !!route) && (!entry.search ||
     (entry.searchParams.size === 1 && entry.searchParams.get("tablet") === "resume"));
+  const staff = resume ? saved.staff : staffQR;
+  if (staff && window!==window.top) return "closed";
   if (resume) shared = true;
   if (!shared) {
     // 같은 브라우저의 이전 학생·직원 탭과 뒤로가기 복원을 잠근다.
@@ -267,14 +229,17 @@ export async function prepareWindow() {
     isolate(window);
     window.addEventListener("storage", e => {
       e.stopImmediatePropagation();
-      if ((e.key === MARK || !e.key) && readMark() !== generation) endTablet();
+      if (((e.key === MARK || !e.key) && readMark() !== generation) ||
+          (e.key === SESSION && active && readSession()?.session !== active.session)) endTablet();
     },true);
     const validate = () => {
       if (stopped || readMark() !== generation) return endTablet();
       if (!active || document.hidden) return;
       document.documentElement.style.visibility = "";
       // 재개 중 통신이 잠시 끊겨도 진행 중인 필기를 버리지 않는다.
-      tabletPost("resume",{session:active.session}).catch(err => {
+      const check=active.staff ? tabletPost("staff-check",{tid:active.tid,session:active.session})
+        : tabletPost("resume",{session:active.session});
+      check.catch(err => {
         if (err.message === "expired") endTablet();
       });
     };
@@ -283,15 +248,16 @@ export async function prepareWindow() {
     document.addEventListener("visibilitychange",()=>{ if(!document.hidden)validate(); });
     if (resume) {
       history.replaceState(null,"",location.pathname+"?tablet=resume"+route);
-      const data=await tabletPost("resume",{session:saved.session});
-      if (!data.id || stopped || readMark() !== generation || readSession()?.session !== saved.session) return "closed";
-      active={id:String(data.id),session:saved.session};
+      const data=await tabletPost(staff?"staff-resume":"resume",{session:saved.session});
+      if (!(staff?data.tid:data.id) || stopped || readMark() !== generation || readSession()?.session !== saved.session) return "closed";
+      activateTablet(data,saved.session,staff);
       return "";
     }
-    const data = await tabletPost("exchange",{ticket,remember:true});
-    if (stopped || readMark() !== generation || !data.id ||
-        !/^tab_[a-f0-9]{64}$/.test(data.session) || data.remember !== true) {
-      revoke(data);
+    const data = await tabletPost(staff?"staff-exchange":"exchange",{ticket,remember:true});
+    const valid = staff ? data.tid && /^staff_[a-f0-9]{64}$/.test(data.session)
+      : data.id && /^tab_[a-f0-9]{64}$/.test(data.session);
+    if (stopped || readMark() !== generation || !valid || data.remember !== true) {
+      revoke({staff,session:data.session});
       return "closed";
     }
     // 검증 실패나 재사용만으로 개인 기기의 저장값이나 다른 창을 건드리지 않는다.
@@ -299,12 +265,13 @@ export async function prepareWindow() {
     const studentSaved = storage.getItem("mapl_student_link_v1") || storage.getItem("mapl_student_keys_v1");
     if ((staffSaved || studentSaved) &&
         !window.confirm((staffSaved ? "선생님" : "학생") + " 계정이 저장된 기기입니다. 공용 태블릿으로 전환하면 이 브라우저의 자동 로그인이 지워지고 이후에는 QR로만 접속할 수 있어요. 공용으로 바꿀까요?")) {
-      revoke(data);
+      revoke({staff,session:data.session});
       return "closed";
     }
-    active = {id:String(data.id),session:data.session};
-    generation = crypto.randomUUID();
-    storage.setItem(MARK,generation);
+    activateTablet(data,data.session,staff);
+    const nextMark = crypto.randomUUID();
+    storage.setItem(MARK,nextMark);
+    generation = nextMark;
     if (generation !== readMark()) { revoke(active); active = null; return "closed"; }
     forgetCachedLogins(storage);
     // 이름·개인 링크·답안 대신 이 브라우저의 취소 가능한 태블릿 키만 보존한다.
@@ -314,7 +281,7 @@ export async function prepareWindow() {
     history.replaceState(null,"",location.pathname+"?tablet=resume");
     return "";
   } catch (err) {
-    if (active || (resume && err.message === "expired")) clearSaved();
+    if ((active && readSession()?.session===active.session) || (resume && err.message === "expired")) clearSaved();
     revoke(active); active=null;
     return err.message === "expired" ? (resume?"closed":"expired") : "offline";
   }

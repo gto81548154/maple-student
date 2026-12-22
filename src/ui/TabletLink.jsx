@@ -82,7 +82,7 @@ export function TabletLink({id, token, compact = false, staff = false}) {
         <p style={{margin:"6px 0 15px",fontSize:14}}>태블릿 카메라로 아래 QR을 찍어 주세요.</p>
         <QrBox value={panel.url} size={230}/>
         <p style={{marginTop:8,color:"#155993",fontWeight:800}}>한 번만 사용 · {panel.left ?? Math.ceil((panel.until-Date.now())/1000)}초 남음</p>
-        <p style={{margin:"5px 0 16px",fontSize:13,color:UI.sub}}>{staff?"선생님 계정으로 최대 80분간 연결돼요. 태블릿에서 창을 닫거나 페이지를 다시 열면 연결이 끝나요.":"연결 후에는 화면이나 전원을 껐다 켜도 로그인 상태가 유지돼요."}<br/><strong>기기를 다른 사람에게 넘기기 전에 꼭 ‘사용 종료’를 눌러 주세요.</strong></p>
+        <p style={{margin:"5px 0 16px",fontSize:13,color:UI.sub}}>{staff?"선생님 계정은 ‘사용 종료’를 누를 때까지 이 태블릿에 연결돼요. 창을 닫거나 전원을 껐다 켜도 유지돼요.":"연결 후에는 화면이나 전원을 껐다 켜도 로그인 상태가 유지돼요."}<br/><strong>기기를 다른 사람에게 넘기기 전에 꼭 ‘사용 종료’를 눌러 주세요.</strong></p>
       </> : <p role="status" style={{margin:"18px 0"}}>{{
         loading:"QR을 준비하고 있어요.",cancelling:"사용하지 않은 QR을 취소하고 있어요.",
         expired:"시간이 지났어요. 필요하면 다시 만들어 주세요.",
