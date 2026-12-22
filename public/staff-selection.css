@@ -41,11 +41,17 @@
 .ss-word{font-size:16px}
 .ss-meaning{font-size:14px}
 .ss .ss-action{color:var(--green);border-color:#b6d2c4}
+.ss .ss-action.ss-plain{font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-weight:600;font-size:15px;line-height:1.55;letter-spacing:0;white-space:nowrap}
+.ss-error{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:14px;border:1px solid #d2c3e9;border-radius:12px;background:var(--violet);color:var(--purple)}
+.ss-error p{flex:1 1 200px;word-break:keep-all;font-size:14px}
 .ss-out>:is(.ss-word,.ss-meaning,.ss-number){color:#848d9e;text-decoration:line-through}
 .ss-out .ss-action{background:var(--violet);color:var(--purple);border-color:#d2c3e9}
 .ss-foot{margin-top:12px}
 .ss .ss-export{color:white;background:var(--green);border-radius:9px;font-size:14px;font-weight:700;padding:8px 13px}
 .ss .ss-export:hover{background:#104c30}
+.ss-save{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;padding:9px;background:var(--pale);border-radius:10px}
+.ss-save>*{flex:1 0 auto;display:flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none}
+.ss .ss-save a{color:var(--green)}
 .ss-tools{margin-bottom:12px}
 .ss .ss-tab{font-weight:700;font-size:14px;border:1px solid var(--line);border-radius:9px;padding:7px 13px}
 .ss .ss-tab[aria-pressed=true]{color:#fff;background:var(--purple);border-color:var(--purple)}
@@ -55,6 +61,7 @@
 .ss [data-word]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .ss-menu{position:absolute;z-index:3;width:min(220px,95%);max-height:258px;overflow:auto;padding:6px;border-radius:12px;background:white;border:1px solid #c7cddb;box-shadow:0 6px 24px #202a472b}
 .ss-menu-title{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:6px 10px;font-size:13px;color:var(--sub);font-weight:700}
+.ss-menu[data-holding] button{pointer-events:none}
 .ss .ss-destination{width:100%;display:block;text-align:left;padding:7px 12px;font-size:15px;border-radius:8px}
 .ss .ss-destination:disabled{background:var(--pale);color:var(--green);cursor:default;font-weight:750;opacity:1}
 .ss .ss-destination:not(:disabled):hover{background:var(--violet);color:var(--purple)}

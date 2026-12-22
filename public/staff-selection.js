@@ -25,6 +25,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
   let groups=[], active='', level=1, busy=false, notice=ready;
   let spare=false;
   let lastPick=null;
+  let clearExport=()=>{};
   const current=()=>groups.find(g=>g.key===active);
   const layout=on=>{
     document.documentElement.classList.toggle('ss-open',on);
@@ -33,6 +34,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
   };
   function leave(){
     if (!active) return;
+    clearExport();
     active='';
     layout(false);
     panel.replaceChildren();
@@ -55,14 +57,23 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',
       signal:AbortSignal.timeout(15000)});
     if (!r.ok) throw Object.assign(Error('단어 선별'),{status:r.status});
-    return r.json();
+    const data=await r.json();
+    if (data?.feature!=='staff-selection/v1') throw Object.assign(Error('선별 서버 확인 필요'),{status:404});
+    return data;
   }
   function fallback(err){
     leave();
     groups=[];
     shelf.replaceChildren();
-    shelf.hidden=err.status===403 || err.status===404;
-    if (!shelf.hidden) shelf.append(button('시험용 단어장 다시 불러오기','ss-plain',refresh));
+    shelf.hidden=err.status===403;
+    if (shelf.hidden) return;
+    const alert=element('div','ss-error');
+    alert.setAttribute('role','alert');
+    alert.append(element('p','',err.status===404?
+      '시험용 단어장 기능을 찾을 수 없습니다. 원장님께 서버 버전 확인을 요청해 주세요.':
+      '시험용 단어장을 불러오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.'),
+      button('다시 불러오기','ss-plain',refresh));
+    shelf.append(alert);
   }
   async function refresh(message){
     if (busy) return;
@@ -82,6 +93,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
   }
   function lock(locked){
     busy=locked;
+    if (locked) clearExport();
     for (const node of [shelf,panel]) {
       node.querySelectorAll('button,select').forEach(b=>b.disabled=locked);
       node.setAttribute('aria-busy',String(locked));
@@ -105,7 +117,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       lock(false);
     } catch(e){
       lock(false);
-      if (e.status===403){
+      if (e.status===403 || e.status===404){
         if (active) goShelf();
         fallback(e);
         return;
@@ -120,16 +132,38 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const y=panel.querySelector('.ss-list').scrollTop;
     panel.querySelector('.ss-status').textContent='최신 기록을 확인하고 있습니다…';
     try {
-      const [data,{download}]=await Promise.all([request(),import('/staff-export.js')]);
+      const [data,{prepareExport}]=await Promise.all([request(),import('/staff-export.js')]);
       if (!active) return;
       groups=data.groups;
       if (!current()) throw Object.assign(Error('권한 확인'),{status:403});
-      download(groups);
-      notice='최신 기록으로 엑셀 파일을 만들었습니다.';
+      const file=prepareExport(groups);
+      notice=file.manual?'엑셀 파일을 준비했습니다. 아래에서 저장 방법을 선택해 주세요.':
+        '최신 기록으로 엑셀 파일을 만들었습니다.';
       renderShelf();
       draw(y);
+      if (file.manual) {
+        const area=element('div','ss-save');
+        const link=element('a','ss-plain','파일 내려받기');
+        link.href=URL.createObjectURL(file.blob);
+        link.download=file.name;
+        area.append(link);
+        if (file.share) area.append(button('공유 · 파일에 저장','ss-export',async()=>{
+          try { await file.share(); }
+          catch(error){
+            if (error.name!=='AbortError' && area.isConnected)
+              panel.querySelector('.ss-status').textContent='공유할 수 없습니다. 파일 내려받기를 눌러 주세요.';
+          }
+        }));
+        panel.querySelector('.ss-main').append(area);
+        clearExport=()=>{
+          URL.revokeObjectURL(link.href);
+          area.remove();
+          clearExport=()=>{};
+        };
+        area.scrollIntoView({block:'nearest'});
+      } else file.save();
     } catch(e){
-      if (e.status===403) { if (active) goShelf(); fallback(e); }
+      if (e.status===403 || e.status===404) { if (active) goShelf(); fallback(e); }
       else if (active) panel.querySelector('.ss-status').textContent='내려받지 못했습니다. 다시 시도해 주세요.';
     } finally { lock(false); }
   }
@@ -181,21 +215,42 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const words=new Map(rows.map(w=>[w.id,w]));
     const find=e=>e.target.closest('[data-word]');
     let press=null;
+    let held=null;
     function cancel(){
       clearTimeout(press?.timer);
       press=null;
     }
-    function showMenu(row,x,y){
+    function showMenu(row,x,y,fromHold=false){
       cancel();
       if (busy || !row?.isConnected) return;
       dismissMenu();
       const w=words.get(row.dataset.word);
       const menu=element('div','ss-menu');
+      // A touch that opened the menu can never choose a destination. A later
+      // click must come from a new press and release on the same button.
+      let selected=null;
+      if (fromHold) menu.dataset.holding='true';
+      menu.onpointerdown=e=>{
+        if (menu.dataset.holding || !e.isPrimary || e.button!==0) return;
+        selected={id:e.pointerId,target:e.target,up:false};
+      };
+      menu.onpointerup=e=>{
+        if (selected?.id===e.pointerId && selected.target===e.target)
+          selected.up=document.elementFromPoint(e.clientX,e.clientY)===selected.target;
+      };
+      menu.onpointercancel=()=>{selected=null;};
+      menu.onkeydown=e=>{
+        if (!menu.dataset.holding && (e.key==='Enter' || e.key===' ')) selected={target:e.target,up:true};
+      };
       menu.setAttribute('role','group');
       menu.setAttribute('aria-label',w.word+' 단계 옮기기');
       menu.append(element('div','ss-menu-title',w.word+' · 단계 옮기기'));
       for (const n of levels) {
-        const b=button(n===level?n+'단계 (지금)':n+'단계로','ss-destination',()=>{
+        const b=button(n===level?n+'단계 (지금)':n+'단계로','ss-destination',e=>{
+          if (busy || menu.dataset.holding || !selected?.up || selected.target!==b){
+            e.preventDefault();
+            return;
+          }
           dismissMenu();
           change(w,'move',n);
         });
@@ -207,12 +262,14 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       const clamp=(v,max)=>Math.max(2,Math.min(v,max-3));
       menu.style.left=clamp(x-bounds.left,list.clientWidth-menu.offsetWidth)+'px';
       menu.style.top=(list.scrollTop+clamp(y-bounds.top-24,list.clientHeight-menu.offsetHeight))+'px';
-      menu.querySelector('button:not(:disabled)').focus({preventScroll:true});
+      if (!fromHold) menu.querySelector('button:not(:disabled)').focus({preventScroll:true});
     }
     list.oncontextmenu=e=>{
       const row=find(e);
       if (!row) return;
       e.preventDefault();
+      if (list.querySelector('.ss-menu') && e.pointerType!=='mouse') return;
+      if (e.pointerType==='touch' || e.pointerType==='pen' || press) return;
       showMenu(row,e.clientX,e.clientY);
     };
     list.onkeydown=e=>{
@@ -228,12 +285,36 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
       const row=find(e);
       if (!e.isPrimary || !row || e.pointerType==='mouse' || e.target.closest('button')) return;
       const {clientX:x,clientY:y}=e;
-      press={x,y,timer:setTimeout(()=>showMenu(row,x,y),520)};
+      const id=e.pointerId;
+      press={x,y,timer:setTimeout(()=>{
+        if (!row.isConnected || busy) return;
+        held=id;
+        if (list.hasPointerCapture?.(id)===false) {
+          try{list.setPointerCapture(id);}catch{ /* Some pens do not support capture. */ }
+        }
+        showMenu(row,x,y,true);
+      },520)};
     };
     list.onpointermove=e=>{
       if (press && Math.hypot(e.clientX-press.x,e.clientY-press.y)>10) cancel();
     };
-    list.onpointerup=list.onpointercancel=list.onpointerleave=cancel;
+    function release(e){
+      if (e.type==='lostpointercapture' && e.target!==list) return;
+      cancel();
+      if (held!==e.pointerId) return;
+      held=null;
+      const menu=list.querySelector('.ss-menu');
+      if (menu) delete menu.dataset.holding;
+      if (e.type==='pointerup' && e.cancelable) e.preventDefault();
+    }
+    list.onpointerup=list.onpointercancel=list.onlostpointercapture=release;
+    list.onpointerleave=cancel;
+    list.addEventListener('click',e=>{
+      if (list.querySelector('.ss-menu') && !e.target.closest('.ss-menu')){
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },true);
     list.onscroll=()=>{cancel();dismissMenu();};
   }
   document.addEventListener('pointerdown',e=>{
@@ -266,6 +347,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     return row;
   }
   function draw(y=0,focus=''){
+    clearExport();
     const group=current();
     const layout=element('div','ss-layout');
     const main=element('div','ss-main');

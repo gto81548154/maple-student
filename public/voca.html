@@ -3673,7 +3673,7 @@ async function loadStaffSelection(){
     await staffSelection.refresh();
   } catch {
     const retry = document.createElement('button');
-    retry.textContent = '시험용 단어장 다시 불러오기';
+    retry.textContent = '시험용 단어장 화면을 열지 못했습니다. 다시 불러오기';
     retry.onclick = loadStaffSelection;
     shelf.replaceChildren(retry);
     shelf.hidden = false;

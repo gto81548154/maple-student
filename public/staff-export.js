@@ -86,12 +86,27 @@ export function workbook(groups){
     ...groups.map((g,i)=>['xl/'+files[i],sheet(g)])
   ]);
 }
-export function download(groups){
-  const link=document.createElement('a');
-  link.href=URL.createObjectURL(workbook(groups));
-  link.download=(groups.length===2?'지각·숙제 미완료 단어 선별':groups[0].title)+' '+kst(new Date().toISOString()).slice(0,10)+'.xlsx';
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+export function prepareExport(groups){
+  const blob=workbook(groups);
+  const name=(groups.length===2?'지각·숙제 미완료 단어 선별':groups[0].title)+' '+kst(new Date().toISOString()).slice(0,10)+'.xlsx';
+  const manual=/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  // Safari may expire the initial tap while we fetch the authorized snapshot.
+  // Offer a normal file link and call share only from a fresh user gesture.
+  let share=null;
+  if (manual && navigator.canShare && navigator.share && typeof File==='function') {
+    try {
+      const data={files:[new File([blob],name,{type:blob.type})]};
+      if (navigator.canShare(data)) share=()=>navigator.share(data);
+    } catch { /* The plain file link is always available. */ }
+  }
+  return {blob,name,manual,share,save(){
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);
+    link.download=name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  }};
 }
