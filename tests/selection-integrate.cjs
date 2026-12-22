@@ -1,0 +1,67 @@
+// Input: unchanged 171 worker on stdin. Tests only, using the existing memory SQLite fixture.
+// Never copy the worker, staff links, or live credentials into this repository.
+const {readFileSync}=require('node:fs');
+const fs=require('node:fs');
+const assert=require('node:assert/strict');
+const {prepare,readBooks,sha,baseline}=require('../server/selection/prepare.mjs');
+const text=readFileSync(0,'utf8');
+const source=[text,text.replace(/\r?\n$/,''),text.replace(/\r\n/g,'\n').slice(0,-1)].find(s=>sha(s)===baseline);
+if(!source) throw Error('171판 일치 확인 필요');
+const books=readBooks(readFileSync(process.env.SELECTION_SOURCE,'utf8'));
+const prepared=prepare(source,books,{jigak:'u1',sukje:'u2'});
+function load(){
+  process.env.SYNC_SOURCE='memory:selection';
+  process.env.SYNC_PATCH='memory:patch';
+  fs.readFileSync=(file,...args)=>file==='memory:selection'?prepared:
+    file==='memory:patch'?'':readFileSync(file,...args);
+  try {return require('./tablet/mock.cjs');}
+  finally {fs.readFileSync=readFileSync;}
+}
+const fixture=load();
+const {tokens,save,send,secret,env,students}=fixture;
+async function verify(){
+  tokens.admin={token:secret()};
+  save('teacher_tokens3',tokens);
+  const ask=async(tid,payload,as=tid)=>{
+    const session=tid==='admin' ? '__teacher__admin' : '__teacher__'+tid;
+    return send('/voca/staff-selection?id='+session,payload,
+      {Authorization:'Bearer '+(tokens[as]?.token||students[0].appToken)},payload?'PUT':'GET');
+  };
+  assert.equal((await ask('u1',null,'u2')).status,403);
+  assert.equal((await ask('admin',null,'u1')).status,403);
+  assert.equal((await ask('s1')).status,403);
+  const get=async tid=>{
+    const r=await ask(tid);
+    assert.equal(r.status,200);
+    return (await r.json()).groups;
+  };
+  assert.deepEqual((await get('admin')).map(g=>g.rows.length),[1201,1115]);
+  assert.deepEqual((await get('u1')).map(g=>g.key),['jigak']);
+  assert.deepEqual((await get('u2')).map(g=>g.key),['sukje']);
+  const edit={id:'jigak-0401',action:'remove',rev:0};
+  assert.equal((await ask('u2',edit)).status,403);
+  assert.equal((await ask('u1',edit)).status,200);
+  assert.equal((await ask('admin',edit)).status,409);
+  assert.equal((await ask('admin',{...edit,rev:1,action:'restore'})).status,200);
+  const word=(await get('u1'))[0].rows.find(x=>x.id===edit.id);
+  assert.equal(word.status,'남김');
+  assert.equal(word.editor,'원장');
+  const bucket=env.PRINT_FILES;
+  assert.deepEqual((await bucket.list()).objects.map(o=>o.key),['staff-selection/v1/jigak.json']);
+  const key='staff-selection/v1/jigak.json';
+  assert.equal(await bucket.put(key,'stale',{onlyIf:{etagDoesNotMatch:'*'}}),null);
+  assert.equal(await bucket.put(key,'stale',{onlyIf:{etagMatches:'old'}}),null);
+  console.log('PASS 171 + selection in memory, SQLite staff auth, local R2 conditional put, scopes, edits, no legacy writes');
+}
+async function run(){
+  const {Miniflare}=require('miniflare');
+  const mf=new Miniflare({modules:true,script:'export default {fetch(){return new Response("fixture")}}',
+    r2Buckets:['PRINT_FILES'],r2Persist:false,host:'127.0.0.1'});
+  try{
+    env.PRINT_FILES=await mf.getR2Bucket('PRINT_FILES');
+    await verify();
+    if(process.env.SELECTION_LAB) await require('./selection-lab.cjs');
+  }finally {await mf.dispose();}
+}
+run().catch(e=>{console.error('FAIL',e.name,e.message.slice(0,120).replace(/[0-9a-z_-]{25,}/gi,'...'),
+  e.stack?.split('\n').filter(s=>s.includes('selection-integrate.cjs:')).slice(-2));process.exitCode=1;});

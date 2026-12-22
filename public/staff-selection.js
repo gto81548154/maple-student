@@ -21,7 +21,8 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
   css.href='/staff-selection.css';
   document.head.append(css);
   shelf.className=panel.className='ss';
-  let groups=[], active='', level=1, busy=false, notice='누를 때마다 바로 저장됩니다.';
+  const ready='누를 때마다 바로 저장됩니다.';
+  let groups=[], active='', level=1, busy=false, notice=ready;
   let spare=false;
   let lastPick=null;
   const current=()=>groups.find(g=>g.key===active);
@@ -65,19 +66,19 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
   }
   async function refresh(message){
     if (busy) return;
-    busy=true;
+    lock(true);
     try {
       const data=await request();
       if (!data.groups?.length) throw Error('목록 없음');
       groups=data.groups;
-      notice=typeof message==='string'?message:'누를 때마다 바로 저장됩니다.';
+      notice=typeof message==='string'?message:ready;
       renderShelf();
       if (active && !current()) goShelf();
       if (active) draw(panel.querySelector('.ss-list')?.scrollTop);
     } catch(err){
       if (active) goShelf();
       fallback(err);
-    } finally { busy=false; }
+    } finally { lock(false); }
   }
   function lock(locked){
     busy=locked;
@@ -137,6 +138,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const first=!active;
     active=key;
     level=n;
+    notice=ready;
     spare=false;
     layout(true);
     draw();
@@ -275,7 +277,7 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     const tabs=element('div','ss-tabs');
     for (const s of [false,true]){
       const label=(s?'예비 단어 ':'단어 ')+part.filter(w=>(w.status==='예비')===s).length;
-      const tab=button(label,'ss-tab',()=>{ if (!busy && spare!==s){ spare=s; draw(); } });
+      const tab=button(label,'ss-tab',()=>{ if (!busy && spare!==s){ spare=s; notice=ready; draw(); } });
       tab.setAttribute('aria-pressed',String(spare===s));
       tabs.append(tab);
     }

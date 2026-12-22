@@ -24,12 +24,15 @@
 }
 .ss-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px;align-items:start}
 .ss-layout .ss-levels{grid-template-columns:1fr}
+.ss-layout .ss-nav h3{font-size:14px;gap:5px;letter-spacing:-.055em}
+.ss-layout .ss-nav h3 small{font-size:11px;padding-inline:5px;letter-spacing:0}
 .ss-layout .ss-level{flex-direction:row;justify-content:space-between;padding:10px 12px;font-size:15px}
 .ss-layout .ss-level span{font-size:14px}
 .ss-head,.ss-foot,.ss-tools,.ss-tabs{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .ss-head{margin-bottom:14px}
 .ss-count{border-radius:30px;padding:7px 13px;background:var(--pale);color:var(--green);font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}
 .ss-list{position:relative;max-height:clamp(360px,var(--ss-height,500px),670px);overflow:auto;scrollbar-gutter:stable;scroll-padding:40px 0 14px;border-block:1px solid var(--line);outline-offset:2px}
+.ss-list:has([data-word]){min-height:285px}
 .ss-row{display:grid;grid-template-columns:40px minmax(110px,1fr) minmax(160px,2.2fr) 96px;gap:12px;align-items:center;padding:9px 5px;min-height:52px;text-align:left}
 .ss-row+.ss-row{border-top:1px solid #e9ebf0}
 .ss-labels{position:sticky;top:0;z-index:1;min-height:36px;background:#f7f8fa;color:#555f71;font-size:13px;font-weight:700}
