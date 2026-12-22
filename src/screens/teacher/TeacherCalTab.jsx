@@ -1,3 +1,5 @@
+import { holidayLabel } from "../../domain/lessonLabels.mjs";
+import { DayLabel } from "../calendar/DayLabel.jsx";
 import { TAP, UI } from "../../theme/tokens.jsx";
 import { CheckinBox, OwnerCheckinPanel, checkinMinutes, fmtCheckinSpan, fmtMinutes } from "./TeacherCheckin.jsx";
 import { TEACHER_DK_KO, teacherWorkOn } from "../../domain/teacher.jsx";
@@ -66,7 +68,7 @@ export function renderTeacherCalTab(C) {
                         onTouchEnd={home?.isOwner ? () => { clearTimeout(schedPressRef.current); } : undefined}
                         onTouchMove={home?.isOwner ? () => { clearTimeout(schedPressRef.current); } : undefined}
                         style={{
-                        minHeight: 52, padding: "5px 2px 4px", borderRadius: 9, cursor: "pointer",
+                        minWidth: 0, containerType: "inline-size", minHeight: 52, padding: "5px 1px 4px", borderRadius: 9, cursor: "pointer",
                         opacity: out ? 0.5 : 1,
                         border: isSel ? `1.8px solid ${UI.blue}` : isToday ? "1.5px solid #b9cff2" : w && w.kind === "추가" ? "1.5px solid #F2C14E" : "1px solid transparent",
                         background: hol ? "#fff0f0" : w ? UI.blueBg : "#fff",
@@ -74,7 +76,7 @@ export function renderTeacherCalTab(C) {
                       }}>
                         <span style={{ fontSize: 12.5, fontWeight: isToday ? 800 : 600, color: out ? "#b6bac4" : hol ? "#ff4757" : dObj.getDay() === 0 ? "#D2402E" : dObj.getDay() === 6 ? UI.blue : "#333" }}>{dObj.getDate()}</span>
                         {/* [12차수 원장 지시] 칸에 사람 수를 적지 않는다 — 근무일이면 "출근"만 */}
-                        <span style={{ minHeight: 12, fontSize: 11, fontWeight: 800, color: w ? UI.blue : UI.warnFg, lineHeight: 1 }}>{w ? (hol ? "추가" : "출근") : hol ? (/학원\s*방학/.test(holName(hol)) ? "방학" : "휴원") : ""}</span>
+                        <DayLabel text={w ? (hol ? "추가" : "출근") : holidayLabel(hol)} color={w ? UI.blue : UI.warnFg}/>
                       </button>
                     );
                   })}

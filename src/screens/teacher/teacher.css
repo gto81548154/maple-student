@@ -14,9 +14,9 @@
 .th-home .mh-task-card .th-toggle{padding:10px 16px;border-radius:11px;background:#225fd8;color:#fff}
 .th-schedule{margin-top:19px}
 .th-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding-top:11px}
-.th-week button{display:flex;align-items:center;justify-content:center;flex-direction:column;border:0;border-radius:12px;background:transparent;color:#586f8d;font-size:12px;gap:4px;font-weight:650;padding:6px 0}
+.th-week button{min-width:0;container-type:inline-size;display:flex;align-items:center;justify-content:center;flex-direction:column;border:0;border-radius:12px;background:transparent;color:#586f8d;font-size:12px;gap:4px;font-weight:650;padding:6px 0}
 .th-week b{color:#183557;font-size:16px}
-.th-week small{height:16px;font-size:11px;white-space:nowrap}
+.th-week small{display:flex;justify-content:center;min-height:16px;max-width:100%;font-size:11px}
 .th-week button[data-work=true]{color:#1b58b0;background:#edf4ff}
 .th-week button[data-closed=true]{color:#b33143;background:#fff1f3}
 .th-week button[data-closed=true] b{color:inherit}

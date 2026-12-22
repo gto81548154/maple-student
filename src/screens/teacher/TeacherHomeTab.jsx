@@ -1,3 +1,5 @@
+import { holidayLabel } from "../../domain/lessonLabels.mjs";
+import { DayLabel } from "../calendar/DayLabel.jsx";
 import { teacherWorkOn } from "../../domain/teacher.jsx";
 import { fmtDateKR, fmtDateShort, fmtTime, shiftYmd } from "../../domain/time.jsx";
 import { fmtClock, parseToeicId, toeicDoneCount, toeicNextLc, toeicP5Stats } from "../../domain/toeic.jsx";
@@ -18,11 +20,11 @@ function WorkWeek({ today, workOn, holidayName, openCalendar, next }) {
     <div className="th-week">{Array.from({length:7}, (_,i) => {
       const ds=shiftYmd(today,i), d=new Date(ds+"T00:00:00");
       const work=workOn(ds), holiday=holidayName(ds);
-      const label=work ? work.kind === "추가" ? "추가" : "출근" : holiday ? /학원\s*방학/.test(holiday) ? "방학" : "휴원" : "";
+      const label=work ? work.kind === "추가" ? "추가" : "출근" : holidayLabel(holiday);
       return <button key={ds} type="button" onClick={() => openCalendar(ds)}
-        aria-label={[fmtDateKR(ds),holiday,label,work?.time].filter(Boolean).join(" ")}
+        aria-label={[fmtDateKR(ds),holiday!==label && holiday,label,work?.time].filter(Boolean).join(" ")}
         aria-current={i===0?"date":undefined} data-closed={!!holiday} data-work={!!work}>
-        {i===0?"오늘":"일월화수목금토"[d.getDay()]}<b>{d.getDate()}</b><small>{label}</small>
+        {i===0?"오늘":"일월화수목금토"[d.getDay()]}<b>{d.getDate()}</b><small><DayLabel text={label} color="inherit"/></small>
       </button>;
     })}</div>
   </section>;

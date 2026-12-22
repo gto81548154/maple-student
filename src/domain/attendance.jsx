@@ -1,3 +1,4 @@
+import { lessonLabel } from "./lessonLabels.mjs";
 import { HOLIDAYS } from "../data/holidays.jsx";
 import { DAYS_EN, DK, fmtYMD, getEffectiveSchedule } from "./time.jsx";
 
@@ -22,7 +23,8 @@ export const attEntryForDay = (student, mks, allHol, d, attStatus = {}) => {
   const dayKey = DAYS_EN[d.getDay() === 0 ? 6 : d.getDay() - 1];
   // 보강은 휴원일에도 원장앱의 시간표를 따른다.
   if (visibleMk) {
-    return { date: ds, dateObj: new Date(d), time: visibleMk.time, isMakeup: visibleMk.isOverride !== true, isVacation: false };
+    const lessonKind = lessonLabel(visibleMk, mks);
+    return { date: ds, dateObj: new Date(d), time: visibleMk.time, lessonKind, isMakeup: lessonKind === "보강" || lessonKind === "직전보충", isVacation: false };
   }
   if (mks.some(m => m.date === ds && m.isHidden)) return null; // 등원 취소된 날
   const eff = getEffectiveSchedule(student, ds);
@@ -65,10 +67,5 @@ export const computeAttWeek = (student, makeups, customHolidays, days = 7, attSt
 };
 // 날짜 → "8월 19일 (수)"
 export const fmtAttDayParen = (d) => `${d.getMonth() + 1}월 ${d.getDate()}일 (${DK[d.getDay()]})`;
-// 등원 항목 꼬리표 — 보충이면 " (보충)"만 붙인다.
-// [0813] "(방학)" 꼬리표 삭제 — 원장 결정.
-//   원래 뜻은 "이 시간은 방학 시간표에서 가져온 시간"이었지만,
-//   학생이 "그날은 쉬는 날"로 오해해서 홈 등원 안내(파란 띠·흰 띠) 두 곳 모두에서 안 붙이기로 함.
-//   시간 자체는 방학 시간표 값이 그대로 나오므로 정보 손실 없음.
-//   되살리려면 : 뒤에 (a && a.isVacation ? " (방학)" : "") 분기를 다시 넣으면 된다.
-export const attTag = (a) => (a && a.isMakeup ? " (보충)" : "");
+// 등원 시간 옆에도 달력과 같은 수업 종류를 표시한다.
+export const attTag = (a) => a?.lessonKind ? " (" + a.lessonKind + ")" : a?.isMakeup ? " (보강)" : "";

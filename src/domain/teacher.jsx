@@ -1,3 +1,4 @@
+import { lessonLabel } from "./lessonLabels.mjs";
 import { formatDdayLabel, getEngExamDateForDday, getExamStartEndForDday, getExamTargetDateForDday, isExamVisibleForStudentDday } from "./dday.jsx";
 import { getEffectiveSchedule, isEnrolledOnDate, ymdToDayEn } from "./time.jsx";
 
@@ -26,7 +27,7 @@ export const computeTeacherDayRoster = (students = [], makeups = [], ymd = "", h
     if (closed && visits[id] === false) continue;
     const m = byId.get(id);
     if (m) {
-      result.push({ student, time: m.time || "", kind: changed(m) ? "시간변경" : (m.isJikbo || m.kind === "jikbo") ? "직전보충" : "보강" });
+      result.push({ student, time: m.time || "", kind: lessonLabel(m, makeups) });
       continue;
     }
     if (hidden.has(id) || (closed && visits[id] !== true)) continue;
@@ -149,7 +150,7 @@ export const buildTeacherDayBrief = (roll = [], ds = "", exams = []) => {
   });
   [...examMap.values()].sort((a, b) => a.sortKey - b.sortKey).forEach(v => { const { sortKey, ...rest } = v; alerts.push(rest); });
   // ④ 보강·시간변경 — 그날만 오는 학생
-  ["보강", "시간변경", "직전보충", "휴원일 등원"].forEach(kindName => {
+  ["보강", "수업 이동", "시간 변경", "직전보충", "휴원일 등원"].forEach(kindName => {
     const hit = rows.filter(r => r.kind === kindName);
     if (hit.length) alerts.push({ kind: "makeup", icon: kindName === "보강" ? "🔁" : "🔄", text: kindName, names: hit.map(who), tone: "info" });
   });

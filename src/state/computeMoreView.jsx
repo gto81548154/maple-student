@@ -32,7 +32,7 @@ export function computeMoreView(D) {
   const attWeek = computeAttWeek(student, makeups, customHolidays, 7, D.attStatus);
   const calSub = attNoticeAll.today
     ? `오늘 ${fmtTime(attNoticeAll.today.time)} 등원${attTag(attNoticeAll.today)}`
-    : attNoticeAll.next ? `다음 수업 ${fmtAttDayParen(attNoticeAll.next.dateObj)} ${fmtTime(attNoticeAll.next.time)}${attTag(attNoticeAll.next)}` : "등원·보충 일정";
+    : attNoticeAll.next ? `다음 수업 ${fmtAttDayParen(attNoticeAll.next.dateObj)} ${fmtTime(attNoticeAll.next.time)}${attTag(attNoticeAll.next)}` : "등원·보강 일정";
   const moreGroups = [
     { title: "안내", items: [
       { key: "notices", icon: "📣", title: "공지·설문", sub: noticeSub, subTone: unansweredSurveys.length ? "warn" : undefined },
