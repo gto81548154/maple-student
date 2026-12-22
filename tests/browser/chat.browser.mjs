@@ -89,6 +89,7 @@ try {
     return route.continue();
   });
   await teacher.goto("http://127.0.0.1:43181/?tid=teacher&tk=test-link");
+  await teacher.getByRole("tab",{name:"설정"}).click();
   await teacher.getByRole("button",{name:"대화 알림 켜기"}).click({timeout:7000});
   await teacher.getByRole("button",{name:"대화 알림 끄기"}).click();
   await teacher.getByRole("button",{name:"대화 알림 켜기"}).waitFor();

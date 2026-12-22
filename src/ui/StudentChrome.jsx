@@ -67,6 +67,7 @@ export function StudentHeader({ home, staff, chatEntry, innerRef, student, attTo
 //   본문이 탭 줄에 가리지 않게 App 본문 아래 여백도 TAB_BAR_H + safe-area 만큼 준다. 같은 폭, 옆으로 미는 방식 없음(계획서 4절).
 //   [140차수] alert = 단어 숙제가 남아 있을 때 칸 전체를 칠하지 않고 글자 오른쪽 위에 작은 빨간 점(8px)만 찍는다. 선택된 탭은 남색 글씨 + 위쪽 짧은 남색 줄.
 const tabIcons = {
+  settings: "M9.5 3H14l.8 2 2 .9 2.2-.6 2.1 3.8-1.6 1.7v2.4l1.6 1.7-2.1 3.8-2.2-.6-2 .9-.8 2H9.5l-.7-2-2-.9-2.1.6-2.2-3.8 1.6-1.7v-2.4L2.5 9.1l2.2-3.8 2.1.6 2-.9zM15 12a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 1 1 6.4 0",
   cal: "M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h1m3 0h1m3 0h1M7 17h1m3 0h1",
   voca: "M4 5h14v14H4zM7 3h14v13M7 15l3-7 3 7m-5-2h4M15 9h1m-1 3h1",
   students: "M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 21v-1a7 6 0 0 1 14 0v1M18 5a4 4 0 0 1 0 7m1 3q3 1 3 5",

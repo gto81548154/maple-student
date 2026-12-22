@@ -1,4 +1,4 @@
-import { staffWindow } from "../../core/tablet.js";
+import { isTablet, endTablet, staffWindow } from "../../core/tablet.js";
 import { saveTeacherLink } from "../../core/auth.jsx";
 import { MyTeacherLink } from "./MyTeacherLink.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +15,8 @@ import { useTeacherData } from "./useTeacherData.jsx";
 import { useTeacherActions } from "./useTeacherActions.jsx";
 import { renderTeacherBrief } from "./TeacherBrief.jsx";
 import StaffAlert from "../../rooms/chat/StaffAlert.jsx";
-import { renderTeacherHomeTab } from "./TeacherHomeTab.jsx";
+import { TabletLink } from "../../ui/TabletLink.jsx";
+import { TeacherHomeTab, TeacherTasks, TeacherSettings } from "./TeacherHomeTab.jsx";
 import { renderTeacherCalTab } from "./TeacherCalTab.jsx";
 import { renderTeacherStudentsTab } from "./TeacherStudentsTab.jsx";
 import { renderTeacherVideosTab } from "./TeacherVideosTab.jsx";
@@ -26,9 +27,14 @@ import { NsUpload } from "./NsUpload.jsx";
 import { readInitialRoute, replaceRoute } from "../../core/route.jsx";
 import { useScreenRoute } from "../../state/useBackNav.jsx";
 
-// [134차수] 선생님 홈 주소(#해시) 이름 — 탭 6개 + 홈 안 화면(오늘 수업 요약 brief · 내신 단어 올리기 ns) + 강의 탭의 책(book) + 근무 고치기 창(sched)
-const TEACHER_ROUTE_IDS = ["home", "brief", "ns", "cal", "sched", "voca", "videos", "book", "students", "toeic"];
-const TEACHER_ROUTE_PARENT = { brief: "home", ns: "home", book: "videos", sched: "cal" };
+// 기존 주소는 유지하고, 근무 기록과 토익은 홈·교재의 상세 화면으로 표시한다.
+const TEACHER_ROUTE_IDS = ["home", "brief", "ns", "cal", "sched", "voca", "videos", "book", "students", "toeic", "settings", "tasks"];
+const navKey = {cal:"home", students:"tasks", videos:"books", toeic:"books"};
+const teacherTabs = [
+  {key:"home",label:"홈"}, {key:"tasks",label:"투두보기"}, {key:"books",label:"교재"},
+  {key:"voca",label:"단어장"}, {key:"settings",label:"설정"}
+];
+const TEACHER_ROUTE_PARENT = { brief: "home", ns: "home", book: "videos", toeic: "videos", sched: "cal" };
 const teacherBaseTab = (id) => (id === "brief" || id === "ns") ? "home" : id === "book" ? "videos" : id === "sched" ? "cal" : id;
 
 export function TeacherHome({ auth }) {
@@ -60,6 +66,7 @@ export function TeacherHome({ auth }) {
   // [10차수] 캘린더 탭 — 보고 있는 달과 고른 날
   const [calYm, setCalYm] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
   const [calSel, setCalSel] = useState(getTodayStr());
+  const calendarDay = useRef("");
   // [11차수] 단어장 탭 안 전환 — "내 단어장"(외우기) / "단어 선별"(숙제로 낼 어려운 단어 고르기)
   const [vocaMode, setVocaMode] = useState("study");
   const [stuQ, setStuQ] = useState("");   // [184차수] 학생 탭 이름 검색(원장)
@@ -86,6 +93,13 @@ export function TeacherHome({ auth }) {
     if (!staffWindow && !auth.master && auth.tid && auth.tk && String(teacher.id) === auth.tid) saveTeacherLink(auth.tid,auth.tk);
   }, [teacher.id,auth]);
   const today = home?.today || getTodayStr();
+  useEffect(() => {
+    if(!home || calendarDay.current===today) return;
+    calendarDay.current=today;
+    const d=new Date(today+"T00:00:00");
+    setCalYm({y:d.getFullYear(),m:d.getMonth()});
+    setCalSel(today);
+  },[today,!!home]);
   const session = home?.stafftodo?.sessions?.[today] || null;
   const areas = Array.isArray(home?.areas) ? home.areas : [];
   const allHol = useMemo(() => ({ ...HOLIDAYS, ...(roster?.holidays || {}) }), [roster, home?.settings]);
@@ -121,6 +135,7 @@ export function TeacherHome({ auth }) {
   // [122차수] 탭별 그리기 함수(screens/…)에 넘겨줄 값 묶음. 그리기 함수는 여기서 필요한 것만 꺼내 쓴다.
   // [134차수] 폰 뒤로가기·#주소 — 지금 화면 이름은 상태에서 계산한다. 뒤로가기가 오면 상태를 그 화면에 맞춘다.
   const screenId = tab === "home" ? (nsOpen ? "ns" : briefDay ? "brief" : "home") : (tab === "videos" && openBook) ? "book" : (tab === "cal" && schedEdit) ? "sched" : tab;
+  useEffect(()=>{ if (screenId!=="sched") window.scrollTo(0,0); },[screenId]);
   const routeExtra = screenId === "brief" ? { d: briefDay } : screenId === "book" ? { b: String(openBook.bookId) } : screenId === "sched" ? { sd: schedEdit.date } : {};
   // 새로고침으로 #book 에 열렸을 때: 교재 목록이 온 뒤에 그 책을 다시 편다(없어진 책이면 주소를 강의 탭으로 고쳐 쓴다).
   const bookRestoredRef = useRef(false);
@@ -131,7 +146,7 @@ export function TeacherHome({ auth }) {
     if (b && tab === "videos" && !openBook) setOpenBook(b); else if (((window.history.state || {}).pg) === "book") replaceRoute("videos");
   }, [areas]);
   // 토익을 못 쓰는 사람이 #toeic 주소로 들어오면 홈으로(주소를 먼저 고쳐 써야 한 칸이 더 안 쌓인다)
-  useEffect(() => { if (home && !canToeic && tab === "toeic") { replaceRoute("home"); setTab("home"); } }, [home]);
+  useEffect(() => { if (home && !canToeic && tab === "toeic") { replaceRoute("home"); setTab("home"); } }, [home, canToeic, tab]);
   useScreenRoute({
     ids: TEACHER_ROUTE_IDS, parent: TEACHER_ROUTE_PARENT, screenId, extra: routeExtra,
     apply: (target, st) => {
@@ -143,7 +158,16 @@ export function TeacherHome({ auth }) {
       setSchedEdit(target === "sched" && st.sd ? { date: st.sd, openId: "" } : null);
     },
   });
-  const C = { alertEntry: !staffWindow && <StaffAlert auth={auth}/>, openCalendar, toggleTodo, busyItem, allHol, holidayName, rosterOn, areas, toeicStuBusy, toggleToeicStudent, setStuQ, stuQ, setHome, checkIn, checkinBusy, checkinMsg, canToeic, briefDay, busyBox, calSel, calYm, card, cardBox, cardMain, cardSub, dateStr, home, isWorkday, loading, openBook, openStudent, openVideo, playing, reloadHome, roll, roster, saveStaffSchedule, schedBusy, schedEdit, schedMsg, schedPressRef, session, setBriefDay, setCalSel, setCalYm, setDateStr, setOpenBook, setSchedEdit, setTab, setToeicMode, setToeicPick, setVocaHwTask, setVocaMode, setVocaTask, startTeacherHwTest, teacher, today, toeic, toeicMode, toeicPick, vocaHwTask, vocaMode, vocaPickSrc, vocaSrc, vocaTask, setNsOpen };
+  const goTab = key => {
+    setBriefDay(""); setNsOpen(false); setSchedEdit(null);
+    if (openBook) {setOpenBook(null); openVideo(null);}
+    if (key==="tasks") {setDateStr(today); setStuQ("");}
+    if (key==="voca" && tab!=="voca") {setVocaMode("study"); setVocaTask(null); setVocaHwTask(null);}
+    setTab(key==="books"?"videos":key);
+  };
+  const tabletLink = isTablet() ? <button type="button" onClick={()=>openCalendar(today)}><TabIcon name="cal"/>출근 기록</button>
+    : <TabletLink compact staff id={auth.tid} token={auth.tk}/>;
+  const C = { goTab, tabletLink, alertEntry: !staffWindow && <StaffAlert auth={auth}/>, openCalendar, toggleTodo, busyItem, allHol, holidayName, rosterOn, areas, toeicStuBusy, toggleToeicStudent, setStuQ, stuQ, setHome, checkIn, checkinBusy, checkinMsg, canToeic, briefDay, busyBox, calSel, calYm, card, cardBox, cardMain, cardSub, dateStr, home, isWorkday, loading, openBook, openStudent, openVideo, playing, reloadHome, roll, roster, saveStaffSchedule, schedBusy, schedEdit, schedMsg, schedPressRef, session, setBriefDay, setCalSel, setCalYm, setDateStr, setOpenBook, setSchedEdit, setTab, setToeicMode, setToeicPick, setVocaHwTask, setVocaMode, setVocaTask, startTeacherHwTest, teacher, today, toeic, toeicMode, toeicPick, vocaHwTask, vocaMode, vocaPickSrc, vocaSrc, vocaTask, setNsOpen };
   return (
     <div style={{ minHeight: "100vh", background: "#f4f7fb", fontFamily: F, color: UI.text }}>
       <StudentHeader home refreshing={refreshing}
@@ -151,21 +175,11 @@ export function TeacherHome({ auth }) {
         staff={{
           name: home?.isOwner ? "원장" : teacher.name ? `${teacher.name} 선생님` : "선생님",
           detail: [home?.isOwner ? "" : teacher.role, fmtDateShort(today)].filter(Boolean).join(" · "),
-          action: <button type="button" className="th-check" onClick={() => openCalendar(today)}>
+          action: isTablet() ? <button type="button" className="th-check" onClick={endTablet}>사용 종료</button> : <button type="button" className="th-check" onClick={() => openCalendar(today)}>
             <TabIcon name="cal"/>{home?.checkin || home?.isOwner ? "출근 기록" : "근무 달력"}
           </button>
         }}/>
-      <StudentTabBar alwaysShowIcons
-        tabs={[
-          { key: "home", label: "홈" },
-          { key: "cal", label: "캘린더" },
-          { key: "voca", label: "단어장" },
-          { key: "videos", label: "강의" },
-          { key: "students", label: "학생" },
-          ...(canToeic ? [{ key: "toeic", label: "토익" }] : []),   // [115차수] 원장만 → [179차수] 서버가 열어 주면 선생님도
-        ]}
-        activeKey={tab}
-        onPick={(k) => { setTab(k); setBriefDay(""); setNsOpen(false); }} />
+      <StudentTabBar alwaysShowIcons tabs={teacherTabs} activeKey={navKey[tab] || tab} onPick={goTab}/>
 
       {/* 본문 아래 여백 = 아래 탭 줄 높이 + 아이폰 홈바 여백 — 맨 아래 내용이 탭 줄에 가리지 않게(학생 화면과 같은 방식) */}
       <div style={{ maxWidth: MAX_W, margin: "0 auto", padding: 16, paddingTop: screenId === "home" && !loading ? 0 : 16, paddingBottom: `calc(${40 + TAB_BAR_H}px + env(safe-area-inset-bottom))` }}>
@@ -181,16 +195,20 @@ export function TeacherHome({ auth }) {
             사람 수(명)는 원장 지시대로 어디에도 안 띄운다. 이름을 누르면 그 학생 화면이 새 창으로 열린다. */}
         {tab === "home" && !loading && briefDay && !nsOpen && renderTeacherBrief(C)}
 
-        {tab === "home" && !briefDay && !nsOpen && (loading ? busyBox : <>
-          {renderTeacherHomeTab(C)}
-          <MyTeacherLink auth={auth} teacher={teacher}/>
-        </>)}
+        {tab === "home" && !briefDay && !nsOpen && (loading ? busyBox : <TeacherHomeTab C={C}/>)}
+        {tab === "tasks" && (loading ? busyBox : <TeacherTasks C={C} studentList={renderTeacherStudentsTab(C)}/>)}
+        {tab === "settings" && (loading ? busyBox : <TeacherSettings C={C}>
+          {!isTablet() && !auth.master && <MyTeacherLink auth={auth} teacher={teacher}/>}
+        </TeacherSettings>)}
 
         {/* ── [127차수] 내신 단어 올리기 — 홈의 5번 칸에서 들어온다 ── */}
         {tab === "home" && nsOpen && <NsUpload onBack={() => setNsOpen(false)} refreshKey={nsRefresh} />}
 
         {/* ── 캘린더 (내 근무 달력) ── */}
-        {tab === "cal" && (loading ? busyBox : renderTeacherCalTab(C))}
+        {tab === "cal" && (loading ? busyBox : <>
+          <button className="th-back" onClick={()=>goTab("home")}>‹ 홈</button>
+          {renderTeacherCalTab(C)}
+        </>)}
 
         {/* ── 그날 수업하는 학생 ── */}
         {tab === "students" && (loading ? busyBox : (
@@ -203,18 +221,19 @@ export function TeacherHome({ auth }) {
         {/* ── [근무표 수정 14차수 · 원장 전용] 캘린더에서 고른 날의 근무를 고친다 ──
             원장만 열 수 있다. 선생님 화면에서는 길게 눌러도 아무 일이 없다(원장 지시).
             날짜를 길게 누르거나(폰) 우클릭하면(PC) 이 창이 뜬다. */}
-        {schedEdit && (
+        {home?.isOwner && schedEdit && (
           renderStaffScheduleModal(C)
         )}
 
         {/* ── 단어장 (본인 진도) + 단어 선별 ── */}
-        {tab === "voca" && (
+        {tab === "voca" && (loading ? busyBox :
           renderTeacherVocaTab(C)
         )}
 
         {/* ── [115차수] 토익 — [179차수] 원장 + 서버가 열어 준 선생님 ── */}
         {tab === "toeic" && canToeic && (
-          renderTeacherToeicTab(C)
+          <><button className="th-back" onClick={()=>goTab("books")}>‹ 교재 목록</button>
+          {renderTeacherToeicTab(C)}</>
         )}
         </>}
       </div>

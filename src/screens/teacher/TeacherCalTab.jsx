@@ -6,7 +6,7 @@ import { TEACHER_DK_KO, teacherWorkOn } from "../../domain/teacher.jsx";
 import { fmtDateKR, fmtTime, fmtYMD } from "../../domain/time.jsx";
 
 // [122차수] 선생님 캘린더 탭 그리기. TeacherHome.jsx에서 그대로 옮김.
-export function renderTeacherCalTab(C) {
+export function renderTeacherCalTab(C, inline = false) {
   const { calSel, calYm, checkIn, checkinBusy, checkinMsg, home, schedPressRef, setHome, setCalSel, setCalYm, setSchedEdit, teacher, today } = C;
           const first = new Date(calYm.y, calYm.m, 1);
           const firstDow = first.getDay();
@@ -19,7 +19,12 @@ export function renderTeacherCalTab(C) {
           const move = (diff) => setCalYm(p => { const d = new Date(p.y, p.m + diff, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
           const { allHol } = C;
           const holName = (v) => (typeof v === "string" ? v : (v && v.name) || "휴원");
-          const navBtn = { width: TAP, height: TAP, borderRadius: 11, border: "1px solid #e5e0d8", background: "#faf9f7", cursor: "pointer", fontSize: 13, fontWeight: 800, color: UI.sub };
+          const editDay = ds => {
+            if(inline) C.openCalendar(ds);
+            setCalSel(ds);
+            setSchedEdit({ date: ds, openId: "" });
+          };
+          const navBtn = { width: TAP, height: TAP, borderRadius: 11, border: "1px solid #e5e0d8", background: "#f5f8fc", cursor: "pointer", fontSize: 13, fontWeight: 800, color: UI.sub };
           const selWorkRaw = teacherWorkOn(teacher, calSel);
           const selWork = (allHol[calSel] && !(selWorkRaw && selWorkRaw.kind === "추가")) ? null : selWorkRaw;   // [135차수 f] 휴원일은 근무일이 아님(추가 근무는 예외)
           // [181차수] 출근 기록 — 내 것(선생님). 원장이 보는 선생님 기록은 OwnerCheckinPanel 이 그린다.
@@ -39,11 +44,11 @@ export function renderTeacherCalTab(C) {
           const monthMin = monthWork.reduce((a, x) => a + checkinMinutes(x.rec), 0);   // [182차수] 이 달 근무 시간(퇴근까지 적힌 날만)
           return (
             <div>
-              <div style={{ background: "#fff", borderRadius: 14, border: `1px solid ${UI.line}`, padding: "14px 12px", boxShadow: "0 1px 4px rgba(0,0,0,.04)" }}>
+              <div style={inline ? {paddingTop:10} : { background: "#fff", borderRadius: 14, border: `1px solid ${UI.line}`, padding: "14px 12px", boxShadow: "0 1px 4px rgba(0,0,0,.04)" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, padding: "0 4px" }}>
-                  <button onClick={() => move(-1)} style={navBtn}>◀</button>
+                  <button aria-label="이전 달" onClick={() => move(-1)} style={navBtn}>◀</button>
                   <div style={{ fontSize: 16, fontWeight: 800, color: UI.text }}>{calYm.y}년 {calYm.m + 1}월</div>
-                  <button onClick={() => move(1)} style={navBtn}>▶</button>
+                  <button aria-label="다음 달" onClick={() => move(1)} style={navBtn}>▶</button>
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(7,1fr)", marginBottom: 4 }}>
                   {TEACHER_DK_KO.map((w, i) => (
@@ -61,14 +66,17 @@ export function renderTeacherCalTab(C) {
                     const isSel = ds === calSel;
                     const isToday = ds === today;
                     return (
-                      <button key={ds} onClick={() => { if (out) setCalYm({ y: dObj.getFullYear(), m: dObj.getMonth() }); setCalSel(ds); }}
+                      <button key={ds} aria-label={[fmtDateKR(ds),hol && holName(hol),w && (w.kind==="추가"?"추가 근무":"출근"),w?.time].filter(Boolean).join(" ")}
+                        aria-current={isToday?"date":undefined} aria-pressed={isSel}
+                        onClick={() => { if (inline) return C.openCalendar(ds); if (out) setCalYm({ y: dObj.getFullYear(), m: dObj.getMonth() }); setCalSel(ds); }}
                         // [근무표 수정 15차수] 원장만 — 길게 누르기(폰) / 우클릭(PC)으로 근무 고치기 창
-                        onContextMenu={home?.isOwner ? (e) => { e.preventDefault(); setCalSel(ds); setSchedEdit({ date: ds, openId: "" }); } : undefined}
-                        onTouchStart={home?.isOwner ? () => { schedPressRef.current = setTimeout(() => { setCalSel(ds); setSchedEdit({ date: ds, openId: "" }); }, 550); } : undefined}
+                        onContextMenu={home?.isOwner ? (e) => { e.preventDefault(); editDay(ds); } : undefined}
+                        onTouchStart={home?.isOwner ? () => { schedPressRef.current = setTimeout(() => { editDay(ds); }, 550); } : undefined}
+                        onTouchCancel={() => clearTimeout(schedPressRef.current)}
                         onTouchEnd={home?.isOwner ? () => { clearTimeout(schedPressRef.current); } : undefined}
                         onTouchMove={home?.isOwner ? () => { clearTimeout(schedPressRef.current); } : undefined}
                         style={{
-                        minWidth: 0, containerType: "inline-size", minHeight: 52, padding: "5px 1px 4px", borderRadius: 9, cursor: "pointer",
+                        minWidth: 0, containerType: "inline-size", minHeight: inline ? 46 : 52, padding: "5px 1px 4px", borderRadius: 9, cursor: "pointer",
                         opacity: out ? 0.5 : 1,
                         border: isSel ? `1.8px solid ${UI.blue}` : isToday ? "1.5px solid #b9cff2" : w && w.kind === "추가" ? "1.5px solid #F2C14E" : "1px solid transparent",
                         background: hol ? "#fff0f0" : w ? UI.blueBg : "#fff",
@@ -95,7 +103,7 @@ export function renderTeacherCalTab(C) {
                 </div>
               </div>
 
-              <div style={{ background: "#fff", borderRadius: 14, border: `1px solid ${UI.line}`, padding: "14px 16px", marginTop: 12, boxShadow: "0 1px 4px rgba(0,0,0,.04)" }}>
+              {!inline && <div style={{ background: "#fff", borderRadius: 14, border: `1px solid ${UI.line}`, padding: "14px 16px", marginTop: 12, boxShadow: "0 1px 4px rgba(0,0,0,.04)" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 9 }}>
                   <div style={{ fontSize: 14.5, fontWeight: 800, color: UI.text }}>{fmtDateKR(calSel)}</div>
                   {calSel === today && <span style={{ fontSize: 11, fontWeight: 800, color: "#0c5a9e", background: UI.blueBg, borderRadius: 999, padding: "2px 8px" }}>오늘</span>}
@@ -137,7 +145,7 @@ export function renderTeacherCalTab(C) {
                     </div>
                   )}
                 </div>
-              </div>
+              </div>}
             </div>
           );
 }

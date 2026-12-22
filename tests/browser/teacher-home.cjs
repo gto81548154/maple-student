@@ -6,7 +6,7 @@ const roster={success:true,students,holidays:{[mon]:{name:"학원방학"},"2026-
   holidayVisits:{[fri]:{1:true},[mon]:{2:true}},makeups:[{studentId:2,isHidden:true,date:mon},{studentId:4,date:mon,time:"3:00"}]};
 const home={success:true,today,teacher:{id:"demo",role:"강사",name:"김마플",workDays:{화:"5:00",수:"4:00",목:"6:00",금:"4:00"}},
  checkin:true,checkinV:3,checkins:{},stafftodo:{sessions:{[today]:{sections:{always:[{id:"11",text:"수업 자료 확인"}],today:[{id:"33",text:"숙제 검사"},{id:"23",text:"단어 시험 준비",done:true}]}}}},
- hw:{mode:"pick",bookId:"demo",title:"단어장",unit:"Day",range:[1,2],picked:{1:10}}};
+ hw:{mode:"pick",bookId:"demo",title:"단어장",unit:"Day",range:[1,2,3,4],picked:{1:10},pickGoal:10}};
 let browser;
 (async()=>{
  const out=await build({stdin:{contents:'import { createRoot } from "react-dom/client";import { TeacherHome } from "./src/screens/teacher/TeacherHome.jsx";createRoot(document.querySelector("#root")).render(<TeacherHome auth={{tid:"demo",tk:"demo"}}/>);',loader:"jsx",resolveDir:process.cwd()},
@@ -22,7 +22,10 @@ let browser;
    if(u.host==="words.invalid")return r.fulfill({contentType:"text/html",body:"voca"});
    if(u.host!=="sync.invalid")return r.abort();
    let json={success:true};
-   if(u.pathname==="/teacher/home") json={...home,checkin:!owner,isOwner:owner};
+   if(u.pathname==="/teacher/home") json={...home,checkin:!owner,isOwner:owner,toeic:width!==320,areas:[{areaId:"a",areaLabel:"문법",books:[{bookId:"b",name:"마플 문법",videos:[]}]}]};
+   if(u.pathname==="/tablet/staff-issue")json={success:true,ticket:"a".repeat(64),ttl:90000};
+   if(u.pathname==="/voca/books-meta")json={ready:["wm_basic"]};
+   if(u.pathname==="/voca/books/wm_basic.json")json=[{w:"maple",lec:2,senses:[{m:["단풍나무"]}]}];
    if(u.pathname==="/teacher/students"&&fail)return r.fulfill({status:503,json:{success:false},headers:{"access-control-allow-origin":"*"}});
    if(u.pathname==="/teacher/students")json=roster;
    if(req.method()==="POST"&&u.pathname==="/teacher/stafftodo-check")writes.push(req.postDataJSON());
@@ -35,17 +38,42 @@ let browser;
   await p.addScriptTag({content:out.outputFiles.find(f=>f.path.endsWith(".js")).text});
   const btn=name=>p.getByRole("button",{name,exact:typeof name==="string"}),tab=name=>p.getByRole("tab",{name,exact:true});
   const check=async()=>{
-    assert.equal(await p.locator('[role="tab"] svg path[d]').count(),owner?6:5);
+    assert.equal(await p.locator('[role="tab"] svg path[d]').count(),5);
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
   };
   await btn("학생 찾기").waitFor();await check();
+  assert.deepEqual(await p.getByRole("tab").allTextContents(),["홈","투두보기","교재","단어장","설정"]);
+  assert.deepEqual(await p.locator(".mh-quick button").allTextContents(),["단어 선별","단어 검색","태블릿에서 열기"]);
+  await p.getByText("단어 선별 40개").waitFor();
+  await p.getByText(/10개 선별 · 30개 남음/).waitFor();
+  assert.equal(await p.locator(".th-schedule [aria-pressed]").count(),35);
   assert.equal(await p.locator('[data-testid="checkin-box"]').count(),owner?0:1);
-  if(process.env.HOME_PREVIEW)await p.screenshot({path:"../preview226-"+width+".png",fullPage:true});
-  await btn(/수업 자료 확인/).click();await p.getByText("1개",{exact:true}).waitFor();
-  assert.deepEqual(writes.at(-1),{dateKey:today,section:"always",itemId:"11",done:true});
+  if(process.env.HOME_PREVIEW)await p.screenshot({path:"../preview-"+width+".png",fullPage:true});
+  await btn(/단어 선별 40개/).click();
+  assert.match(await p.locator('iframe[title="단어 선별"]').getAttribute("src"),/plec=1%2C2%2C3%2C4/);
+  await tab("홈").click();
+  await btn("태블릿에서 열기").click();
+  await p.getByText(/한 번만 사용/).waitFor();await btn(/미사용 QR 취소/).click();
+  await btn("단어 검색").click(); const input=p.getByLabel("단어 검색",{exact:true});
+  await input.fill("단풍"); await p.getByTestId("word-search-row").first().waitFor();
+  await input.fill("maple");await p.getByTestId("word-search-row").first().click();
+  await btn(/단어장 열기/).first().click();await p.locator('iframe[title="내 단어장"]').waitFor();
+  await tab("홈").click();
   await btn(/수업 자료 확인/).click();await p.getByText("2개",{exact:true}).waitFor();
-  await btn("오늘 수업").click();await btn("← 홈").click();
+  assert.deepEqual(writes.at(-1),{dateKey:today,section:"always",itemId:"11",done:true});
+  await tab("투두보기").click(); await p.getByText("2개",{exact:true}).waitFor();
+  await btn(/수업 자료 확인/).click();await p.getByText("3개",{exact:true}).waitFor();
+  await p.getByLabel("학생 이름 검색").waitFor();
+  await tab("교재").click();await btn(/마플 문법/).click(); await btn("← 교재 목록").click();
+  if(width!==320){
+    await btn("토익").click();await btn("회차 (LC·RC)").waitFor();await btn("파트5 5문제").click();
+    await btn("‹ 교재 목록").click();await btn("토익").waitFor();
+  }else assert.equal(await btn("토익").count(),0);
+  await tab("설정").click();await btn("내 링크 복사").waitFor();await check();
+  await tab("홈").click();
+  await btn("다음 달").click();await p.getByText("2027년 1월").waitFor();await btn("이전 달").click();
+  await btn(/오늘 수업 요약/).click();await btn("← 홈").click();
   await btn("단어 선별").click();await p.locator('iframe[title="단어 선별"]').waitFor();await tab("홈").click();
   await btn("학생 찾기").click();await p.getByLabel("학생 이름 검색").fill("일반학생");
   await btn(/일반학생/).first().waitFor();assert.equal(await btn(/이동학생/).count(),0);
@@ -62,7 +90,7 @@ let browser;
   fail=true;await btn("새로고침").click();await p.getByText(/학원 서버가 잠시 바쁩니다.*이전 일정/).waitFor();
   fail=false;await btn("새로고침").click();await p.getByText(/학원 서버가 잠시 바쁩니다/).waitFor({state:"hidden"});
   await btn("출근 기록").click();await btn(/이날 수업 학생 보기/).waitFor();
-  await check();console.log("PASS",width,owner?"owner":"staff","header, icons, todo save/undo, brief, words, search, 24/25/28, check-in access, overflow");
+  await check();console.log("PASS",width,owner?"owner":"staff","5 tabs, QR, 40 words, search, todo, TOEIC, books, settings, brief, 24/25/28, check-in, overflow");
   await c.close();
  }
 })().catch(e=>{console.error(e.message.slice(0,410),e.stack?.split("\n").find(x=>x.includes("teacher-home.cjs:")));process.exitCode=1}).finally(()=>browser?.close());

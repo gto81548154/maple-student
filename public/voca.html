@@ -1021,6 +1021,10 @@ const STU = (() => {
      *   pk=1   : 단어 선별을 할 수 있다(선생님도 켜짐). mk=1은 여기에 더해 원장 전용 책까지 진열한다.
      *   pkid   : 선별본을 누구 것으로 저장·조회할지 가리는 이름표(예: t_1724). 없으면 원장 정본.
      *            선생님 선별은 원장 정본을 절대 덮지 않는다 — 학생 숙제 출제는 원장 정본만 쓴다. */
+    // 연결된 태블릿은 주소가 아닌 부모 창에서 선별 범위까지 함께 받는다.
+    pick: q.get('pick') === '1',
+    plec: q.get('plec') || '',
+    pbook: (q.get('pbook') || '').trim(),
     pk: q.get('pk') === '1',
     pkid: (q.get('pkid') || '').trim(),
     /* [내신 2차수] 학교 시험 단어용 — 학생앱이 붙여 준다.
@@ -1048,19 +1052,15 @@ const IS_TEACHER_VOCA = !!(STU && String(STU.id || '').startsWith('__teacher__')
  * 이 칸들만 맨 위에 "오늘 고를 칸"으로 따로 모아 보여준다. 나머지 칸도 그대로 고를 수 있다
  * (원장 확정: "내 것이 1순위라도 선생님이 어디든 선별할 수 있게"). */
 const TODAY_PICK = (() => {
-  const q = new URLSearchParams(location.search);
-  const lecs = (q.get('plec') || '').split(',').map(x => parseInt(x, 10)).filter(v => Number.isFinite(v) && v > 0);
-  return { lecs, book: (q.get('pbook') || '').trim() };
+  const lecs = (STU?.plec || '').split(',').map(x => parseInt(x, 10)).filter(v => Number.isFinite(v) && v > 0);
+  return { lecs, book: STU?.pbook || '' };
 })();
 const todayPickLecs = () => (BOOK && TODAY_PICK.book && BOOK.id === TODAY_PICK.book) ? TODAY_PICK.lecs : [];
 /* [선별 87차수] 자동 흐름 — 오늘 몫이 주소에 있으면(선생님 홈 카드로 들어옴) 책장을 건너뛰고
  * 오늘 책을 바로 열고, 첫 미완료 칸의 단어 목록까지 들어간다. 저장하면 다음 미완료 칸으로 릴레이. */
 let PK_AUTO_PENDING = !!(TODAY_PICK.book && TODAY_PICK.lecs.length);
 let PK_AUTO_ENTER = false;      // enterPick()가 한 번만 첫 칸으로 들어가게 하는 표시
-const PICKMODE = (() => {
-  const q = new URLSearchParams(location.search);
-  return q.get('pick') === '1' && CAN_PICK;
-})();
+const PICKMODE = CAN_PICK && STU.pick;
 /* [교사 선별] 선별본 파일 이름 — 원장은 {책id}.json(정본), 선생님은 {pkid}_{책id}.json(따로 보관). */
 const pickFileName = (bookId) => `${(STU && STU.pkid) ? STU.pkid + '_' : ''}${bookId}.json`;
 const KEY = STU ? `maplevoca_v1_s${STU.id}` : 'maplevoca_v1';   // 학생 모드: 기기 공유 대비 학생별 분리

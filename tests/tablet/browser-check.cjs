@@ -27,7 +27,7 @@ async function context(w=390,h=840){
     const file=path.resolve("dist",'.'+(fn==='/'?'/index.html':fn==='/voca'?'/voca.html':fn));
     if(file.startsWith(path.resolve('dist')+path.sep)&&fs.existsSync(file))return await route.fulfill({path:file});
    }
-   if(u.origin==="https://sync.invalid"){
+   if(u.origin===(process.env.TEST_SYNC_ORIGIN || "https://sync.invalid")){
     const headers=req.headers();
     const body=req.postDataJSON()||undefined;
     if(fn==="/tablet/issue")issues.push(1);
@@ -101,7 +101,7 @@ async function student(){
  await named(p,"태블릿에서 열기").click();
  const first=await readQR(p);
  await named(p,"닫기 · 미사용 QR 취소").click();
- await p.locator("dialog").waitFor({state:"detached"});
+ await p.locator("dialog[aria-labelledby=tablet-title]").waitFor({state:"detached"});
  check(!(await exchange(new URL(first).hash.slice(1))).success,"휴대폰에서 취소 후 사용 불가");
  await named(p,"태블릿에서 열기").click();
  const url=await readQR(p);
@@ -124,7 +124,7 @@ async function student(){
  check(!/출석 QR|태블릿에서 열기|내 링크 복사/.test(await body(t)),"공용 기기에서 다른 링크 재전달 차단");
  stage="voca";
  await t.getByRole("tab",{name:"교재"}).click();
- await t.getByRole("button",{name:/단어장 전체/}).click();
+ await t.getByRole("button",{name:/단어 교재/}).click();
  await t.frameLocator('iframe[title="단어장"]').locator('body').waitFor();
  const vf=await (await t.locator("iframe[title=단어장]").elementHandle()).contentFrame(); await vf.waitForURL(base.slice(0,-1)+vocaPath+"?tablet=1");
  await vf.waitForLoadState("load"); check(vf&&vf.url()===base.slice(0,-1)+vocaPath+"?tablet=1"&&await vf.evaluate(()=>typeof STU!=="undefined"&&STU?.id==="s1"&&localStorage===parent.localStorage&&!window.indexedDB),"단어장 프레임 이름·열쇠 없이 분리");
@@ -196,10 +196,26 @@ async function teacher(){
  const teacherC=await context(375,840);
  const link=(tid)=>"tid="+tid+"&tk="+tokens[tid].token;
  const teacher=await visit(teacherC,base+"?"+link('u1'));
+ await named(teacher,"태블릿에서 열기").click();
+ const staffQR=await readQR(teacher);
+ check(staffQR.startsWith(base+"?tablet=staff-")&&!staffQR.includes(tokens.u1.token),"교직원 QR 판독·개인 링크 제외");
+ const pad=await context(820,1080);
+ const staff=await visit(pad,staffQR);
+ await wait(staff,"사용 종료");
+ check((await body(staff)).includes(teachers[0].name)&&!staff.url().includes(new URL(staffQR).hash.slice(1)),"선생님 QR로 본인 홈 열기");
+ await staff.getByRole("tab",{name:"설정"}).click();
+ check(!/내 링크 복사|태블릿에서 열기/.test(await body(staff)),"교직원 태블릿에서 연결 재발급·개인 링크 복사 불가");
+ await named(staff,"사용 종료").click();await wait(staff,"태블릿 연결이 끝났어요");
+ await staff.goto(staffQR);await wait(staff,"이미 사용했거나 만료된 QR이에요");
+ check(!await staff.evaluate(()=>/staff_|mapl_teacher_link|mapl_master_mk/.test(JSON.stringify(localStorage))),"종료·재사용 거절 및 로그인 미보관");
+ await pad.close();
+ await named(teacher,"닫기 · 미사용 QR 취소").click();
+ await teacher.getByRole("tab",{name:"설정"}).click();
  await wait(teacher,"내 링크 복사");
  await named(teacher,"내 링크 복사").click();
  check(await teacher.evaluate(l=>window.testCopied===l,base+"?"+link("u1"))&&await width(teacher),"검증된 선생님 본인 링크만 복사");
  const preview=await visit(teacherC,base+"?staffTab=1#"+link("u2"));
+ await preview.getByRole("tab",{name:"설정"}).click();
  await wait(preview,"내 링크 복사");
  check((await body(preview)).includes(teachers[1].name)&&!preview.url().includes(tokens.u2.token)&&await preview.evaluate(()=>JSON.parse(localStorage.getItem('mapl_teacher_link_v1')).tid==='u1'),"계정관리 새 창이 기존 교사 계정 유지");
  const view=await visit(teacherC,base+'?'+link('u2')+'&id='+a.id);
@@ -220,7 +236,7 @@ async function teacher(){
  if(!process.env.ONLY||process.env.ONLY==="teacher")await teacher();
  if(!process.env.ONLY||process.env.ONLY==="exam")await tabletExam();
 })().catch(async e=>{
- console.error("FAIL",step+1,stage,e.name,errors);
+ console.error("FAIL",step+1,stage,e.name,errors,e.stack?.split("\n").find(x=>x.includes("browser-check.cjs:")));
  if(lastPage&&!lastPage.isClosed()) console.log("visible",await lastPage.evaluate(()=>[...document.querySelectorAll('button,h2,strong')].slice(0,24).map(n=>n.textContent.replace(/[A-Za-z0-9_]{8,}/g,"*").slice(0,25))).catch(()=>[]));
  process.exitCode=1;
 }).finally(()=>browser?.close());

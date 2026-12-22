@@ -1,4 +1,4 @@
-import { staffWindow, staffPath } from "../../core/tablet.js";
+import { staffWindow, staffPath, isTablet, openStaffPreview } from "../../core/tablet.js";
 import { useEffect, useRef, useState } from "react";
 import { teacherLinkDead, teacherUrl } from "../../core/auth.jsx";
 import { VOCA_APP_URL, WORKER_ORIGIN } from "../../core/config.jsx";
@@ -168,6 +168,7 @@ export function useTeacherActions(D) {
     return () => { dead = true; };
   }, [auth.master, auth.tk]);
   const openStudent = (s) => {
+    if (isTablet()) return openStaffPreview(s.id);
     const sp = new URLSearchParams();
     if (auth.master) { sp.set("id", String(s.id)); const t = masterTokens && masterTokens[String(s.id)]; if (t) sp.set("t", t); sp.set("master", "1"); }
     else { sp.set("tid", auth.tid); sp.set("tk", auth.tk); sp.set("id", String(s.id)); }

@@ -12,16 +12,18 @@
 .th-home .mh-flow li[data-done=true] b{color:#566c86;text-decoration:line-through}
 .th-toggle{flex:none;font-size:13px;font-weight:750;color:#2159b3}
 .th-home .mh-task-card .th-toggle{padding:10px 16px;border-radius:11px;background:#225fd8;color:#fff}
-.th-schedule{margin-top:19px}
-.th-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding-top:11px}
-.th-week button{min-width:0;container-type:inline-size;display:flex;align-items:center;justify-content:center;flex-direction:column;border:0;border-radius:12px;background:transparent;color:#586f8d;font-size:12px;gap:4px;font-weight:650;padding:6px 0}
-.th-week b{color:#183557;font-size:16px}
-.th-week small{display:flex;justify-content:center;min-height:16px;max-width:100%;font-size:11px}
-.th-week button[data-work=true]{color:#1b58b0;background:#edf4ff}
-.th-week button[data-closed=true]{color:#b33143;background:#fff1f3}
-.th-week button[data-closed=true] b{color:inherit}
-.th-week button[aria-current=date],.th-week button[aria-current=date] b{background:#225fd8;color:white}
-.th-units{display:flex;gap:4px;margin-top:7px}
-.th-units i{flex:1;height:6px;border-radius:4px;background:#e4e8ef}
-.th-units i[data-picked=true]{background:#644bc6}
-@media(max-width:360px){.th-check{padding:0 8px;font-size:12px}.th-check svg{display:none}.th-home .mh-task-card .th-toggle{padding:9px 11px}.th-week{margin-inline:-6px}}
+.th-schedule{scroll-margin-top:calc(84px + env(safe-area-inset-top,0px));padding:9px 12px 14px}
+.th-schedule .mh-arrival{gap:2px}
+.th-home .th-schedule button{letter-spacing:normal}
+.th-day{font-size:14px;font-weight:700;color:#4c6786;margin:0 0 9px}
+.th-history summary{cursor:pointer;line-height:1.5;padding:13px 0;font-size:14px;font-weight:700}
+.th-history+.th-history{border-top:1px solid #dfe7f2}
+.th-back,.th-toeic{display:flex;align-items:center;gap:12px;min-height:44px;margin-bottom:14px;border:1px solid #dbe4ef;border-radius:13px;background:white;color:#24476c;padding:10px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.th-toeic{width:100%;text-align:left;font-size:17px;padding:14px;background:#edf4ff;border-color:#d5e4ff;color:#174582}
+.th-toeic svg{color:#225fd8;width:25px;height:25px;flex:none}
+.th-toeic span:first-of-type{flex:1}
+.th-toeic small{display:block;margin-top:4px;font-size:13px;font-weight:550;color:#4b678a}
+#th-search{margin-top:12px}
+.th-home .mh-quick button[aria-expanded=true]{background:#eef5ff;color:#1b5ad3}
+.th-home .mh-flow b{word-break:keep-all}
+@media(max-width:360px){.th-check{padding:0 8px;font-size:12px}.th-check svg{display:none}.th-home .mh-task-card .th-toggle{padding:9px 11px}.th-home .mh-quick button{font-size:12px}.th-schedule{padding-inline:8px}}

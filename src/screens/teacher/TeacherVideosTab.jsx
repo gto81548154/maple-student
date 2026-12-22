@@ -1,5 +1,19 @@
+import { TabIcon } from "../../ui/StudentChrome.jsx";
+import { toeicDoneCount, toeicNextLc, parseToeicId, toeicP5Stats } from "../../domain/toeic.jsx";
 import { TAP, UI } from "../../theme/tokens.jsx";
 import { extractPlaylistId, extractYoutubeId } from "../../domain/videoMatch.jsx";
+
+function ToeicBook({C}) {
+  const {toeic}=C;
+  const p=parseToeicId(toeicNextLc(toeic.tests)) || {v:3,nn:"01"};
+  const n=toeicDoneCount(toeic.tests,p.v,"lc"), stats=toeicP5Stats(toeic.p5);
+  return <button type="button" className="th-toeic" aria-label="토익" onClick={()=>C.setTab("toeic")}>
+    <TabIcon name="toeic"/><span><b>토익</b>
+      <small>LC·RC {p.v}권 TEST {p.nn} · LC {n}/10회</small>
+      <small>파트5 · {stats.done}/1200문제</small>
+    </span><span aria-hidden="true">›</span>
+  </button>;
+}
 
 // [122차수] 선생님 강의 탭 그리기(교재 목록·강의 목록·재생). TeacherHome.jsx에서 그대로 옮김.
 export function renderTeacherVideosTab(C) {
@@ -43,6 +57,8 @@ export function renderTeacherVideosTab(C) {
           </div>
         ) : (
           <div>
+            <div className="mh-title"><h2>교재</h2></div>
+            {C.canToeic && <ToeicBook C={C}/>}
             <div style={{ fontSize: 12.5, color: UI.dim, marginBottom: 12 }}>교재를 누르면 그 안의 강의가 나옵니다. 배정과 상관없이 전 교재가 보입니다.</div>
             {areas.length === 0 && <div style={{ padding: 40, textAlign: "center", color: "#aaa", fontSize: 13.5 }}>등록된 강의가 없습니다.</div>}
             {areas.map((a) => (

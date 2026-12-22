@@ -6,7 +6,10 @@ const entry = new URL(location.href);
 let shared = entry.searchParams.has("tablet");
 // 계정관리에서 연 창은 이 탭에서만 읽고 폰에 저장한 선생님을 바꾸지 않는다.
 export let staffWindow = null;
-export const staffPath = params => location.pathname + "?staffTab=1#" + params.toString();
+export function staffPath(params) {
+  if(active?.preview) { active.preview.close(); return "about:blank"; }
+  return location.pathname+"?staffTab=1#"+params.toString();
+}
 const SESSION = "maple:tablet-session";
 let active = null, generation = "", stopped = false;
 // 공용 브라우저로 연결된 뒤에는 기기에 남았던 자동 로그인과 읽기용 사본만 비운다.
@@ -30,7 +33,7 @@ const readSession = () => {
   } catch { return null; }
 };
 export const studentParams = () => shared
-  ? new URLSearchParams(active ? {id:active.id, t:active.session} : {})
+  ? new URLSearchParams(active?.staff ? (active.preview ? {id:active.preview.id} : {}) : active ? {id:active.id, t:active.session} : {})
   : new URLSearchParams(location.search);
 
 export async function tabletPost(action, body) {
@@ -41,7 +44,7 @@ export async function tabletPost(action, body) {
     const r = await fetch(WORKER_ORIGIN + "/tablet/" + action, {
       method:"POST", headers:{"Content-Type":"application/json"}, credentials:"omit",
       referrerPolicy:"no-referrer", redirect:"error", cache:"no-store", signal:ctrl.signal,
-      keepalive:action === "end" || action === "cancel", body:JSON.stringify(body)
+      keepalive:["end","cancel","staff-end","staff-cancel"].includes(action), body:JSON.stringify(body)
     });
     if (!r.ok) throw new Error(r.status === 403 ? "expired" : "offline");
     const data = await r.json();
@@ -76,22 +79,26 @@ function isolate(win) {
       if (active && url.href.includes(active.session)) throw new Error("다른 주소에는 보낼 수 없어요.");
       return send(resource, init);
     }
-    if (stopped && url.pathname !== "/tablet/end") throw new Error("연결이 끝났어요.");
-    const moving = active && url.searchParams.get("t") === active.session;
+    if (stopped && !["/tablet/end","/tablet/staff-end"].includes(url.pathname)) throw new Error("연결이 끝났어요.");
+    const param = active?.staff && url.searchParams.has("tid") ? "tk" : "t";
+    const moving = active && url.searchParams.get(param) === active.session;
     const headers = new Headers(init.headers || resource.headers);
     if (moving) {
-      url.searchParams.delete("t");
+      url.searchParams.delete(param);
       headers.set("X-Mapl-Tablet",active.session);
     }
     const r = await send(moving ? url.href : resource, {...init, headers, cache:"no-store",
       referrerPolicy:"no-referrer", credentials:"omit", redirect:"error"});
+    if (moving && active?.staff && ["/teacher/home","/teacher/students"].includes(url.pathname) && r.status===403) {
+      endTablet(); throw new Error("교직원 연결 종료");
+    }
     if (moving && url.pathname === "/student-bundle" && [401,403,404].includes(r.status)) endTablet();
     return r;
   };
 }
 
 function revoke(data) {
-  if (data?.session) tabletPost("end", {session:data.session}).catch(() => {});
+  if (data?.session) tabletPost(data.staff?"staff-end":"end", {session:data.session}).catch(() => {});
 }
 // 다른 창에서 새 학생이 연결된 경우 그 연결은 절대 지우지 않는다.
 function clearSaved() {
@@ -102,12 +109,20 @@ function clearSaved() {
 }
 export function endTablet() {
   if (stopped) return;
+  if(active?.preview) return active.preview.end();
   stopped = true;
   document.documentElement.style.visibility = "hidden";
   const old = active;
   active = null;
   local.clear(); tab.clear();
   delete window.mapleTabletVoca;
+  if(old?.staff) {
+    staffWindow=null;
+    delete window.mapleStaffPreview;
+    revoke(old);
+    location.replace(location.pathname+"?tablet=staff-closed");
+    return;
+  }
   try { clearSaved(); } finally {
     revoke(old);
     location.replace(location.pathname + "?tablet=ended");
@@ -127,7 +142,87 @@ export function tabletVocaSrc(q) {
   return "/voca.html?tablet=1";
 }
 
+// 선생님 연결은 해당 창에서만 사용한다. 개인 링크와 학생의 자동 로그인은 바꾸지 않는다.
+const staffMark = "maple:staff-switch";
+async function prepareStaffTablet() {
+  const ticket=entry.hash.slice(1);
+  entry.hash="";
+  history.replaceState(null,"",location.pathname+"?tablet=staff-closed");
+  if (window!==window.top || entry.searchParams.size!==1 || !/^[a-f0-9]{64}$/.test(ticket)) return "expired";
+  generation=readMark();
+  const start=Date.now();
+  try {
+    const data=await tabletPost("staff-exchange",{ticket});
+    if(!data.tid || !/^staff_[a-f0-9]{64}$/.test(data.session) || !(data.ttl>0)) return "closed";
+    active={staff:true,session:data.session,tid:String(data.tid)};
+    if(readMark()!==generation) {revoke(active); active=null; return "closed";}
+    const until=start+Math.min(data.ttl,80*60*1000);
+    const tag=crypto.randomUUID();
+    storage.setItem(staffMark,tag);
+    isolate(window);
+    staffWindow={tid:active.tid,tk:active.session};
+    const validate=async()=>{
+      if(stopped || document.hidden) return;
+      if(!active || Date.now()>=until || readMark()!==generation || storage.getItem(staffMark)!==tag) return endTablet();
+      try {
+        await tabletPost("staff-check",{tid:active.tid,session:active.session});
+        if(!stopped && !document.hidden) document.documentElement.style.visibility="";
+      } catch { endTablet(); }
+    };
+    window.addEventListener("storage",e=>{
+      if(!e.key || e.key===MARK || e.key===staffMark) endTablet();
+    });
+    document.addEventListener("visibilitychange",()=>{
+      if(document.hidden) document.documentElement.style.visibility="hidden";
+      else validate();
+    });
+    window.addEventListener("pagehide",()=>{
+      document.documentElement.style.visibility="hidden";
+      if(active) revoke(active);
+    });
+    window.addEventListener("pageshow",e=>{if(e.persisted) endTablet();});
+    setTimeout(endTablet,Math.max(0,until-Date.now()));
+    return "";
+  } catch(e) {
+    if(active) revoke(active);
+    active=null;
+    return e.message==="expired"?"expired":"offline";
+  }
+}
+
+// 공용 태블릿에서 학생 열람은 같은 출처의 자식 창 안에서만 허용한다.
+export function openStaffPreview(studentId) {
+  if(!active?.staff || !staffWindow || stopped || window!==window.top || window.mapleStaffPreview) return;
+  const box=document.createElement("dialog"),frame=document.createElement("iframe");
+  frame.title="학생 화면 보기 전용";
+  box.style.cssText="padding:0;border:0;margin:0;width:100%;max-width:100%;height:100%;max-height:100%";
+  frame.style.cssText="border:0;display:block;width:100%;height:100%";
+  const close=()=>{delete window.mapleStaffPreview; box.remove();};
+  box.addEventListener("close",close,{once:true});
+  window.mapleStaffPreview=win=>{
+    if(!active || stopped || win!==frame.contentWindow || win.location.origin!==location.origin ||
+        win.location.pathname!==location.pathname || win.location.search!=="?tablet=staff-view") throw new Error("closed");
+    return {id:String(studentId),auth:{...staffWindow},close,end:endTablet};
+  };
+  frame.src=location.pathname+"?tablet=staff-view";
+  box.appendChild(frame); document.body.appendChild(box); box.showModal();
+}
+function staffPreview() {
+  try {
+    const view=window.parent.mapleStaffPreview(window);
+    staffWindow=view.auth;
+    generation=readMark();
+    active={staff:true,preview:view,session:staffWindow.tk};
+    isolate(window);
+    return "";
+  } catch {return "closed";}
+}
+
 export async function prepareWindow() {
+  const mode=entry.searchParams.get("tablet")||"";
+  if (mode==="staff-view") return staffPreview();
+  if (mode==="staff-closed") return "closed";
+  if (mode.startsWith("staff-")) return prepareStaffTablet();
   const saved = readSession();
   // 기기를 다시 켜고 기본 주소로 들어와도 같은 브라우저에 연결된 기기만 복원한다.
   const route = /^#[a-zA-Z]{1,32}(?:\?[^#]*)?$/.test(entry.hash) ? entry.hash : "";

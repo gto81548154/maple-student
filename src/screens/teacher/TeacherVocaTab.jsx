@@ -1,9 +1,12 @@
+import { isTablet, tabletVocaSrc } from "../../core/tablet.js";
 import { TAP, UI } from "../../theme/tokens.jsx";
 import { VocaFrame } from "../voca/VocaFrame.jsx";
 
 // [122차수] 선생님 단어 탭 그리기. TeacherHome.jsx에서 그대로 옮김.
 export function renderTeacherVocaTab(C) {
   const { reloadHome, setVocaHwTask, setVocaMode, setVocaTask, vocaHwTask, vocaMode, vocaPickSrc, vocaSrc, vocaTask } = C;
+  const url = vocaMode==="pick" ? vocaPickSrc : vocaSrc;
+  const frameSrc = isTablet() ? tabletVocaSrc(new URL(url,location.origin).searchParams) : url;
   return (
           <div>
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
@@ -23,8 +26,8 @@ export function renderTeacherVocaTab(C) {
             </div>
             <div style={{ background: "#fff", borderRadius: 12, overflow: "hidden", border: `1px solid ${UI.line}` }}>
               {vocaMode === "pick"
-                ? <VocaFrame title="단어 선별" src={vocaPickSrc} onPicked={reloadHome} />
-                : <VocaFrame title="내 단어장" src={vocaSrc} openTask={vocaTask} onOpenTaskDone={() => setVocaTask(null)}
+                ? <VocaFrame title="단어 선별" key="pick" src={frameSrc} onPicked={reloadHome} />
+                : <VocaFrame title="내 단어장" key="study" src={frameSrc} openTask={vocaTask} onOpenTaskDone={() => setVocaTask(null)}
                     hwTask={vocaHwTask} onHwTaskDone={() => setVocaHwTask(null)} />}
             </div>
           </div>
