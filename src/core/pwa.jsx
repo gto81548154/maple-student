@@ -9,7 +9,7 @@ const PWA_ICON_BASE = (() => {
 })();
 // 지금 화면이 홈 화면 설치본(standalone)으로 열렸는지
 export const isPwaStandalone = () => {
-  try { return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true; } catch (e) { return false; }
+  try { return window.navigator.standalone === true || !!window.matchMedia?.("(display-mode: standalone)")?.matches; } catch (e) { return false; }
 };
 // [교사 아이콘 08-30] 선생님 폰·PC에 깔리는 "마플쌤" 아이콘(초록) — 학생앱(남색)과 다른 앱으로 깔린다.
 //   시작 주소 = 주소창에서 쿼리를 통째로 뗀 것. 학생 id도, 열쇠(tid·tk)도 아이콘에 안 박힌다.
