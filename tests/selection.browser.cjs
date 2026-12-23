@@ -127,12 +127,19 @@ const {chromium}=require('playwright');
     const first=f.locator('[data-word="jigak-0401"]');
     const count=f.locator('.ss-count');
     const waitCount=async n=>count.filter({hasText:'남은 단어 '+n+' / 200'}).waitFor();
+    const changed=/^원장 · \d{1,2}월 \d{1,2}일 \d{1,2}:\d\d에 바꿈$/;
+    assert.equal(await f.locator('.ss-editor').count(),0);
     await first.locator('.ss-action').click();
     await waitCount(199);
+    assert.equal(await f.locator('.ss-editor').count(),1);
+    assert.match(await first.locator('.ss-editor').innerText(),changed);
+    assert.equal(await first.locator('.ss-editor').evaluate(el=>getComputedStyle(el).display),'inline-block');
     await a.f.locator(shelf).nth(2).click();
+    assert.equal(await a.f.locator('.ss-editor').count(),0);
     await a.f.locator('[data-word="jigak-0401"] .ss-action').click();
     await a.f.getByText(/다른 변경/).waitFor();
     await a.f.locator('.ss-ack').click();
+    assert.match(await a.f.locator('[data-word="jigak-0401"] .ss-editor').innerText(),changed);
     await page.reload();
     await f.locator(shelf).nth(2).click();
     await waitCount(199);
@@ -146,7 +153,28 @@ const {chromium}=require('playwright');
     await waitCount(200);
     mock.env.PRINT_FILES.put=save;
     await f.locator('.ss-ack').click();
+    assert.equal(await f.locator('.ss-editor').count(),1);
     console.log('PASS 200 → 199 → reload → 200 / conflict / failed save');
+    // 한국 시각으로 날짜가 넘어가는 때와 긴 이름을 좁은 화면에서 본다.
+    const named=await start('staff-A',390);
+    await named.page.route('**/voca/staff-selection?*',async r=>{
+      const res=await mock.call('staff-A');
+      const json=await res.json();
+      for (const group of json.groups) for (const w of group.rows){
+        if(w.id==='jigak-0402') Object.assign(w,{rev:3,status:'뺌',editor:'담당 가',time:'2026-12-31T15:05:09.000Z'});
+        if(w.id==='jigak-0403') Object.assign(w,{rev:1,editor:'아주 긴 이름을 쓰는 담당 선생님 두 번째 줄 확인',time:'2026-12-23T00:41:00.000Z'});
+      }
+      return r.fulfill({json});
+    });
+    await named.page.reload();
+    await named.f.locator(shelf).nth(2).tap();
+    assert.equal(await named.f.locator('[data-word="jigak-0402"] .ss-editor').innerText(),'담당 가 · 1월 1일 0:05에 바꿈');
+    assert.match(await named.f.locator('[data-word="jigak-0403"] .ss-editor').innerText(),/12월 23일 9:41에 바꿈$/);
+    assert.equal(Math.max(...await named.page.frames()[1].evaluate(()=>
+      Array.from(document.querySelectorAll('.ss-list,.ss-row'),e=>e.scrollWidth-e.clientWidth))),0);
+    if(screens) await named.f.locator('#staffSelection').screenshot({path:path.join(screens,'editor-390.png')});
+    await named.page.close();
+    console.log('PASS last editor and Korean time, untouched words blank');
     const offline=await start('staff-A',390);
     const view=offline.f;
     await view.locator(shelf).nth(3).click();

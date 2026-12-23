@@ -59,6 +59,7 @@
 .ss .ss-tab{font-weight:700;font-size:14px;border:1px solid var(--line);border-radius:9px;padding:7px 13px}
 .ss .ss-tab[aria-pressed=true]{color:#fff;background:var(--purple);border-color:var(--purple)}
 .ss-reason{color:var(--purple);font-weight:600;font-size:13px;margin-top:4px}
+.ss-editor{display:inline-block;width:100%;margin-top:4px;color:var(--sub);font-size:12px;line-height:1.4}
 .ss-empty{padding:26px 10px;text-align:center;color:var(--sub)}
 .ss-help{color:var(--sub);font-size:12px}
 .ss [data-word]{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}

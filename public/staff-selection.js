@@ -413,6 +413,10 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     closing=false;
     if (active && e.key==='Escape') dismissMenu();
   });
+  function changedAt(time){
+    const d=new Date(Date.parse(time)+32400000);
+    return (d.getUTCMonth()+1)+'월 '+d.getUTCDate()+'일 '+d.getUTCHours()+':'+String(d.getUTCMinutes()).padStart(2,'0');
+  }
   function line(w){
     const row=element('div','ss-row');
     row.dataset.word=w.id;
@@ -422,6 +426,9 @@ export function mountSelection({shelf,panel,auth,goShelf,open,scrollTop}){
     if (w.check) meaning.append(element('span','ss-tag','뜻 확인'));
     if (spare) meaning.append(element('div','ss-reason',w.reason));
     if (!spare && w.initial==='예비') english.append(element('span','ss-tag','예비에서 추가'));
+    // 한 번이라도 바꾼 단어에만 마지막으로 바꾼 사람과 한국 시각을 보여 준다.
+    // .ss-editor는 inline-block이어야 뺀 단어의 취소선이 사람 이름까지 내려오지 않는다.
+    if (w.editor && w.time) meaning.append(element('div','ss-editor',w.editor+' · '+changedAt(w.time)+'에 바꿈'));
     row.append(element('span','ss-number',w.num??'—'),english,meaning);
     const out=w.status==='뺌';
     row.classList.toggle('ss-out',out);
