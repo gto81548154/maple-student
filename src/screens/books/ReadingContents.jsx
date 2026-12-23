@@ -5,9 +5,9 @@ const Notebook=lazy(()=>import("../notebook/Notebook.jsx"));
 const number=n=>String(n).padStart(2,"0");
 
 export function ReadingContents({book,auth,onBooks}){
-  const shelf="shelf-"+book.notebookShelf;
+  const shelf="shelf-"+(book.exam?book.omr.code:book.notebookShelf);
   const [rows,setRows]=useState([]),[error,setError]=useState(""),[attempt,retry]=useState(0);
-  const [group,show]=useState(0),[selected,choose]=useState(null),[opened,open]=useState(null);
+  const [opened,open]=useState(null);
   useEffect(()=>{
     const ctrl=new AbortController();
     setError("");
@@ -20,6 +20,57 @@ export function ReadingContents({book,auth,onBooks}){
   if(error)return <p role="alert">{error} <button onClick={()=>retry(n=>n+1)}>다시 시도</button></p>;
   if(!rows.length)return <p role="status">목차를 불러오고 있어요…</p>;
   return <div className="ms-toc">
+    {book.exam?<ExamRows {...{rows,shelf,open}}/>:<ReadingRows {...{rows,shelf,open}}/>}
+    {opened&&<Suspense fallback={<p role="status">본문노트를 열고 있어요…</p>}>
+      <Notebook onBooks={onBooks} assignment={opened} auth={auth} close={()=>open(null)}/>
+    </Suspense>}
+  </div>;
+}
+
+function ExamRows({rows,shelf,open}){
+  const [round,choose]=useState(null);
+  const paper=rows.find(row=>row.round===round);
+  const date=exam=>{
+    const [year,month,grade]=exam.split("-");
+    return year+"년 "+(grade==="g3"&&month==="11"?"수능":Number(month)+"월");
+  };
+  const select=n=>{choose(n);window.scrollTo(0,0);};
+  if(!paper)return <>
+    <div className="ms-line"><h3>본문노트 + TEST</h3><small>회차 선택</small></div>
+    <div className="ms-exams">
+      {rows.map(row=><button type="button" key={row.round} onClick={()=>select(row.round)}>
+        {row.round}회<small>{date(row.exam)}</small>
+      </button>)}
+    </div>
+    <p className="ms-exam-info">본문노트가 있는 회차만 표시됩니다.</p>
+  </>;
+  const heading=round+"회 · "+date(paper.exam);
+  return <>
+    <div className="ms-line">
+      <h3>{heading}</h3>
+      <button type="button" className="ms-link" onClick={()=>select(null)}>회차 변경</button>
+    </div>
+    <div className="ms-exam-list">
+      {paper.numbers.map(num=>{
+        const question=(num===41?"41~42":num)+"번";
+        return <div className="ms-kinds" key={num}>
+          <b>{question}</b>
+          {["note","test"].map(kind=>{
+            const label=kind==="note"?"본문노트":"TEST";
+            return <button key={kind} type="button" className={kind==="note"?"ms-main":""}
+              aria-label={question+" "+label} onClick={()=>open({
+                id:[shelf,round,num,kind].join("-"),title:round+"회 "+question+" "+label+" · "+date(paper.exam),fromShelf:true
+              })}>{label}</button>;
+          })}
+        </div>;
+      })}
+    </div>
+  </>;
+}
+
+function ReadingRows({rows,shelf,open}){
+  const [group,show]=useState(0),[selected,choose]=useState(null);
+  return <>
     <div className="ms-line"><h3>지문 목차</h3><small>총 {rows.length}개</small></div>
     <div className="ms-ranges" role="group" aria-label="지문 번호 범위">
       {rows.map((row,i)=>i%6===0&&<button key={i} aria-pressed={group===i} onClick={()=>{show(i);choose(null);}}>
@@ -39,10 +90,7 @@ export function ReadingContents({book,auth,onBooks}){
         })}</div>}
       </div>;
     })}
-    {opened&&<Suspense fallback={<p role="status">본문노트를 열고 있어요…</p>}>
-      <Notebook onBooks={onBooks} assignment={opened} auth={auth} close={()=>open(null)}/>
-    </Suspense>}
-  </div>;
+  </>;
 }
 
 // 천일문 고등 GRAMMAR 6~7쪽의 장별 시작 단원과 쪽수

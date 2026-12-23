@@ -14,7 +14,7 @@ const top=()=>window.scrollTo({top:0,behavior:"auto"});
 const list=n=>Array.from({length:n},(_,i)=>i+1);
 
 const due=t=>Number(t.day.slice(5,7))+"월 "+Number(t.day.slice(8))+"일";
-export function MotherSheet({studentId,book,busyRef,onBack,drafts,tasks=[],lookupFailed,onSaved}){
+export function MotherSheet({studentId,book,busyRef,onBack,onMenu,drafts,tasks=[],lookupFailed,onSaved}){
   const {rounds,count}=book.omr;
   const [round,setRound]=useState(null);
   const mine=tasks.filter(t=>t.code===book.omr.code&&t.bookId===String(book.bookId));
@@ -37,7 +37,10 @@ export function MotherSheet({studentId,book,busyRef,onBack,drafts,tasks=[],looku
   if(round)return <Answers key={round} {...{studentId,book,round,reading,busyRef,drafts,task,onSaved}}
     back={()=>{setRound(null);top();}} onBack={onBack}/>;
   return <section className="ms-books">
-    <button className="ms-link" onClick={onBack}>‹ 내 교재</button>
+    <div className="ms-line">
+      <button className="ms-link" onClick={onBack}>‹ 내 교재</button>
+      {onMenu&&<button className="ms-link" onClick={onMenu}>‹ 학습 선택</button>}
+    </div>
     <h2>{book.name}</h2>
     {lookupFailed&&<p role="alert">숙제 연결을 확인하지 못했어요. 새로고침 후 다시 열어 주세요.</p>}
     {mine.length>0&&<div className="ms-panel ms-homework">

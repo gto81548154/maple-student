@@ -120,5 +120,19 @@
 .ms-choice img{height:155px}
 .ms-choice .ms-modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:98px}
 .ms-choice svg{width:26px;height:26px;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;fill:none}
+.ms-exams{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ms-exams button{padding:12px 2px;font-size:17px;color:#164ea8;background:#f4f8ff;border-color:#d5e3fa}
+.ms-exams small{display:block;font-size:13px;margin-top:3px;white-space:nowrap}
+.ms-exam-info{margin:12px 0 0;font-size:14px;color:#526680}
+.ms-exam-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}
+.ms-exam-list .ms-kinds{align-items:center;margin:0;padding:8px 0;border-top:1px solid #e4eaf2}
+.ms-exam-list b{width:62px;font-size:15px;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:620px){
+ .ms-exams{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .ms-exams small{font-size:12px}
+ .ms-exam-list{grid-template-columns:1fr}
+ .ms-choice .ms-modes button{font-size:14px}
+}
+@media(max-width:345px){.ms-exams{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ms-shortcuts{display:flex;gap:3px}
 @media(max-width:400px){.ms-shortcuts .ms-link{font-size:13px;padding:0 3px}}
