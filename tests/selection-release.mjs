@@ -25,14 +25,14 @@ try {
   assert.ok(readFileSync(file,'utf8')===code);
   mf=new Miniflare({modules:true,script:readFileSync(file,'utf8'),host:'127.0.0.1',r2Buckets:['PRINT_FILES'],r2Persist:false});
   const ask=async (id,edit,token=id+'-test')=>mf.dispatchFetch(
-    'http://localhost/voca/staff-selection?id=__teacher__'+id,{
+    'http://localhost/voca/staff-selection?mode=self&id=__teacher__'+id,{
       headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
       method:edit?'PUT':'GET',body:edit?JSON.stringify(edit):undefined});
   const list=async id=>(await (await ask(id)).json()).groups;
   assert.deepEqual((await list('admin')).map(g=>g.rows.length),[1201,1115]);
   assert.equal((await list('staff-A')).length,1);
   assert.equal((await ask('staff-A',null,'expired')).status,403);
-  const edit={id:'jigak-0401',rev:0,action:'remove'};
+  const edit={id:'jigak-pollute',rev:0,action:'remove'};
   assert.equal((await ask('staff-B',edit)).status,403);
   assert.equal((await ask('staff-A',edit)).status,200);
   assert.equal((await ask('admin',edit)).status,409);

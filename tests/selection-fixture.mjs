@@ -29,7 +29,7 @@ export function fixture(){
   const create=()=>createSelection(books,accounts,auth);
   let handle=create();
   const send=req=>handle(req,env,new URL(req.url),{});
-  const call=(user,change,as=user)=>send(new Request('https://local.test/voca/staff-selection?id='+
+  const call=(user,change,as=user)=>send(new Request('https://local.test/voca/staff-selection?mode=self&id='+
     (user==='admin'?'__master__':'__teacher__'+user),{method:change?'PUT':'GET',
     headers:{Authorization:'Bearer '+as+'-key','Content-Type':'application/json'},
     body:change?JSON.stringify(change):undefined}));

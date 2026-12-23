@@ -7,7 +7,7 @@ const today="2026-12-22";
 const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*, Authorization","access-control-allow-methods":"GET,POST,PUT,OPTIONS"};
 tokens.admin={token:secret()};save("teacher_tokens3",tokens);save("users3",teachers.map(t=>({...t,name:"김마플",workDays:{화:"5:00",수:"6:00"}})));
 const files=async p=>{
- return fs.readFileSync('dist/'+(p==='/'?'index.html':p));
+ return fs.readFileSync((process.env.TEST_ASSETS||'dist')+'/'+(p==='/'?'index.html':p));
 };
 let browser,phase="";
 async function run(tid){
@@ -26,7 +26,7 @@ async function run(tid){
       if(!/^\/(?:assets\/[\w.-]+\.(?:css|js)|version\.json)?$/.test(p))return r.abort();
       return r.fulfill({contentType:p==="/"?"text/html; charset=utf-8":p.endsWith(".css")?"text/css":p.endsWith(".js")?"application/javascript":"application/json",body:await files(p)});
     }
-    if(u.hostname!=="sync.invalid")return r.abort();
+    if(u.hostname!==(process.env.TEST_SYNC_HOST||"sync.invalid"))return r.abort();
     if(req.method()==="OPTIONS"&&p==="/voca/staff-selection"){
       const res=await send(p+u.search,null,req.headers(),"OPTIONS");
       return r.fulfill({headers:Object.fromEntries(res.headers),status:res.status,body:""});
@@ -112,11 +112,11 @@ async function run(tid){
  await levels.first().waitFor();
  assert.equal(await levels.count(),owner?10:5);
  await levels.nth(2).click();
- const action=f.locator('[data-word="jigak-0401"] .ss-action');
+ const action=f.locator('[data-word="jigak-pollute"] .ss-action');
  await action.click();
- await f.getByText("남은 단어 199 / 200",{exact:true}).waitFor();
+ await f.getByText("남은 단어 239개",{exact:true}).waitFor();
  await action.click();
- await f.getByText("남은 단어 200 / 200",{exact:true}).waitFor();
+ await f.getByText("남은 단어 240개",{exact:true}).waitFor();
  assert.equal(routes.filter(p=>p==="/voca/picks").length,1);
  assert(!posts.includes("/voca/hw-clear"));
  await f.locator("#btnShelf").click();
@@ -142,7 +142,7 @@ async function run(tid){
  await click(phone,"새로고침"); await phone.getByText("단어 선별 7개").waitFor(); await phone.getByText("오늘 할 일을 마쳤어요").waitFor();
  homework=null;await click(phone,"새로고침");await phone.getByText("오늘은 등록된 할 일이 없습니다.").waitFor();
  assert.deepEqual(errors,[]);assert(routes.includes("/voca/progress"));
- console.log("PASS","로컬 빌드",owner?"원장":"선생님","실제 QR 해독→가상 서버→태블릿 연결→새로고침과 기본 주소 복원, 실제 단어장 두 번째 단원 10개 저장·세 번째 단원 이동·남은 20개 표시, 학생 열람·복귀, 종료·재사용 거절, 40/7/없음");
+ console.log("PASS",process.env.TEST_SYNC_HOST?"공개 배포 파일":"로컬 빌드",owner?"원장":"선생님","실제 QR 해독→가상 서버→태블릿 연결→새로고침과 기본 주소 복원, 실제 단어장 두 번째 단원 10개 저장·세 번째 단원 이동·남은 20개 표시, 학생 열람·복귀, 종료·재사용 거절, 40/7/없음");
  await phone.context().close(); await pad.context().close();
 }
 module.exports=(async()=>{browser=await chromium.launch({executablePath:process.env.CHROME,headless:true});await run("u1");await run("admin");})().catch(e=>{console.error("FAIL",phase,e.name,e.message.replace(/[a-f0-9]{24,}/g,"...").slice(0,330));process.exitCode=1}).finally(()=>browser?.close());

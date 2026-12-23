@@ -7,13 +7,13 @@ const columns=['종류','단계','단어','뜻','상태','원래 단계','id','�
 const escapeXML=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')
   .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const kst=t=>t?new Date(Date.parse(t)+32400000).toISOString().slice(0,19).replace('T',' '):'';
-const compare=(a,b)=>a.level-b.level || a.original-b.original || (a.num??Infinity)-(b.num??Infinity) || a.id.localeCompare(b.id);
+const compare=(a,b)=>a.level-b.level || a.word.localeCompare(b.word,'en');
 function sheet(group){
   const data=[...group.rows].sort(compare);
   const range='A1:I'+(data.length+1);
   const cols=[24,9,25,72,11,13,18,24,24].map((width,i)=>
     '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+width+'" customWidth="1"/>').join('');
-  const rows=[columns,...data.map(w=>[group.title,w.level,w.word,w.meaning,w.status,w.original,w.id,w.editor,kst(w.time)])];
+  const rows=[columns,...data.map(w=>[group.title,w.level,w.word,w.meaning,w.status,w.original,w.sourceId??w.id,w.editor,kst(w.time)])];
   return xml+'<worksheet xmlns="'+main+'"><dimension ref="'+range+'"/>'+
     '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'+
     '<cols>'+cols+'</cols><sheetData>'+rows.map((values,i)=>{

@@ -3672,7 +3672,7 @@ let pickView = 0; // 시험용 단어장에 들어가거나 책장으로 나가�
 async function loadStaffSelection(){
   const shelf = $('#staffSelectionShelf');
   try {
-    const { mountSelection } = await import('/staff-selection.js');
+    const { mountSelection } = await import('/staff-selection.js?self=2');
     staffSelection = mountSelection({
       shelf, panel:$('#staffSelection'), auth:STU, goShelf,
       open(){
