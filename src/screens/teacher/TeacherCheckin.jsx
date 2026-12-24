@@ -27,7 +27,7 @@ export const fmtCheckinSpan = (rec) => rec ? (rec.out ? `${fmtCheckinTime(rec.at
 //   직접 넣은 기록은 서버가 self 표시를 붙인다 — 원장 화면에 "직접 입력"으로 보인다. 미래 날짜·아직 오지 않은 시각은 서버가 거절한다.
 // 지금 한국 시각 "HH:MM"
 const nowHm = () => fmtCheckinTime(new Date().toISOString());
-export function CheckinBox({ home, setHome, today, date, checkIn, checkinBusy, checkinMsg, missed = false }) {
+export function CheckinBox({ home, setHome, today, date, checkIn, checkinBusy, checkinMsg, missed = false, late = false }) {
   const [edit, setEdit] = useState(null);   // { in, out }
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -59,12 +59,12 @@ export function CheckinBox({ home, setHome, today, date, checkIn, checkinBusy, c
     <div data-testid="checkin-box" style={{ background: UI.card, border: `1px solid ${rec ? "#cfe9df" : UI.line}`, borderRadius: 14, padding: "11px 14px" }}>
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
         <div style={{ flex: "1 1 130px", minWidth: 0 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: rec ? UI.okFg : missed ? UI.warnFg : UI.sub }}>{isToday ? "오늘 출근" : "출근 기록"}{tag}</div>
+          <div style={{ fontSize: 12, fontWeight: 800, color: rec ? UI.okFg : missed ? UI.warnFg : UI.sub }}>{late ? "어제 출근" : isToday ? "오늘 출근" : "출근 기록"}{tag}</div>
           <div style={{ fontSize: 14.5, fontWeight: 800, color: UI.text, marginTop: 3 }}>
-            {!rec ? (isToday ? "아직 기록 전이에요" : "기록 없음") : rec.out ? `${fmtCheckinTime(rec.at)} 출근 · ${fmtCheckinTime(rec.out)} 퇴근` : `${fmtCheckinTime(rec.at)} 출근${isToday ? " 기록됨" : ""}`}
+            {!rec ? (isToday ? "아직 기록 전이에요" : "기록 없음") : rec.out ? `${fmtCheckinTime(rec.at)} 출근 · ${fmtCheckinTime(rec.out)} 퇴근` : `${fmtCheckinTime(rec.at)} 출근${isToday || late ? " 기록됨" : ""}`}
           </div>
           {rec && rec.out && <div style={{ fontSize: 12, fontWeight: 700, color: UI.sub, marginTop: 2 }}>{fmtMinutes(checkinMinutes(rec))} 근무</div>}
-          {isToday && checkinMsg && <div role="alert" style={{ fontSize: 12, fontWeight: 700, color: UI.warnFg, marginTop: 4 }}>{checkinMsg}</div>}
+          {(isToday || late) && checkinMsg && <div role="alert" style={{ fontSize: 12, fontWeight: 700, color: UI.warnFg, marginTop: 4 }}>{checkinMsg}</div>}
         </div>
         {!edit && (
           <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
@@ -72,7 +72,7 @@ export function CheckinBox({ home, setHome, today, date, checkIn, checkinBusy, c
             {isToday && !canType && rec && !rec.out && <button type="button" disabled={wait} onClick={() => { if (window.confirm("오늘 출근 기록을 지울까요?")) checkIn("undo"); }} style={small}>취소</button>}
             {isToday && !canType && rec && rec.out && <button type="button" disabled={wait} onClick={() => { if (window.confirm("퇴근 기록을 지울까요? 출근 기록은 그대로 남아요.")) checkIn("undoOut"); }} style={small}>퇴근 취소</button>}
             {isToday && !rec && <button type="button" disabled={wait} onClick={() => checkIn("in")} style={big}>{checkinBusy ? "기록 중…" : "출근"}</button>}
-            {isToday && rec && !rec.out && canOut && <button type="button" disabled={wait} onClick={() => checkIn("out")} style={big}>{checkinBusy ? "기록 중…" : "퇴근"}</button>}
+            {(isToday || late) && rec && !rec.out && canOut && <button type="button" disabled={wait} onClick={() => checkIn("out")} style={big}>{checkinBusy ? "기록 중…" : "퇴근"}</button>}
           </div>
         )}
       </div>
@@ -94,10 +94,19 @@ export function CheckinBox({ home, setHome, today, date, checkIn, checkinBusy, c
     </div>
   );
 }
+// [245차수] 밤 12시가 지나 앱을 새로 열면 오늘 칸에는 [출근]만 있어서 [퇴근]을 누를 수 없었다.
+//   서버가 "지금 퇴근을 누르면 어제에 적힌다"고 알려 주면(checkoutDay, 새벽 5시 전) 어제 칸을 대신 보여 준다. 누른 뒤에도 적힌 시각이 보이게 그대로 둔다.
+//   어제 안에 퇴근까지 마친 사람은 전처럼 오늘 칸을 본다.
+export const lateCheckinDay = (home, today) => {
+  const day = home?.checkoutDay, rec = day && day < today && !home.checkins?.[today] && home.checkins?.[day];
+  if (!rec) return "";
+  return !rec.out || new Date(rec.out).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }) === today ? day : "";
+};
 // 홈 맨 위 — 오늘 칸
 export function renderCheckinBox(C) {
   const { checkIn, checkinBusy, checkinMsg, home, setHome, today } = C;
-  return <CheckinBox home={home} setHome={setHome} today={today} date={today} checkIn={checkIn} checkinBusy={checkinBusy} checkinMsg={checkinMsg} />;
+  const late = lateCheckinDay(home, today);
+  return <CheckinBox home={home} setHome={setHome} today={today} date={late || today} late={!!late} checkIn={checkIn} checkinBusy={checkinBusy} checkinMsg={checkinMsg} />;
 }
 
 // ─── [182차수] 원장 캘린더 — 고른 날의 선생님 출근 기록(고치기) + 그 달 모아보기 ───
