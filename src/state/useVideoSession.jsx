@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { IS_STAFF_VIEW } from "../core/auth.jsx";
 import { clampNum } from "../core/net.jsx";
-import { MIN_AWAY_SEC, VIDEO_PROGRESS_AUTOSAVE_SEC, VIDEO_PROGRESS_SAVE_MIN_SEC, YT_STATE, applyVideoWatchLocal, getPendingVideoWatch, makeVideoSessionId, postVideoWatchToWorker, queuePendingVideoWatch, setPendingVideoWatch } from "../core/videoWatch.jsx";
+import { MIN_AWAY_SEC, VIDEO_PROGRESS_AUTOSAVE_SEC, VIDEO_PROGRESS_SAVE_MIN_SEC, YT_STATE, applyVideoWatchLocal, getPendingVideoWatch, isHopelessVideoWatch, makeVideoSessionId, postVideoWatchToWorker, queuePendingVideoWatch, removePendingVideoWatch } from "../core/videoWatch.jsx";
 import { getTodayStr } from "../domain/time.jsx";
 import { flushPendingVocabTests } from "../domain/vocabTest.jsx";
 
@@ -408,24 +408,24 @@ export function useVideoSession(D) {
         const sentVocab = await flushPendingVocabTests();
         if (sentVocab > 0 && typeof onVocabResultsSent === "function") { try { onVocabResultsSent(); } catch (e) { /* ignore */ } }
 
-        // 4) 새 영상 대기열을 Worker로 순차 전송. 실패한 항목만 다시 보관.
+        // 4) 새 영상 대기열을 Worker로 순차 전송. [244차수] 보낸 것만 하나씩 뺀다(실패한 것과 그 사이 새로 쌓인 것은 그대로 남는다).
         const pending = getPendingVideoWatch();
         setPendingVideoCount(pending.length);
         if (pending.length === 0) return;
-        const failed = [];
         for (const item of pending) {
           try {
             await postVideoWatchToWorker(item);
+            removePendingVideoWatch(item);
             // [175차수] 저장에 실패했을 때 이미 화면에 더해 둔 조각은 또 더하지 않는다(전에는 두 번 더해져 시청률이 실제보다 높게 보였다).
             if (appliedLocalIds.has(item.sessionId)) appliedLocalIds.delete(item.sessionId);
             else setVideoWatch(prev => applyVideoWatchLocal(prev || {}, item));
           } catch (e) {
-            failed.push(item);
+            if (isHopelessVideoWatch(item, e)) removePendingVideoWatch(item);
           }
         }
-        setPendingVideoWatch(failed.slice(-100));
-        setPendingVideoCount(failed.length);
-        setLastVideoSaveStatus(failed.length > 0 ? `저장 대기 ${failed.length}개` : "대기 기록 전송 완료");
+        const left = getPendingVideoWatch().length;
+        setPendingVideoCount(left);
+        setLastVideoSaveStatus(left > 0 ? `저장 대기 ${left}개` : "대기 기록 전송 완료");
       } catch (e) { /* ignore */ }
       finally { flushingRef.current = false; }
     };

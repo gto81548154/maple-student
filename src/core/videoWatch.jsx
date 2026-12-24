@@ -124,6 +124,19 @@ export const queuePendingVideoWatch = (payload) => {
     setPendingVideoWatch(pending.slice(-100)); // 기기 저장소 보호용: 최근 100개만 보관
   }
 };
+// [244차수] 보낸 것 하나만 대기열에서 뺀다. 전에는 다 보낸 뒤 대기열을 통째로 다시 써서, 보내는 사이에 새로 쌓인 기록이 사라졌다.
+export const removePendingVideoWatch = (item) => {
+  const same = x => item?.sessionId ? x?.sessionId === item.sessionId : JSON.stringify(x) === JSON.stringify(item);
+  setPendingVideoWatch(getPendingVideoWatch().filter(x => !same(x)));
+};
+// [244차수] 다시 보내도 소용없는 기록 — 서버가 "명단에 없는 학생"이라고 답했고, 본 지 7일이 지났다.
+//   전에는 학생이 명단에서 빠져도 기록이 폰·컴퓨터에 남아, 화면을 켤 때마다 끝없이 다시 보냈다. 7일은 실수로 지운 학생을 되살릴 때를 위한 여유다.
+const VIDEO_WATCH_GONE_KEEP_MS = 7 * 86400000;
+export const isHopelessVideoWatch = (item, error, now = Date.now()) => {
+  if (error?.status !== 404 || !String(error?.message || "").includes("학생 정보를 찾을 수 없습니다")) return false;
+  const at = Date.parse(item?.timestamp || "");
+  return !Number.isFinite(at) || now - at > VIDEO_WATCH_GONE_KEEP_MS;
+};
 export const postVideoWatchToWorker = async (payload) => {
   // [마스터] 원장 검수 기록이 학생 시청 통계에 섞이면 안 되므로 전송하지 않는다.
   // 호출부가 실패로 보고 대기열에 넣지 않도록 성공 형태로 반환한다.
@@ -148,7 +161,7 @@ export const postVideoWatchToWorker = async (payload) => {
     body: JSON.stringify({ ...payload, t: getSelfAccessToken() }),
   }, 15000, "video-watch");
   if (!resp.ok) {
-    throw new Error(text || `video-watch 저장 실패: ${resp.status}`);
+    throw Object.assign(new Error(text || `video-watch 저장 실패: ${resp.status}`), { status: resp.status });
   }
   try { return JSON.parse(text); } catch (e) { return { success: true }; }
 };

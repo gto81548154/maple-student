@@ -136,11 +136,12 @@ export const postVocabTestResult = async (payload, { queueOnFail = true } = {}) 
 export const flushPendingVocabTests = async () => {
   const pending = getPendingVocabTests();
   if (!pending.length || !VOCAB_TEST_RESULT_API_URL) return 0;
-  const failed = [];
+  let sent = 0;
   for (const item of pending) {
-    const ok = await postVocabTestResult({ ...item, _retry: true }, { queueOnFail: false });
-    if (!ok) failed.push(item);
+    if (!await postVocabTestResult({ ...item, _retry: true }, { queueOnFail: false })) continue;
+    // [244차수] 보낸 것 하나만 뺀다. 전에는 끝에 대기열을 통째로 다시 써서, 보내는 사이에 새로 쌓인 시험 결과가 사라졌다.
+    setPendingVocabTests(getPendingVocabTests().filter(x => item.attemptId ? x?.attemptId !== item.attemptId : JSON.stringify(x) !== JSON.stringify(item)));
+    sent += 1;
   }
-  setPendingVocabTests(failed.slice(-100));
-  return pending.length - failed.length;
+  return sent;
 };
