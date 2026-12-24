@@ -128,6 +128,20 @@ export function endTablet() {
   }
 }
 
+// [241차수] 학생이 「사용 종료」를 누르면 아직 안 보낸 마더텅 답만 먼저 보낸다. 화면은 바로 가리고 길어도 3초면 끝낸다.
+const leaving = new Set();
+export function beforeTabletEnd(fn) { leaving.add(fn); return () => { leaving.delete(fn); }; }
+export async function finishTablet() {
+  if (leaving.size && !stopped) {
+    document.documentElement.style.visibility = "hidden";
+    await Promise.race([
+      Promise.all([...leaving].map(async fn => fn())).catch(() => {}),
+      new Promise(done => setTimeout(done, 3000))
+    ]);
+  }
+  endTablet();
+}
+
 // 단어장도 같은 메모리만 사용한다. iframe 주소에는 이름·학생 번호·임시 키를 싣지 않는다.
 export function tabletVocaSrc(q) {
   window.mapleTabletVoca = win => {

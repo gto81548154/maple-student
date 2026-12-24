@@ -136,3 +136,23 @@
 @media(max-width:345px){.ms-exams{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ms-shortcuts{display:flex;gap:3px}
 @media(max-width:400px){.ms-shortcuts .ms-link{font-size:13px;padding:0 3px}}
+/* [241차수] 쓰던 답 이어 쓰기 */
+.ms-rounds button.is-done{background:#ecfbf5;border-color:#a3dfc7;color:#007653}
+.ms-rounds button.is-done small{color:#007653}
+.ms-rounds button.is-draft{background:#f3edff;border-color:#cbb6f5;color:#5b2fb0}
+.ms-rounds button.is-draft small,.ms-books .ms-homework small .ms-going{color:#5b2fb0;font-size:12px}
+.ms-books .ms-homework small .ms-going{font-size:13px}
+.ms-pick{margin:24px 0 12px}
+.ms-books .ms-pick h3{margin:0}
+.ms-pick small{font-size:13px}
+.ms-lost{font-size:14px;color:#ba332d;word-break:keep-all;margin:0 0 10px}
+.ms-lost .ms-link{padding:0}
+.ms-restored{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 10px;background:#f3edff;border:1px solid #cbb6f5;border-radius:14px;padding:8px 14px;margin:6px 0 12px;color:#472487;font-size:14px;word-break:keep-all}
+.ms-restored p{margin:4px 0;flex:1 1 180px}
+.ms-restored p b{display:block;font-size:15px}
+.ms-books .ms-wipe{color:#5b2fb0;font-size:14px;text-decoration:underline;padding:0}
+.ms-panel>.ms-wipe{margin:10px auto 0}
+.ms-restored .ms-actions{flex:1 0 100%;margin:6px 0 4px}
+.ms-books .ms-erase{background:#5b2fb0;border-color:#5b2fb0;color:white}
+.ms-saved{font-size:13px;font-weight:650;color:#007653;text-align:center;margin:8px 0 2px;word-break:keep-all}
+.ms-saved.is-lost{color:#ba332d}

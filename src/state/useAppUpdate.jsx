@@ -29,7 +29,7 @@ export function useAppUpdate(D) {
     if (flushingRef.current || videoSaveInFlightRef.current) return "학습 기록을 저장하고 있어요. 잠시 후 다시 시도해 주세요.";
     if (sheetDrafts.current.drafts.size) {
       let saved = false;
-      try { saved = draftsSaved(sheetDrafts.current.drafts, window.sessionStorage); } catch {}
+      try { saved = draftsSaved(sheetDrafts.current.drafts, window.localStorage); } catch {}
       if (!saved) return "저장되지 않은 마더텅 답안이 있어요. 제출 후 업데이트해 주세요.";
     }
     if (navigator.onLine === false) return "인터넷에 연결한 뒤 업데이트해 주세요.";

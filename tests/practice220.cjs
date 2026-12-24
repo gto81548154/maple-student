@@ -28,7 +28,7 @@ async function main(){
         config:'export const WORKER_ORIGIN=location.origin, VIDEO_WATCH_API_KEY="", VIDEO_WATCH_API_URL=location.origin+"/video-watch";',
         auth:'export const IS_STAFF_VIEW=location.search.includes("staff");',
         bundle:'export const getSelfAccessToken=()=>"virtual";',
-        tablet:'export const isTablet=()=>false,setTabletExam=(name,on)=>window.examEvents.push(on);'
+        tablet:'export const isTablet=()=>false,beforeTabletEnd=()=>()=>{},setTabletExam=(name,on)=>window.examEvents.push(on);'
       };
       b.onResolve({filter:/core\/(config|auth|bundle|tablet)\.jsx?$/},args=>({path:args.path.split("/").pop().split(".")[0],namespace:"mock"}));
       b.onLoad({filter:/.*/,namespace:"mock"},args=>({contents:stub[args.path]}));
@@ -54,6 +54,7 @@ async function main(){
             if(hold)await new Promise(done=>release=done);
             return route.fulfill({status:offline?503:200,json:{success:!offline}});
           }
+          if(url.pathname==="/mother/state"){posts.pop();return route.fulfill({status:404,json:{success:false}});}
           if(url.pathname==="/mother/grade")return route.fulfill({json:{success:true,result:{score:18,total:21,wrong:[2]}}});
           if(url.pathname==="/mother/review"){
             if(bad)return route.fulfill({status:503,json:{success:false}});

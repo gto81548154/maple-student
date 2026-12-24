@@ -14,10 +14,12 @@ export function safeStudentHome({ personal, tab, loading, error, offlineNotice, 
 }
 
 // 마더텅은 화면을 나가도 메모리에 답이 남는다. 저장 실패 시 유일한 사본을 잃지 않도록 한다.
+// [241차수] 답은 폰에 적어 둔다. 같은 폰의 다른 창에서 더 쓴 것이 적혀 있으면 그것이 최신이다.
 export function draftsSaved(drafts, storage) {
   try {
     for (const [key, draft] of drafts) {
-      if (storage.getItem(key) !== JSON.stringify(draft)) return false;
+      const saved = storage.getItem(key);
+      if (saved !== JSON.stringify(draft) && !(JSON.parse(saved)?.t > draft.t)) return false;
     }
     return true;
   } catch { return false; }
