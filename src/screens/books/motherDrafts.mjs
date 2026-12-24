@@ -71,12 +71,14 @@ export function readState(data,{rounds,count:total}){
   for(const v of data.attempts){
     const slot=place(v),len=slot&&total-slot.first+1;
     if(!slot||!row(v.answers,len)||!Number.isFinite(Date.parse(v.at))||!validGrade(v,slot.first,len))continue;
-    attempts.push({...slot,at:v.at,score:v.score,total:v.total,wrong:v.wrong,answers:Array.from(v.answers,Number)});
+    attempts.push({...slot,homeworkDay:/^\d{4}-\d\d-\d\d$/.test(v.homeworkDay)?v.homeworkDay:null,at:v.at,score:v.score,total:v.total,wrong:v.wrong,answers:Array.from(v.answers,Number)});
   }
   return {drafts,attempts};
 }
 
 const same=(a,b)=>a.round===b.round&&a.first===b.first&&(a.homeworkId??null)===(b.homeworkId??null);
+
+export const TRIES=2;   // 한 회차 응시 횟수(원장 결정 12-24). 숙제는 그 숙제 안에서 센다.
 
 // 화면과 따로 도는 저장소. memory = 앱이 켜져 있는 동안의 사본, storage = 개인 폰의 저장 자리(공용 태블릿은 null).
 // post(주소, 보낼 것, 창을 닫는 중인지) → {status, data}. 없으면 서버에 묻지도 보내지도 않는다.
@@ -132,6 +134,7 @@ export function draftStore({studentId,book,memory,storage=null,old=null,post=nul
     return [...keys].map(slotOf).filter(Boolean);
   }
   const tries=slot=>box.attempts.filter(a=>same(a,slot));
+  const fresh=slot=>({...restoreDraft(null,len(slot)),rev:0,base:"",n:box.phase==="ready"?tries(slot).length:null});
 
   const common=()=>({bookId,code});
   const wire=slot=>({...common(),round:slot.round,first:slot.first,homeworkId:slot.homeworkId??null});
@@ -234,7 +237,7 @@ export function draftStore({studentId,book,memory,storage=null,old=null,post=nul
     // 불러온 일을 한 번만 알려 준다.
     note:slot=>{const key=keyOf(slot),v=notes.get(key);notes.delete(key);return v;},
     mark(slot,i,value){
-      const d=get(slot)||{...restoreDraft(null,len(slot)),rev:0,base:"",n:box.phase==="ready"?tries(slot).length:null};
+      const d=get(slot)||fresh(slot);
       put(slot,{...markAnswer(d,i,value),t:now()});
       changed();
     },
@@ -247,17 +250,23 @@ export function draftStore({studentId,book,memory,storage=null,old=null,post=nul
     },
     // 제출 직전에 보내던 것이 있으면 먼저 끝낸다. 늦게 도착한 저장이 낸 답안을 되살리지 않게 한다.
     settle:(slot,limit=4000)=>Promise.race([running.get(keyOf(slot))||Promise.resolve(),new Promise(r=>setTimeout(r,limit))]),
-    finish(slot,result){
+    // 듣기 포함으로 쓰던 답에서 18번부터를 독해만 답안지로 옮긴다. 새 답안지라 seed도 새로 만든다.
+    toReading(slot){
+      const d=get(slot),to={...slot,first:18};
+      put(to,{...fresh(to),answers:d.answers.slice(17),t:now()});
+      put(slot,{...d,answers:d.answers.map(()=>0),t:now()});
+      changed();save(slot);save(to);
+    },
+    finish(slot,result,homeworkDay=null){
       const d=get(slot);
       if(!d)return;
       finished++;
       // 폰 시계가 늦어도 방금 낸 것이 맨 뒤에 오게 한다.
       const at=Math.max(now(),...box.attempts.map(a=>Date.parse(a.at)+1));
-      box.attempts=[...box.attempts,{...slot,homeworkId:slot.homeworkId??null,at:new Date(at).toISOString(),
+      box.attempts=[...box.attempts,{...slot,homeworkId:slot.homeworkId??null,homeworkDay,at:new Date(at).toISOString(),
         score:result.score,total:result.total,wrong:result.wrong,answers:d.answers}];
       put(slot,null);
-      changed();
-      if(post&&box.phase!=="off"&&d.rev)drop(slot);
+      changed();   // 서버의 쓰던 답은 제출할 때 서버가 지운다.
     },
   };
 }

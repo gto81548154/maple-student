@@ -1,4 +1,4 @@
-// 가상 자료만 사용. esbuild로 실제 화면을 묶고 모든 요청을 브라우저 안에서 처리한다.
+// 가상 자료만 사용. 마더텅 OMR은 mother-omr.cjs가 맡는다. esbuild로 실제 화면을 묶고 모든 요청을 브라우저 안에서 처리한다.
 const {chromium}=require("playwright-core"),build=require("esbuild").build;
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const origin="https://virtual.invalid";
@@ -6,18 +6,13 @@ const app=`
 import React from "react";
 import {createRoot} from "react-dom/client";
 import {VocabWrongTab} from "./src/screens/vocab/VocabWrongTab.jsx";
-import {MotherSheet} from "./src/screens/books/MotherSheet.jsx";
-import "./src/screens/books/books.css";
 const opt=new URLSearchParams(location.search);
-const mini=opt.has("mini");
-const book={bookId:"bk",name:"마더텅 연습 교재",omr:mini?{code:"b3",rounds:24,count:8}:{code:"r1",rounds:12,count:45}};
 const words=Object.fromEntries(Array.from({length:Number(opt.get("n")||10)},(_,i)=>{
   const word="word"+String(i).padStart(2,"0");return [word,{word,wordKey:word,correctAnswers:["사과"]}];
 }));
 window.progress=[];
 window.examEvents=[];
-createRoot(document.getElementById("app")).render(opt.has("book")?
-  <MotherSheet book={book} studentId="virtual" onBack={()=>{}} busyRef={{current:false}} drafts={new Map()}/>:
+createRoot(document.getElementById("app")).render(
   <VocabWrongTab studentId="virtual" vocabWrongWords={{"2026-12":{words}}} onProgress={v=>progress.push(v)}/>);
 `;
 async function main(){
@@ -38,7 +33,7 @@ async function main(){
     const page=await browser.newPage({viewport:{width:360,height:810},locale:"ko-KR",serviceWorkers:"block"});
     page.setDefaultTimeout(3500);
     const posts=[],errors=[],leaks=[];
-    let offline=false,bad=false,hold=false,release,lag=false,resolveReview;
+    let offline=false,hold=false,release;
     page.on("pageerror",e=>errors.push(e.message));
     await page.route("**/*",async route=>{
       const req=route.request(),url=new URL(req.url());
@@ -46,24 +41,13 @@ async function main(){
         if(url.pathname==="/")return route.fulfill({contentType:"text/html",body:'<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/app.css"><style>body{font-family:Malgun Gothic,sans-serif;padding:10px;background:#f5f6fa}</style><div id="app"></div><script src="/app.js"></script></html>'});
         if(url.pathname.startsWith("/app.")){
           const ext=url.pathname.split(".").pop();
-          return route.fulfill({contentType:ext==="js"?"text/javascript":"text/css",body:bundle.outputFiles.find(f=>f.path.endsWith("."+ext)).text});
+          return route.fulfill({contentType:ext==="js"?"text/javascript":"text/css",body:bundle.outputFiles.find(f=>f.path.endsWith("."+ext))?.text||""});
         }
         if(req.method()==="POST"){
           const body=req.postDataJSON();posts.push({path:url.pathname,body});
           if(url.pathname==="/vocab-test-result"){
             if(hold)await new Promise(done=>release=done);
             return route.fulfill({status:offline?503:200,json:{success:!offline}});
-          }
-          if(url.pathname==="/mother/state"){posts.pop();return route.fulfill({status:404,json:{success:false}});}
-          if(url.pathname==="/mother/grade")return route.fulfill({json:{success:true,result:{score:18,total:21,wrong:[2]}}});
-          if(url.pathname==="/mother/review"){
-            if(bad)return route.fulfill({status:503,json:{success:false}});
-            if(lag)await new Promise(done=>resolveReview=done);
-            const rounds=body.code==="b3"?[{round:1,total:21,score:18,wrong:[2],repeated:[]}]:body.first===18?[]:[
-              {round:1,total:100,score:96,wrong:[31,32],repeated:[]},
-              {round:2,total:100,score:98,wrong:[31],repeated:[[30,2]]},
-              {round:3,total:100,score:98,wrong:[31],repeated:[[31,2]]}];
-            return route.fulfill({json:{success:true,rounds}});
           }
         }
       }
@@ -104,33 +88,9 @@ async function main(){
     console.log("PASS retest, narrowed practice, exit and original restored, offline queue unchanged, perfect score");
     await goto("n=1&staff");await click("TEST 시작");await answer(false);await has("저장되지 않습니다");
     await click("틀린 1개만 연습");await answer(true);assert.equal(posts.length,3);
-    await goto("book&staff");await has("풀어 온 범위");assert.equal(await button(/내 점수/).count(),0);
-    console.log("PASS staff neither submits nor reads history");
-    await goto("book");await has("풀어 온 범위");assert.equal(posts.length,3);
-    bad=true;await click(/내 점수와/);await has("불러오지");bad=false;await click("다시 불러오기");
-    await has("3회 31번부터");await has("최근 정답");await has("12문제 중");await fits();
-    await page.getByText("복습 순서 모두 보기",{exact:false}).click();await fits();
-    await click(/독해만/);await has("아직 제출한 기록");assert.equal(await page.getByText(/31번부터/).count(),0);
-    assert.equal(posts.at(-1).body.first,18);assert.equal(posts.filter(x=>x.path==="/mother/grade").length,0);
-    lag=true;
-    const started=page.waitForRequest(r=>r.url().endsWith("/mother/review"));
-    await click(/듣기 포함/);await started;
-    await has("내 복습 기록을 확인");lag=false;
-    await click(/독해만/);await has("아직 제출한 기록");
-    const finished=page.waitForResponse(r=>r.url().endsWith("/mother/review"));
-    resolveReview();await finished;
-    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-    assert.equal(await page.getByText(/31번부터/).count(),0);
-    await has("아직 제출한 기록");
-    console.log("PASS late result discarded after changing scope, practice never marks tablet exam");
-    console.log("PASS review, error and retry, reading scope switch, empty history without submission");
-    await goto("book&mini");await click("1회");
-    for(let i=1;i<=8;i++)await click(i+"번 답 2");
-    await click("답안 확인");await click("제출하고 채점하기");await has("제출 완료");
-    await click(/내 점수와/);await has("1회 2번부터");await fits();
-    assert.equal(posts.filter(x=>x.path==="/mother/grade").length,1);
+    console.log("PASS staff does not submit");
     assert.deepEqual(leaks,[]);assert.deepEqual(errors,[]);
-    console.log("PASS mini OMR submission and review, one grade, no outside requests or browser errors");
+    console.log("PASS no outside requests or browser errors");
   }finally{await browser.close();}
 }
 main().catch(e=>{console.error(e.message,e.stack.split("\n").filter(s=>s.includes("practice220")).join("\n"));process.exitCode=1;});

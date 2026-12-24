@@ -29,7 +29,7 @@
 .ms-rounds button,.ms-review button{min-height:55px;padding:5px 0}
 .ms-review{margin-bottom:14px;grid-template-columns:repeat(5,minmax(0,1fr));font-size:13px}
 .ms-review b{font-size:17px;color:#175bd6}
-.ms-review .missing b,.ms-books [role=alert]{font-size:13px;color:#ba3e0a}
+.ms-books [role=alert]{font-size:14px;color:#ba332d}
 .ms-books progress{appearance:none;display:block;height:7px;width:100%;border:none;border-radius:6px;overflow:hidden;accent-color:#00875e}
 .ms-books progress::-webkit-progress-bar{background:#dee7f2}
 .ms-books progress::-webkit-progress-value{background:#00875e}
@@ -156,3 +156,31 @@
 .ms-books .ms-erase{background:#5b2fb0;border-color:#5b2fb0;color:white}
 .ms-saved{font-size:13px;font-weight:650;color:#007653;text-align:center;margin:8px 0 2px;word-break:keep-all}
 .ms-saved.is-lost{color:#ba332d}
+
+/* [242차수] 안 씀 · 결과표 · 다시 응시 */
+.ms-books .ms-review .missing{background:#ece5ff;border:1px dashed #8f6fdc;color:#5a30bf}
+.ms-review .missing b{font-size:14px;line-height:1.7;color:#5a30bf}
+.ms-answer .ms-panel p{word-break:keep-all}
+.ms-count{font-size:14px;font-weight:700;margin:0 0 10px}
+.ms-count b{color:#5a30bf;margin-left:8px}
+.ms-books .ms-second{width:100%;margin-top:8px}
+.ms-mine{margin:10px 0 4px}
+.ms-mine>div{border:1px solid #dbe3ed;border-radius:12px;min-height:55px;padding:6px 0;text-align:center;font-weight:700}
+.ms-mine b{color:#213752}
+.ms-mine .wrong{border-color:#e39c97;color:#ba332d}
+.ms-mine .wrong b{color:#ba332d}
+.ms-books .ms-soft{color:#1754b9;background:#f4f8ff}
+.ms-books .ms-result>button{width:100%;margin-top:8px}
+.ms-note{font-size:14px;color:#50647c;margin:8px 0;word-break:keep-all}
+.ms-tries{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.ms-books .ms-tries button{text-align:left;padding:10px 12px;display:block}
+.ms-tries small{display:block;font-size:13px}
+.ms-tries strong{display:block;font-size:24px;letter-spacing:-.04em;line-height:1.35}
+.ms-books .ms-tries button[aria-current]{border:2px solid #175bd6;background:#f4f8ff;padding:9px 11px}
+.ms-sets{margin:10px 0 0}
+.ms-ask{border:0;border-radius:20px;padding:0;width:min(360px,calc(100% - 40px));box-shadow:0 12px 40px #0b1a3440;color:#192c49}
+.ms-ask::backdrop{background:#0b1a3480}
+.ms-ask>div{padding:22px 20px 18px;text-align:center;word-break:keep-all}
+.ms-books .ms-ask h3{font-size:19px;margin:0 0 8px}
+.ms-ask p{font-size:15px;line-height:1.6;color:#50647c;margin:0 0 16px}
+.ms-books .ms-ask button{width:100%;margin-top:8px}

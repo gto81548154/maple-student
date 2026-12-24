@@ -1,8 +1,18 @@
 import {lazy,Suspense,useEffect,useState} from "react";
 import {request} from "../notebook/journal.mjs";
 
-const Notebook=lazy(()=>import("../notebook/Notebook.jsx"));
+export const Notebook=lazy(()=>import("../notebook/Notebook.jsx"));
 const number=n=>String(n).padStart(2,"0");
+const examDate=exam=>{
+  const [year,month,grade]=exam.split("-");
+  return year+"년 "+(grade==="g3"&&month==="11"?"수능":Number(month)+"월");
+};
+// 41번과 42번은 한 지문이라 자료도 하나다.
+export const examQuestion=num=>(num===41?"41~42":num)+"번";
+export const examLesson=(shelf,{round,exam},num,kind)=>({
+  id:[shelf,round,num,kind].join("-"),fromShelf:true,
+  title:round+"회 "+examQuestion(num)+" "+(kind==="note"?"본문노트":"TEST")+" · "+examDate(exam)
+});
 
 export function ReadingContents({book,auth,onBooks}){
   const shelf="shelf-"+(book.exam?book.omr.code:book.notebookShelf);
@@ -30,21 +40,17 @@ export function ReadingContents({book,auth,onBooks}){
 function ExamRows({rows,shelf,open}){
   const [round,choose]=useState(null);
   const paper=rows.find(row=>row.round===round);
-  const date=exam=>{
-    const [year,month,grade]=exam.split("-");
-    return year+"년 "+(grade==="g3"&&month==="11"?"수능":Number(month)+"월");
-  };
   const select=n=>{choose(n);window.scrollTo(0,0);};
   if(!paper)return <>
     <div className="ms-line"><h3>본문노트 + TEST</h3><small>회차 선택</small></div>
     <div className="ms-exams">
       {rows.map(row=><button type="button" key={row.round} onClick={()=>select(row.round)}>
-        {row.round}회<small>{date(row.exam)}</small>
+        {row.round}회<small>{examDate(row.exam)}</small>
       </button>)}
     </div>
     <p className="ms-exam-info">본문노트가 있는 회차만 표시됩니다.</p>
   </>;
-  const heading=round+"회 · "+date(paper.exam);
+  const heading=round+"회 · "+examDate(paper.exam);
   return <>
     <div className="ms-line">
       <h3>{heading}</h3>
@@ -52,15 +58,13 @@ function ExamRows({rows,shelf,open}){
     </div>
     <div className="ms-exam-list">
       {paper.numbers.map(num=>{
-        const question=(num===41?"41~42":num)+"번";
+        const question=examQuestion(num);
         return <div className="ms-kinds" key={num}>
           <b>{question}</b>
           {["note","test"].map(kind=>{
             const label=kind==="note"?"본문노트":"TEST";
             return <button key={kind} type="button" className={kind==="note"?"ms-main":""}
-              aria-label={question+" "+label} onClick={()=>open({
-                id:[shelf,round,num,kind].join("-"),title:round+"회 "+question+" "+label+" · "+date(paper.exam),fromShelf:true
-              })}>{label}</button>;
+              aria-label={question+" "+label} onClick={()=>open(examLesson(shelf,paper,num,kind))}>{label}</button>;
           })}
         </div>;
       })}

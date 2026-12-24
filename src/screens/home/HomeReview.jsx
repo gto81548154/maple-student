@@ -58,8 +58,8 @@ export function HomeMother({ studentId, books }) {
           onClick={()=>setReading(mode)}>{mode?"독해만 18~45번":"듣기 포함 1~45번"}</button>)}
       </div>}
       <p>풀었던 범위를 선택한 뒤, 추천 번호를 교재에서 다시 풀어 보세요.</p>
-      <ReviewBody key={key+":"+first} studentId={studentId} bookId={String(book.bookId)}
-        code={book.omr.code} first={first} last={book.omr.count}/>
+      <ReviewBody key={key} studentId={studentId} bookId={String(book.bookId)}
+        code={book.omr.code} first={first} last={book.omr.count} rounds={book.omr.rounds}/>
     </>}
   </>;
 }

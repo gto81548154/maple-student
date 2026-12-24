@@ -104,7 +104,7 @@ async function submit(server,store,sl){
   await store.settle(sl);
   const d=store.get(sl);
   const r=await server.handle("/mother/grade",{studentId:"virtual",bookId:"77",code:"r2",round:sl.round,readingOnly:sl.first===18,
-    answers:d.answers,id:await submissionId(d),homeworkId:sl.homeworkId});
+    form:2,answers:d.answers,id:await submissionId(d),homeworkId:sl.homeworkId});
   store.finish(sl,r.data.result);await new Promise(r=>setTimeout(r,5));
 }
 test("인터넷이 끊겨도 쓰는 것을 막지 않고, 이어지면 밀린 것을 보낸다",async()=>{
@@ -158,7 +158,7 @@ test("목록을 읽는 사이에 제출하면 낸 답안이 되살아나지 않�
   const server=fakeMother({clock:now}),a=device(server);
   await a.store.load(true);write(a.store,slot(),1,45);await a.store.save(slot());
   const go=a.hold(),load=a.store.load(true);
-  const d=a.store.get(slot()),r=await server.handle("/mother/grade",{studentId:"virtual",bookId:"77",code:"r2",round:1,readingOnly:false,answers:d.answers,id:await submissionId(d)});
+  const d=a.store.get(slot()),r=await server.handle("/mother/grade",{studentId:"virtual",bookId:"77",code:"r2",round:1,readingOnly:false,form:2,answers:d.answers,id:await submissionId(d)});
   a.store.finish(slot(),r.data.result);go();await load;
   assert.equal(a.store.get(slot()),null);assert.equal(a.store.tries(slot()).length,1);assert.equal(a.store.box.phase,"ready");
 });
@@ -166,22 +166,50 @@ test("제출은 됐는데 답장을 못 받은 답안은 다시 열면 이미 �
   const server=fakeMother({clock:now}),a=device(server);
   await a.store.load(true);write(a.store,slot(),1,45);await a.store.save(slot());
   const d=a.store.get(slot());
-  await server.handle("/mother/grade",{studentId:"virtual",bookId:"77",code:"r2",round:1,readingOnly:false,answers:d.answers,id:await submissionId(d)});
+  await server.handle("/mother/grade",{studentId:"virtual",bookId:"77",code:"r2",round:1,readingOnly:false,form:2,answers:d.answers,id:await submissionId(d)});
   await a.boot().load(true);
   assert.equal(a.store.get(slot()),null);assert.equal(a.store.note(slot()),"sent");assert.equal(a.store.tries(slot()).length,1);
 });
-test("낸 답안을 지우는 요청이 늦어도 새로 쓰기 시작한 답은 안 지워진다",async()=>{
-  const server=fakeMother({clock:now}),real=server.handle.bind(server),a=device(server);
+test("낸 답안의 찌꺼기가 서버에 남아 있으면 지우고, 그 요청이 늦어도 새로 쓰기 시작한 답은 안 지워진다",async()=>{
+  const {fakeMother:fake}=await import("./mother-server.mjs");
+  const server=fake({clock:now}),real=server.handle,a=device(server);
   await a.store.load(true);write(a.store,slot(),1,45);await a.store.save(slot());
+  const d=a.store.get(slot()),[[key,cell]]=server.drafts;
+  await server.handle("/mother/grade",{studentId:"virtual",bookId:"77",code:"r2",round:1,readingOnly:false,form:2,answers:d.answers,id:await submissionId(d)});
+  server.drafts.set(key,{...cell,answers:"1"+cell.answers.slice(1),rev:now()+1000,at:new Date(now()+1000).toISOString()});
   let go;const late=new Promise(r=>go=r);
   server.handle=async(path,body)=>{if(body.op==="clear")await late;return real(path,body);};
-  const d=a.store.get(slot()),r=await server.handle("/mother/grade",{studentId:"virtual",bookId:"77",code:"r2",round:1,readingOnly:false,answers:d.answers,id:await submissionId(d)});
-  a.store.finish(slot(),r.data.result);
+  await a.boot().load(true);
+  assert.equal(a.store.get(slot()),null);
   write(a.store,slot(),1,6,2);const saving=a.store.save(slot());
   await new Promise(r=>setTimeout(r,5));go();await saving;
   assert.notEqual(a.store.get(slot()).seed,d.seed);
-  assert.equal(count(a.store.get(slot())),6);assert.equal([...server.drafts.values()][0].answers.replace(/0/g,""),"222222");
+  assert.equal([...server.drafts.values()][0].answers.replace(/0/g,""),"222222");
   await a.boot().load(true);assert.equal(count(a.store.get(slot())),6);
+});
+test("한 회차 두 번까지, 빈칸은 틀린 것으로 채점하고 안 쓴 것으로 남는다",async()=>{
+  const server=fakeMother({clock:now}),a=device(server),home="0f0f0f0f-1111-4222-8333-444444444444";
+  await a.store.load(true);
+  write(a.store,slot(),1,43);await submit(server,a.store,slot());
+  const [one]=a.store.tries(slot());assert.deepEqual(one.wrong,[44,45]);assert.deepEqual(one.answers.slice(-2),[0,0]);
+  write(a.store,slot(),1,45);await submit(server,a.store,slot());
+  assert.equal(a.store.tries(slot()).length,2);
+  write(a.store,slot(),1,44);const d=a.store.get(slot());
+  const third=await server.handle("/mother/grade",{studentId:"virtual",bookId:"77",code:"r2",round:1,readingOnly:false,form:2,answers:d.answers,id:await submissionId(d)});
+  assert.equal(third.status,409);
+  write(a.store,slot(1,1,home),1,45);await submit(server,a.store,slot(1,1,home));
+  await a.boot().load(true);
+  assert.equal(a.store.tries(slot()).length,2);assert.equal(a.store.tries(slot(1,1,home)).length,1);
+  assert.deepEqual(a.store.tries(slot())[0].answers.slice(-2),[0,0]);
+});
+test("듣기 포함으로 쓰던 답을 독해만으로 옮기면 18번부터만 새 답안지에 남는다",async()=>{
+  const server=fakeMother({clock:now}),a=device(server);
+  await a.store.load(true);write(a.store,slot(),18,45,4);await a.store.save(slot());
+  const {seed}=a.store.get(slot());
+  a.store.toReading(slot());await a.store.flush();
+  assert.equal(a.store.get(slot()),null);assert.equal(text(a.store,slot(1,18)),"4".repeat(28));
+  assert.notEqual(a.store.get(slot(1,18)).seed,seed);assert.equal(server.drafts.size,1);
+  await a.boot().load(true);assert.equal(count(a.store.get(slot(1,18))),28);assert.equal(a.store.get(slot()),null);
 });
 test("숙제와 연습, 듣기 포함과 독해만, 다른 학생과 다른 교재는 섞이지 않는다",async()=>{
   const server=fakeMother({clock:now}),home="0f0f0f0f-1111-4222-8333-444444444444",a=device(server);

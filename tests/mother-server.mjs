@@ -37,10 +37,17 @@ export function fakeMother({count=45,rounds=12,clock=()=>Date.now()}={}){
         const wrong=body.answers.flatMap((v,i)=>v===3?[]:[i+first]);
         const total=count===45?(first===18?63:100):count===8?21:29,extra=total-2*body.answers.length;
         const score=total-2*wrong.length-Math.min(wrong.length,extra);
+        const blanks=body.form===2;
+        if(!body.answers.every(v=>v>=(blanks?0:1)))return {status:400,data:{success:false,error:"모든 문항에 답을 표시해 주세요."}};
+        if(!body.answers.some(Boolean))return {status:400,data:{success:false,error:"답을 하나 이상 골라 주세요."}};
+        const tries=()=>attempts.filter(a=>a.key===key);
+        if(!old&&blanks&&tries().length>=2)return {status:409,data:{success:false,error:"이 회차는 두 번까지 응시할 수 있어요."}};
         const row=old||{key,id:body.id,round:body.round,first,homeworkId:body.homeworkId??null,homeworkDay:body.homeworkDay??null,
           at:iso(),score,total,wrong,answers:body.answers.join("")};
         if(!old)attempts.push(row);
-        return {status:200,data:{success:true,result:{score:row.score,total,wrong:row.wrong,homeworkId:row.homeworkId}}};
+        if(blanks)drafts.delete(key);
+        return {status:200,data:{success:true,result:{score:row.score,total,wrong:row.wrong,homeworkId:row.homeworkId,
+          ...(blanks&&{attempt:tries().indexOf(row)+1})}}};
       }
       return {status:404,data:{success:false}};
     }};

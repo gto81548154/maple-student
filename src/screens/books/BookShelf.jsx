@@ -55,7 +55,7 @@ export function BookShelf({C,busyRef,drafts}){
   const menu=()=>switchMode("");
   if(selected?.omr&&(!selected.exam||mode==="omr"))return <MotherSheet key={JSON.stringify([C.studentId,selected.key,selected.omr.code])} studentId={C.studentId}
     tasks={C.motherTasks} lookupFailed={C.motherLookupFailed} onSaved={C.onMotherSaved}
-    book={selected} drafts={drafts} busyRef={busyRef} onBack={back} onMenu={selected.exam?menu:null}/>;
+    book={selected} drafts={drafts} busyRef={busyRef} auth={selected.exam?C.notebookAuth:null} onBack={back} onMenu={selected.exam?menu:null}/>;
   if(selected?.choice&&!mode)return <section className="ms-books">
     <button className="ms-link" onClick={back}>‹ 내 교재</button>
     <div className="ms-panel ms-choice">

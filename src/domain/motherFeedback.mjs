@@ -14,7 +14,12 @@ export function englishBand(score) {
   if (!Number.isInteger(score) || score<0 || score>100) return null;
   return Math.max(1,Math.min(9,10-Math.floor(score/10)));
 }
-export function motherFeedback({code,round,first,score,total,wrong,count}) {
+// 안 쓴 답은 0으로 남는다. 채점은 틀린 것과 같고 화면에서만 나눠 보여 준다.
+export function blankNumbers({answers,blank,first}) {
+  if(Array.isArray(blank))return blank;
+  return Array.isArray(answers) ? answers.flatMap((v,i)=>v===0?[first+i]:[]) : [];
+}
+export function motherFeedback({code,round,first,score,total,wrong,count,answers,blank}) {
   const items = Object.hasOwn(stats,code) && Number.isInteger(round) ? stats[code][round-1] : null;
   const last = first+count-1;
   const valid = items?.length===last;
@@ -23,10 +28,14 @@ export function motherFeedback({code,round,first,score,total,wrong,count}) {
   const completeScore = Number.isInteger(score) && score>=0 && score<=total;
   const projected = reading && completeScore ? score+37 : null;
   const band = projected!==null ? englishBand(projected) : full ? englishBand(score) : null;
+  const empty = new Set(blankNumbers({answers,blank,first}));
   const mistakes = wrong.map(number=>{
     const [original,rate] = valid && number>=first ? items[number-1] || [] : [];
-    return {number,type:questionType(original),rate:typeof rate==="number" ? rate.toFixed(1)+"%" :
+    return {number,...(empty.has(number)&&{blank:true}),type:questionType(original),rate:typeof rate==="number" ? rate.toFixed(1)+"%" :
       rate==="out" ? "TOP15 밖" : "자료 없음"};
   });
-  return {band,projected,mistakes,correct:count-wrong.length};
+  const blanks = mistakes.filter(m=>m.blank).length;
+  // 듣기를 안 한 학생은 듣기 37점을 만점으로 더해 100점 기준으로 보여 준다(원장 결정 12-24). 저장한 점수는 바꾸지 않는다.
+  return {band,projected,noListening:projected!==null,shown:projected??score,outOf:projected!==null?100:total,
+    mistakes,blanks,correct:count-wrong.length};
 }
