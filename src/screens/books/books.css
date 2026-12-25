@@ -178,7 +178,7 @@
 .ms-tries strong{display:block;font-size:24px;letter-spacing:-.04em;line-height:1.35}
 .ms-books .ms-tries button[aria-current]{border:2px solid #175bd6;background:#f4f8ff;padding:9px 11px}
 .ms-sets{margin:10px 0 0}
-.ms-ask{border:0;border-radius:20px;padding:0;width:min(360px,calc(100% - 40px));box-shadow:0 12px 40px #0b1a3440;color:#192c49}
+.ms-ask{margin:auto;border:0;border-radius:20px;padding:0;width:min(360px,calc(100% - 40px));box-shadow:0 12px 40px #0b1a3440;color:#192c49}
 .ms-ask::backdrop{background:#0b1a3480}
 .ms-ask>div{padding:22px 20px 18px;text-align:center;word-break:keep-all}
 .ms-books .ms-ask h3{font-size:19px;margin:0 0 8px}
