@@ -1,16 +1,18 @@
 import { TabIcon } from "../../ui/StudentChrome.jsx";
 import { toeicDoneCount, toeicNextLc, parseToeicId, toeicP5Stats } from "../../domain/toeic.jsx";
+import { toeicLcStats } from "../../domain/toeicLc.mjs";
+import { loadLcLog } from "../toeic/toeicLcStore.jsx";
 import { TAP, UI } from "../../theme/tokens.jsx";
 import { extractPlaylistId, extractYoutubeId } from "../../domain/videoMatch.jsx";
 
 function ToeicBook({C}) {
   const {toeic}=C;
   const p=parseToeicId(toeicNextLc(toeic.tests)) || {v:3,nn:"01"};
-  const n=toeicDoneCount(toeic.tests,p.v,"lc"), stats=toeicP5Stats(toeic.p5);
+  const n=toeicDoneCount(toeic.tests,p.v,"lc"), stats=toeicP5Stats(toeic.p5), lc=toeicLcStats(loadLcLog());
   return <button type="button" className="th-toeic" aria-label="토익" onClick={()=>C.setTab("toeic")}>
     <TabIcon name="toeic"/><span><b>토익</b>
-      <small>LC·RC {p.v}권 TEST {p.nn} · LC {n}/10회</small>
-      <small>파트5 · {stats.done}/1200문제</small>
+      <small>LC 5문제 · {lc.done}/1000문제</small>
+      <small>파트5 · {stats.done}/1200문제 · 회차 {p.v}권 LC {n}/10회</small>
     </span><span aria-hidden="true">›</span>
   </button>;
 }

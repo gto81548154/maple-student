@@ -74,7 +74,7 @@ export function TeacherHome({ auth }) {
   // [179차수 원장 결정 11-19] 선생님도 토익을 쓴다(자기계발용, 기록은 사람마다 따로). 서버가 home.toeic 을 내려줄 때만 선생님에게 연다 —
   //   옛 서버(선생님 토익을 403으로 막는 판)에 붙으면 예전처럼 원장만 보인다. 그래서 앱·서버 어느 쪽을 먼저 올려도 깨지지 않는다.
   const [toeicPick, setToeicPick] = useState("");
-  const [toeicMode, setToeicMode] = useState("tests");   // [116차수] "tests" 회차 · "p5" 파트5 5문제
+  const [toeicMode, setToeicMode] = useState("lc");   // [249차수] "lc" LC 5문제(처음 화면) · "p5" 파트5 5문제 · "tests" 회차
   const [isOwnerView, setIsOwnerView] = useState(false);
   const toeic = useOwnerToeic(isOwnerView);
 

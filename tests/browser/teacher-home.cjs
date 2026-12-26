@@ -67,7 +67,7 @@ let browser;
   await p.getByLabel("학생 이름 검색").waitFor();
   await tab("교재").click();await btn(/마플 문법/).click(); await btn("← 교재 목록").click();
   if(width!==320){
-    await btn("토익").click();await btn("회차 (LC·RC)").waitFor();await btn("파트5 5문제").click();
+    await btn("토익").click();await btn("회차").waitFor();await btn("파트5 5문제").click();
     await btn("‹ 교재 목록").click();await btn("토익").waitFor();
   }else assert.equal(await btn("토익").count(),0);
   await tab("설정").click();await btn("내 링크 복사").waitFor();await check();

@@ -28,7 +28,7 @@ export function useStudentToeicOn(tick) {
 // 더보기 → 토익 화면
 export function StudentToeicScreen() {
   const [toeicPick, setToeicPick] = useState("");
-  const [toeicMode, setToeicMode] = useState("tests");
+  const [toeicMode, setToeicMode] = useState("lc");
   const toeic = useOwnerToeic(true);
   return renderTeacherToeicTab({ setToeicMode, setToeicPick, toeic, toeicMode, toeicPick });
 }

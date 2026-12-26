@@ -13,17 +13,19 @@ export function describeStuck(stuck) {
 
 const button = (saving, extra = {}) => ({ minHeight: TAP, marginTop: 6, padding: "6px 14px", fontFamily: "inherit", fontWeight: 800, borderRadius: 8, border: "1px solid currentColor", color: "inherit", background: "#fff", cursor: saving ? "default" : "pointer", ...extra });
 
-export function ToeicSaveStatus({ toeic }) {
+// [249차수] 문제가 없을 때는 큰 초록 칸 대신 오른쪽 위 작은 글자 한 줄만. calm=false면 그 한 줄도 안 보인다(서버에 저장하지 않는 LC 5문제).
+export function ToeicSaveStatus({ toeic, calm = true }) {
   const { pending = 0, saving, loaded, err, retry, stuck, discard } = toeic;
   const [confirm, setConfirm] = useState(false);
   if (!loaded) return null;
   const attention = !!err;
+  if (!attention && !stuck && (saving || !pending)) return calm ? <div role="status" aria-live="polite" style={{ minHeight: 18, marginBottom: 8, textAlign: "right", color: "#1f7a4d", fontSize: 12, fontWeight: 700 }}>{saving ? "저장 중…" : "기록 저장됨 ✓"}</div> : null;
   const canDiscard = !!stuck && typeof discard === "function";
   const label = describeStuck(stuck);
   const keepsAnswers = stuck?.kind === "submitAnswers" || stuck?.kind === "answerDraft";
   return <div role={attention ? "alert" : "status"} aria-live="polite"
     style={{ padding: "10px 12px", marginBottom: 10, borderRadius: 10, background: attention ? "#f3eefa" : "#f2fbf7", color: attention ? "#6b3fa0" : "#1f7a4d", fontSize: 13, lineHeight: 1.5 }}>
-    <div style={{ fontWeight: 800 }}>{saving ? "저장 중…" : pending ? "저장 대기 " + pending + "개" : attention ? "저장 확인 필요" : "기록이 저장돼 있어요"}</div>
+    <div style={{ fontWeight: 800 }}>{saving ? "저장 중…" : pending ? "저장 대기 " + pending + "개" : "저장 확인 필요"}</div>
     {err && <div>{err}</div>}
     {pending > 0 && <div style={{ fontSize: 12 }}>보내지 못한 기록은 이 기기에 보관돼 있어요.</div>}
     {canDiscard && <div style={{ fontSize: 12, marginTop: 4 }}>
