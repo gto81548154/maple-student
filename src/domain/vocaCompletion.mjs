@@ -8,15 +8,45 @@ const books = [
   ["dv_core", /더블보카(?:core|코어)/i, 40],
   ["dv_pro", /더블보카(?:pro|프로)/i, 40],
 ];
+// [워마 새 7권 12-27] 워드마스터 뒤에 바로 이어지는 말로 가르는 책. [책 id, 가르는 말, DAY 수, 확인한 개정판(적혀 있을 때만 견준다)]
+//   이름에 "중등 고난도"·"Basic"·"수능"이 들어 있어 어휘끝 고난도·고등 Basic·수능 2000으로 읽히던 책들이다. 옛 책보다 먼저 본다.
+const wordmasters = [
+  ["wm_mb", /^(?:중등|중학)(?:basic|베이직|베이)/, 40, 26],
+  ["wm_ms", /^(?:중등|중학|고등)?실력/, 40, 26],
+  ["wm_mh", /^(?:중등|중학|고등)?고난도/, 40, 26],
+  ["wm_idiom", /^(?:중등|중학|고등)?숙어/, 50],
+  ["wm_ety", /^(?:중등|중학|고등)?어원/, 40],
+  ["wm_comp", /^(?:중등|중학|고등)?(?:complete|컴플리트)/, 40, 25],
+  ["wm_ebs", /^(?:중등|중학|고등|수능)?ebs|^(?:고등)?파이널/, 30],
+];
+export const NEW_WORDMASTER_IDS = wordmasters.map(([id]) => id);
+// 이름(또는 숙제 줄) → 새 책이면 책 id, 새 책 이름이지만 한 권으로 정할 수 없으면 "", 새 책 이름이 아니면 null
+export function wordmasterBook(text) {
+  const name = String(text || "").normalize("NFKC");
+  const [front, ...parts] = compact(name.replace(edition, " ")).split(/워드마스터|워마|위마|wordmaster/);
+  const ids = parts.map(part => {
+    const id = wordmasters.find(([,re]) => re.test(part))?.[0];
+    if (!id) return null;
+    // 없는 단계("고등 실력", "중등 숙어")나 다른 단어장이 섞인 줄은 짐작하지 않는다.
+    return (/^wm_m/.test(id) ? /^고등/ : /^(?:중등|중학)/).test(part) || otherBook.test(part) ? "" : id;
+  });
+  if (!ids.some(id => id !== null)) return null;
+  if (otherBook.test(front) || new Set(ids).size > 1 || !ids[0]) return "";
+  const known = wordmasters.find(w => w[0] === ids[0])[3];
+  return Array.from(name.matchAll(edition), m => Number(m[1] || m[2])).every(y => y === known) ? ids[0] : "";
+}
 // 실제 단어 파일과 숙제 범위를 확인한 판만 등록한다. 제목 연도만으로 미출간 교재를 열지 않는다.
 export const masterEditions = {22:"wm_sn",26:"wm_sn26"};
-const limits = Object.fromEntries([...books.map(([id,,max]) => [id,max]), ...Object.values(masterEditions).map(id=>[id,50])]);
+const limits = Object.fromEntries([...[...books, ...wordmasters].map(([id,,max]) => [id,max]), ...Object.values(masterEditions).map(id=>[id,50])]);
 const compact = t => String(t || "").toLowerCase().replace(/[\s_./·ㆍ・()（）\[\]\-‐–—]+/g,"");
 const edition = /(?<!\d)(?:20)?((?!00)\d{2})\s*(?:년(?:도)?)?\s*(?:개정판?|년판)|\b20((?!00)\d{2})(?:년(?:도)?)?(?!\d)/gi;
 const appLine = /앱\s*단어/;
+const otherBook = /하이스트|어휘끝|더블보카|보카바이블/;
 function bookOf(text) {
   const name = compact(text);
   if (/예문|exam/i.test(name)) return null;
+  const fresh = wordmasterBook(text);
+  if (fresh !== null) return fresh || null;
   const ids = books.filter(([,re])=>re.test(name)).map(([id])=>id);
   if (/(?:워드마스터|워마|위마|wordmaster).*?(?:수능|2000)|수능2000/.test(name)) {
     const years = new Set(Array.from(text.replace(/2000/g," ").matchAll(edition), m=>m[1]||m[2]));
@@ -53,9 +83,11 @@ export function regularTask(text, aliasIndex=[]) {
   const unitMark=/(?:day|unit|데이|유닛)\s*[:#-]?\s*(?=\d)/i.exec(head);
   const title=unitMark ? head.slice(0,unitMark.index) : head;
   let book=bookOf(title);
-  const range=unitMark ? head.slice(unitMark.index) : head.replace(edition," ").replace(/2000/g," ");
+  const fresh=wordmasterBook(title);
+  // 책 이름의 "숙어 1000"·"EBS 파이널 1200"은 단원 번호가 아니다.
+  const range=unitMark ? head.slice(unitMark.index) : head.replace(edition," ").replace(fresh ? /(?<!\d)1[02]00(?!\d)/g : /2000/g," ");
   if (unitMark && /워마|워드마스터|어휘끝|더블\s*보카|개정|수능/.test(range)) return null;
-  if (!book && !/수능|2000|워드마스터|어휘끝/.test(title)) {
+  if (!book && fresh===null && !/수능|2000|워드마스터|어휘끝/.test(title)) {
     const hit=aliasIndex?.find(a=>a.key && compact(title).includes(a.key));
     if (hit && Object.hasOwn(limits,hit.book)) book=hit.book;
   }

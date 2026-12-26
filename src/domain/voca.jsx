@@ -1,5 +1,5 @@
 import { editionFamily, vocabSelection, vocaRows, vocaPictures } from "./bookDrawer.mjs";
-import { regularTask, masterEditions } from "./vocaCompletion.mjs";
+import { regularTask, masterEditions, NEW_WORDMASTER_IDS, wordmasterBook } from "./vocaCompletion.mjs";
 
 // 진도 맵·강의 영상의 교재명에서 이 학생이 배우는 단어장을 추정한다. (정규 커리큘럼 연동)
 // 매칭되는 책이 하나도 없으면 전체(원장 전용 제외)를 보여준다 — 새 학생도 막히지 않게.
@@ -30,6 +30,14 @@ const VOCA_BOOK_LABELS = {
   ve_ety:    { full: "어휘끝 어원편",         short: "어원편" },
   dv_core:   { full: "더블보카 Core",         short: "더블보카 Core" },
   dv_pro:    { full: "더블보카 Pro",          short: "더블보카 Pro" },
+  // [248차수] 워마 새 7권 — 배정·숙제·자기 강의가 있는 학생과 선생님에게만 보인다(원장 결정 12-27).
+  wm_mb:     { full: "워드마스터 중등 BASIC (26개정)",    short: "워마 중등 Basic" },
+  wm_ms:     { full: "워드마스터 중등 실력 (26개정)",     short: "워마 중등 실력" },
+  wm_mh:     { full: "워드마스터 중등 고난도 (26개정)",   short: "워마 중등 고난도" },
+  wm_idiom:  { full: "워드마스터 고등 숙어 1000",         short: "워마 숙어" },
+  wm_ety:    { full: "워드마스터 고등 어원",              short: "워마 어원" },
+  wm_comp:   { full: "워드마스터 고등 COMPLETE (25개정)", short: "워마 COMPLETE" },
+  wm_ebs:    { full: "워드마스터 EBS 파이널 1200",        short: "워마 EBS" },
   vocabible: { full: "보카바이블 A·B",        short: "보카바이블" },
   toeic_hk:  { full: "해커스 토익 보카",      short: "토익 보카" },   // [150차수] 단어 검색 결과 배지용
 };
@@ -132,13 +140,15 @@ export const guessVocaBooks = (progressTree, videos) => {
   (videos || []).forEach((v) => texts.push(String(v.subject || v.bookName || "")));
   // 같은 줄에 26개정이 있으면 22개정까지 열지 않는다. 여러 판이 추정되면 아래에서 실제 배정으로 좁힌다.
   const found = new Set(texts.map(vocaBookForTitle));
-  return [...new Set([...masterIds].reverse().concat(VOCA_BOOK_MATCHERS.map(m=>m.id)))].filter(id=>found.has(id));
+  return [...new Set([...masterIds].reverse().concat(VOCA_BOOK_MATCHERS.map(m=>m.id), NEW_WORDMASTER_IDS))].filter(id=>found.has(id));
 };
 
 export function vocaBookForTitle(name) {
   const text = String(name || "").normalize("NFKC").replace(/[-_·]/g, " ")
     .replace(/word\s*master|위마/ig, "워드마스터");
   if (/^(?:단어)?보카바이블(?:ab)?$/i.test(normVocaName(text))) return "vocabible";
+  const fresh = wordmasterBook(text);
+  if (fresh !== null) return fresh;
   if (/워(드)?\s*마(스터)?.*(?:수능|2000)/.test(text)) {
     // 숙제의 연도 표기와 맞춘다. 제목의 2000은 판본 연도가 아니다.
     const editions = text.replace(/2000/g, " ").matchAll(/20(\d{2})(?!\d)|(\d{2})\s*(?:(?:년(?:도)?\s*)?개정|년판)/g);
@@ -178,6 +188,11 @@ export function studentShelf({student, studentVideos = [], drawer, progressTree,
   const legacy = studentVideos.filter(v => v.areaId !== "vocab" || v.bookId == null ||
     !rows.some(row => String(row.bookId) === String(v.bookId) && vocaBookForTitle(row.name)));
   let ids = guessVocaBooks(tree, legacy);
+  // 배정이 없는 학생은 전체 진도표를 보므로, 새 7권은 자기 강의에 있는 것만 남긴다.
+  if (!scoped && !rows.length) {
+    const mine = guessVocaBooks(null, legacy);
+    ids = ids.filter(id => !NEW_WORDMASTER_IDS.includes(id) || mine.includes(id));
+  }
   // 보카바이블은 실제 배정 또는 iframe의 회독 조건으로만 열린다. 검색은 배정이 아니다.
   if (scoped && rows.some(row => assigned.some(id => String(id) === String(row.bookId)) &&
       vocaBookForTitle(row.name) === "vocabible")) ids.push("vocabible");
@@ -196,6 +211,8 @@ export function studentShelf({student, studentVideos = [], drawer, progressTree,
   }
   ids=ids.filter(id=>!familyOfId(id)||editions.get(familyOfId(id))===id);
   if(!ids.length&&scoped)ids.push("toeic_hk");
-  const allowed = ids.length ? ids : VOCA_BOOK_MATCHERS.map(m => m.id);
-  return { ids, pictures: vocaPictures(rows, allowed, vocaFullLabel, vocaBookForTitle) };
+  // 책장이 전부 열리는 학생에게 새 7권을 숙제로 냈으면 그 책만 더 보여 준다.
+  const plus = !ids.length && NEW_WORDMASTER_IDS.includes(taskVoca?.book) ? taskVoca.book : "";
+  const allowed = ids.length ? ids : [...VOCA_BOOK_MATCHERS.map(m => m.id), ...(plus ? [plus] : [])];
+  return { ids, plus, pictures: vocaPictures(rows, allowed, vocaFullLabel, vocaBookForTitle) };
 }

@@ -31,7 +31,7 @@ export function renderVocaTab(C) {
           // ─── [단어 TEST] 마플보카 임베드 ───
           // 학생 링크의 id/t 를 그대로 넘겨 이름표(학생 식별)와 학원 서버 저장을 자동 연결한다.
           const sp = studentParams();
-          const { ids: books, pictures } = studentShelf(C);
+          const { ids: books, plus, pictures } = studentShelf(C);
           const q = new URLSearchParams();
           q.set("id", String(studentId || sp.get("id") || ""));
           if (sp.get("t")) q.set("t", sp.get("t"));
@@ -40,6 +40,7 @@ export function renderVocaTab(C) {
           // [171차수] 원장님이 학생 화면을 열어 볼 때는 "보기 전용" — 단어장에서 무엇을 눌러도 그 학생 기록이 바뀌지 않는다.
           if (IS_STAFF_VIEW) q.set("ro", "1");
           if (books.length) q.set("books", books.join(","));
+          if (plus) q.set("plus", plus);   // [248차수] 전체 책장에 더할 숙제 책 한 권
           const nsp = getNaesinVocaParams(student, examRanges, examDdays);   // [내신 4차수] 내 학교·이번 시험범위
           if (nsp.sc && nsp.nsl.length) pictures.school = schoolPictures(student, C.drawer);
           if (nsp.sc) q.set("sc", nsp.sc);
@@ -47,7 +48,7 @@ export function renderVocaTab(C) {
           if (nsp.year && nsp.exam) { q.set("nsy", String(nsp.year)); q.set("nse", nsp.exam); }   // [128차수] 지금 준비하는 시험 — 올린 내신 단어 중 이 시험 것을 먼저 보여 준다
           const src = isTablet() ? tabletVocaSrc(q) : `${VOCA_APP_URL}?${q.toString()}`;
           // 공용 기기의 주소는 항상 같다. 실제 교재·시험 범위가 바뀔 때만 새 범위를 읽는다.
-          const frameKey = isTablet() ? JSON.stringify([[...books].sort(), nsp.sc, nsp.nsl, nsp.year, nsp.exam]) : "personal";
+          const frameKey = isTablet() ? JSON.stringify([[...books].sort(), plus, nsp.sc, nsp.nsl, nsp.year, nsp.exam]) : "personal";
           // [107차수 09-08] 통과 안내 = 부모가 이미 아는 확실한 도장(vocaHwRec)으로만 표시(계획서 8.5 — 새 판정 문·저장소 없음).
           //   확인 중(null)·조회 실패·선생님 화면(IS_TEACHER_MODE)은 통과로 취급하지 않는다. 숙제가 없는 날은 아무 말도 안 한다.
           const hwPassed = !!taskVoca && !!vocaHwRec && !IS_TEACHER_MODE;

@@ -1,4 +1,4 @@
-import { SEARCH_REGULAR_BOOKS, buildSearchRows, goodSearchRows, makeSearchSource, pickNaesinSource, pickUploadedNaesin } from "../domain/wordSearch.jsx";
+import { searchBooks, buildSearchRows, goodSearchRows, makeSearchSource, pickNaesinSource, pickUploadedNaesin } from "../domain/wordSearch.jsx";
 
 // ─── [125차수 10-12] 단어 검색 재료 받아 오기 ───
 // 마플싱커의 공개 주소(마플보카가 이미 쓰는 것)만 쓴다 — 워커는 고치지 않는다.
@@ -71,7 +71,8 @@ async function loadRows(db, base, id, wantV) {
 //   같은 조건으로 이미 받았거나 받는 중이면 아무것도 안 한다. force=true면 다시 받는다([다시 시도]).
 export function startWordIndex({ origin, sc = "", nsl = [], year = 0, exam = "", firstBooks = [] }, force = false) {
   const base = String(origin || "").replace(/\/+$/, "");
-  const key = `${base}|${sc}|${(nsl || []).join(",")}|${year || ""}|${exam || ""}`;
+  const wanted = searchBooks(firstBooks);
+  const key = `${base}|${sc}|${(nsl || []).join(",")}|${year || ""}|${exam || ""}|${wanted.join(",")}`;
   if (!base) { emit({ status: "error", key, sources: [], total: 0, done: 0, failed: 0, nsMissed: false }); return; }
   if (!force && state.key === key && (state.status === "loading" || (state.status === "ready" && !state.failed && !state.nsMissed))) return;
   const my = ++runId;
@@ -91,7 +92,7 @@ export function startWordIndex({ origin, sc = "", nsl = [], year = 0, exam = "",
     const vOf = {};
     (meta && Array.isArray(meta.books) ? meta.books : []).forEach((b) => { if (b && b.id) vOf[String(b.id)] = String(b.v || ""); });
     const ready = meta && Array.isArray(meta.ready) ? meta.ready.map(String) : null;
-    const regular = SEARCH_REGULAR_BOOKS.filter((id) => !ready || ready.includes(id));
+    const regular = wanted.filter((id) => !ready || ready.includes(id));
     const mine = (firstBooks || []).filter((id) => regular.includes(id));
     const plan = [];                                              // 보여 주는 순서: 내신 → 내가 배우는 책 → 나머지 책
     const nsSrc = pickNaesinSource(unitsJson, sc, nsl);

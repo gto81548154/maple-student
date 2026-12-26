@@ -1,4 +1,5 @@
 import { masterIds, vocaShortLabel, vocaUnitLabel } from "./voca.jsx";
+import { NEW_WORDMASTER_IDS } from "./vocaCompletion.mjs";
 
 // ─── [125차수 10-12] 단어 검색 — 계산만 하는 곳(화면·인터넷 없음) ───
 // 원장 결정(10-07): 홈 맨 위 검색 칸. 찾는 범위 = 정규 단어장 + 내 학교 내신 단어(지금 준비하는 시험 범위).
@@ -8,6 +9,8 @@ import { masterIds, vocaShortLabel, vocaUnitLabel } from "./voca.jsx";
 // [150차수 원장 결정 11-04] 보카바이블(잠긴 책)·해커스 토익 보카(원장 전용)도 검색에는 넣는다 — 책장에서 잠겨 있어도 뜻 찾기는 되게.
 //   맨 뒤에 두어 같은 낱말이면 정규 책 뜻이 먼저 나온다. 워커가 그 책 파일을 안 주면(404) 조용히 건너뛴다.
 export const SEARCH_REGULAR_BOOKS = ["ve_ess", "ve_adv", "wm_basic", ...masterIds, "wm_hi", "ve_ety", "dv_core", "dv_pro", "vocabible", "toeic_hk"];
+// [248차수] 워마 새 7권은 그 책을 배우는 학생만 받는다(원장 결정 12-27). 모두 받으면 폰마다 약 6MB가 늘어난다.
+export const searchBooks = (mine) => [...SEARCH_REGULAR_BOOKS, ...NEW_WORDMASTER_IDS.filter((id) => (mine || []).includes(id))];
 
 const HANGUL_RE = /[ㄱ-ㆎ가-힣]/;
 const hasHangul = (s) => HANGUL_RE.test(String(s || ""));

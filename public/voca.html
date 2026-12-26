@@ -1017,6 +1017,7 @@ const STU = (() => {
     name: q.get('n') || '',
     api: (q.get('api') || '').replace(/\/+$/, ''),
     books: (q.get('books') || '').split(',').map(x => x.trim()).filter(Boolean),
+    plus: q.get('plus') || '',     // [248차수] books가 비어 전체 책장이 열릴 때, 숙제로 받은 own 책 한 권을 더 보여 준다
     ro: q.get('ro') === '1',       // [171차수] 보기 전용 — 원장이 학생 화면을 열어 볼 때. 이 기기·서버 어디에도 학생 기록을 저장하지 않는다
     master: q.get('mk') === '1',   // 원장 전용 앱(마스터 홈)에서 열렸는지 — 원장 전용 책까지 책장에 올린다
     /* [교사 선별 2026-08-27] 선별 권한과 "원장 전용 책 진열"을 갈랐다.
@@ -1308,6 +1309,14 @@ const BOOKS = [
   // [더블보카 11-24] 자체 단어책 두 권 — 잠금 없는 보통 책. DAY 1~40, 권당 960단어. 어원편처럼 등록만 해 두는 책이라 워드마스터 줄 사이에 끼우지 않고, 난이도 배지도 붙이지 않는다(원장 결정).
   { id:'dv_core',   title:'더블보카 Core',         sub:'고1~고2',     unit:'DAY' },
   { id:'dv_pro',    title:'더블보카 Pro',          sub:'고2~고3',     unit:'DAY' },
+  // [248차수] 워마 새 7권 — own: 배정·숙제·자기 강의가 있는 학생과 선생님에게만 보인다(원장 결정 12-27). 난이도 배지는 없다.
+  { id:'wm_mb',     title:'워드마스터 중등 BASIC (26개정)',    sub:'중등', unit:'DAY', own:true },
+  { id:'wm_ms',     title:'워드마스터 중등 실력 (26개정)',     sub:'중등', unit:'DAY', own:true },
+  { id:'wm_mh',     title:'워드마스터 중등 고난도 (26개정)',   sub:'중등', unit:'DAY', own:true },
+  { id:'wm_idiom',  title:'워드마스터 고등 숙어 1000',         sub:'고등', unit:'DAY', own:true },
+  { id:'wm_ety',    title:'워드마스터 고등 어원',              sub:'고등', unit:'DAY', own:true },
+  { id:'wm_comp',   title:'워드마스터 고등 COMPLETE (25개정)', sub:'고등', unit:'DAY', own:true },
+  { id:'wm_ebs',    title:'워드마스터 EBS 파이널 1200',        sub:'고등', unit:'DAY', own:true },
   // [토익 2차] 해커스 토익 보카 — 배정 여부와 관계없이 학생·선생님·선별 책장에 표시.
   { id:'toeic_hk',  title:'해커스 토익 보카',      sub:'토익',        unit:'DAY' },
 ];
@@ -1664,6 +1673,7 @@ function shelfStates(){
     if (!stu){ st[b.id] = 'normal'; continue; }             // 원장·마스터: 전부 표시(현행)
     if (b.ns){ st[b.id] = 'normal'; continue; }             // [내신 2차수] 내 학교·이번 범위로 이미 걸러진 책
     if (b.id === 'vocabible'){ st[b.id] = 'hide'; continue; }   // 아래에서 재결정
+    if (b.own && !IS_TEACHER_VOCA && !STU.books.includes(b.id) && STU.plus !== b.id){ st[b.id] = 'hide'; continue; }
     if (!IS_TEACHER_VOCA && !STU.books.length && editionGroup(b) &&
         BOOKS.find(x=>editionGroup(x)===editionGroup(b))?.id!==b.id){ st[b.id]='hide'; continue; }
     if (STU.books.length && !STU.books.includes(b.id)){ st[b.id] = 'hide'; continue; }

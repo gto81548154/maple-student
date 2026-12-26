@@ -6,7 +6,7 @@ import { VOCA_TAB_ENABLED, WORKER_ORIGIN } from "../../core/config.jsx";
 import { getWordIndex, startWordIndex, subscribeWordIndex } from "../../core/wordIndex.jsx";
 import { getNaesinVocaParams } from "../../domain/examRange.jsx";
 import { assignedEditions, familyOfId, studentShelf } from "../../domain/voca.jsx";
-import { groupHitsByMean, matchRange, pushRecentWord, readRecentWords, searchWords } from "../../domain/wordSearch.jsx";
+import { groupHitsByMean, matchRange, pushRecentWord, readRecentWords, searchBooks, searchWords } from "../../domain/wordSearch.jsx";
 import { useWordVoice } from "../../ui/useWordVoice.jsx";
 import { TAP, UI } from "../../theme/tokens.jsx";
 
@@ -38,7 +38,7 @@ function WordSearchForStudent({ drawer, student, studentId, examRanges, examDday
   const editions=assignedEditions(student,drawer,progressTree);
   const canOpen=id=>!editions.has(familyOfId(id))||editions.get(familyOfId(id))===id;
   const spec = { origin: WORKER_ORIGIN, sc: nsp.sc, nsl: nsp.nsl, year: nsp.year || 0, exam: nsp.exam || "", firstBooks: myBooks };
-  const specKey = `${nsp.sc}|${nsp.nsl.join(",")}|${nsp.year || ""}|${nsp.exam || ""}`;
+  const specKey = `${nsp.sc}|${nsp.nsl.join(",")}|${nsp.year || ""}|${nsp.exam || ""}|${searchBooks(myBooks).join(",")}`;
   const startedRef = useRef(false);
   const begin = (force = false) => { startedRef.current = true; startWordIndex(spec, force); };
   // 이미 한 번 받은 뒤 시험범위가 바뀌면(새로고침으로 달력·범위가 갱신됨) 그 범위로 다시 맞춘다. 폰에 저장해 둔 책은 다시 받지 않는다.
