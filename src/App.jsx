@@ -262,6 +262,11 @@ export default function App() {
     return <StudentLinkRecover apiBase={STUDENT_SYNC_API_URL} />;
   }
 
+  // [247차수] 옛 링크로 들어온 학생 — 이름과 전화번호 뒷 4자리로 바로 들어간다.
+  if (error === "old_link") {
+    return <StudentLinkRecover apiBase={STUDENT_SYNC_API_URL} oldLink={attToken ? "dead" : "nokey"} />;
+  }
+
   // [08-07] 그만둔(삭제·정지) 학생 — 잘못된 링크가 아니라 "지금은 멈춰 있다"고 알리고 재등록을 안내한다.
   if (error === "withdrawn") {
     return (

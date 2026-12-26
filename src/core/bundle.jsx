@@ -165,7 +165,9 @@ const loadStudentBundleFromWorker = async (studentId, { forceFresh = false } = {
     //  500대·429  = 서버 장애 → 멀쩡한 학생이 막히면 안 되므로 예전처럼 폰 저장본을 쓴다.
     if (IS_TEACHER_MODE && (resp.status === 401 || resp.status === 403)) { teacherLinkDead(); throw new Error("교사 링크가 유효하지 않습니다"); }
     if (!IS_STAFF_VIEW && (resp.status === 401 || resp.status === 403 || resp.status === 404)) {
-      throw makeWithdrawnError(null, `학생 동기화 API 거절: ${resp.status}`);
+      const refused = makeWithdrawnError(null, `학생 동기화 API 거절: ${resp.status}`);
+      refused.linkDead = resp.status === 403;   // [247차수] 서버는 403을 "링크 열쇠가 없거나 다름"에만 쓴다. 명단에 없는 학생은 404, 정지한 학생은 정상 답으로 온다.
+      throw refused;
     }
     // [110차수] 워커 09-09판은 오류 답에 짧은 코드(db_timeout = DB 응답 지연 등)를 실어 준다 → 오류 코드 표시에 쓴다
     let serverCode = "";

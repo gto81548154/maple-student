@@ -5,7 +5,9 @@ import { QrBox } from "../ui/Qr.jsx";
 
 // ─── Main App ───
 // id 없이 (설치 앱이 쿼리를 잃은 채) 열렸을 때: 이름+전화 뒷4자리로 본인 확인
-export function StudentLinkRecover({ apiBase }) {
+// [247차수] oldLink = 옛 링크로 들어온 경우("nokey" 열쇠가 빠진 링크 · "dead" 재발급으로 죽은 링크). 안내 글만 다르고 찾는 방법은 같다.
+//   열쇠가 빠진 링크는 한 번 찾으면 이 폰이 열쇠를 기억해 다음부터 그냥 열린다. 죽은 링크는 아이콘에 옛 열쇠가 적혀 있어 다시 추가해야 한다.
+export function StudentLinkRecover({ apiBase, oldLink = "" }) {
   const [name, setName] = useState("");
   const [tail, setTail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -59,8 +61,10 @@ export function StudentLinkRecover({ apiBase }) {
     <div style={{ minHeight: "100vh", background: "#f6f7fb", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font)", padding: 20 }}>
       <div style={{ width: "100%", maxWidth: 340, textAlign: "center" }}>
         <div style={{ fontSize: 40, marginBottom: 10 }}>👋</div>
-        <div style={{ fontSize: 19, fontWeight: 800, color: "#222", marginBottom: 6 }}>처음 한 번만 확인할게요</div>
-        <div style={{ fontSize: 13.5, color: "#888", lineHeight: 1.6, marginBottom: 22 }}>카카오톡이나 다른 브라우저에서 연결했어도 홈 화면 아이콘을 처음 열면 본인 확인이 필요할 수 있어요.<br />이름과 전화번호 뒷 4자리를 입력해 주세요.<br /><span style={{ fontSize: 12.5, color: "#a8aeb8" }}>선생님도 같은 방법으로 들어옵니다</span></div>
+        <div style={{ fontSize: 19, fontWeight: 800, color: "#222", marginBottom: 6 }}>{oldLink ? "예전 링크로 들어왔어요" : "처음 한 번만 확인할게요"}</div>
+        <div style={{ fontSize: 13.5, color: "#888", lineHeight: 1.6, marginBottom: 22 }}>{oldLink === "dead" ? <>이름과 전화번호 뒷 4자리를 입력해 주세요.<br />홈 화면 아이콘은 들어간 뒤에 새로 추가해 주세요.</>
+          : <>{oldLink ? "한 번만 확인하면 다음부터는 바로 열려요." : "카카오톡이나 다른 브라우저에서 연결했어도 홈 화면 아이콘을 처음 열면 본인 확인이 필요할 수 있어요."}<br />이름과 전화번호 뒷 4자리를 입력해 주세요.</>}
+          {!oldLink && <><br /><span style={{ fontSize: 12.5, color: "#a8aeb8" }}>선생님도 같은 방법으로 들어옵니다</span></>}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10, textAlign: "left" }}>
           <div>
             <label style={{ fontSize: 12, fontWeight: 700, color: "#666", display: "block", marginBottom: 5 }}>이름</label>

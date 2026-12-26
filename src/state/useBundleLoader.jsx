@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { IS_STAFF_VIEW, IS_TEACHER_MODE } from "../core/auth.jsx";
-import { FRESH_GRACE_MS, WITHDRAWN_STRIKE_LIMIT, addWithdrawnStrike, bundlePollDelayMs, clearWithdrawnStrikes, dropOldVocabWrongMonths, getStudentBundleStorageKey, isPlainObject, loadStudentBundle, makeLoadErrorCode, normalizeExamRanges, restoreStudentBundleFromLocal, saveStudentBundleToLocal } from "../core/bundle.jsx";
+import { FRESH_GRACE_MS, WITHDRAWN_STRIKE_LIMIT, addWithdrawnStrike, bundlePollDelayMs, clearWithdrawnStrikes, dropOldVocabWrongMonths, getSelfAccessToken, getStudentBundleStorageKey, isPlainObject, loadStudentBundle, makeLoadErrorCode, normalizeExamRanges, restoreStudentBundleFromLocal, saveStudentBundleToLocal } from "../core/bundle.jsx";
+import { isTablet } from "../core/tablet.js";
 import { mergeVideoWatchSnapshots } from "../core/videoWatch.jsx";
 import { applyServerAppSettings } from "../data/holidays.jsx";
 
@@ -115,6 +116,15 @@ export function useBundleLoader(D) {
       // [08-07→08-10] 그만둔(삭제·정지) 학생 차단 — 단, 한 번에 판정하지 않는다.
       // 서버가 잠깐 잘못 답하는 순간(빈 명단·순간 403/404)에 멀쩡한 학생의 백업을 지우면 되돌릴 수 없기 때문.
       // 10분 안에 같은 답이 3번 연속 왔을 때만 차단 + 백업 삭제를 실행한다.
+      // [247차수] 옛 링크(열쇠가 빠졌거나 재발급으로 죽은 링크)는 그만둔 것이 아니다 → "연결 오류"·"수업이 멈춰 있어요" 대신 이름·번호로 찾는 화면을 보여 준다.
+      //   공용 태블릿은 접속 끝 처리를 따로 하므로 예전 그대로 둔다(태블릿에 학생 열쇠를 남기지 않는다).
+      const oldLink = !!e?.linkDead && !isTablet();
+      // 주소에 열쇠가 아예 없으면 서버 실수가 아니라 확실한 옛 링크다 → 세 번 기다리지 않는다. 이미 보고 있던 화면은 아래의 세 번 규칙으로 지킨다.
+      if (oldLink && !getSelfAccessToken() && displayedBundleRef.current?.studentId !== String(studentId)) {
+        withdrawnRef.current = true;
+        setError("old_link");
+        return;
+      }
       if (e && e.code === "withdrawn") {
         // [137차수] 서버가 "정지 학생"이라고 분명히 말한 답(e.definite)은 세 번 기다리지 않는다.
         const strikes = e.definite ? WITHDRAWN_STRIKE_LIMIT : addWithdrawnStrike(studentId);
@@ -124,7 +134,7 @@ export function useBundleLoader(D) {
           displayedBundleRef.current = null;
           withdrawnRef.current = true;
           setWithdrawnName(String(e.studentName || ""));
-          setError("withdrawn");
+          setError(oldLink ? "old_link" : "withdrawn");
           return;
         }
         // 아직 판정 전(1·2번째): 차단하지 않고 아래로 내려가 폰 백업으로 화면을 지킨다.
@@ -156,7 +166,7 @@ export function useBundleLoader(D) {
         setError(null);
       } else {
         setBundleVocaHw(false);   // [137차수] 서버 답이 없으니 도장은 예전 방식으로(따로 물어봄)
-        setError("load_error");
+        setError(oldLink ? "old_link" : "load_error");
       }
     } finally {
       // [102차수] 옛 요청(학생 바뀜·화면 닫힘 뒤에 늦게 끝난 것)은 지금 도는 요청의 진행 표시·수동 예약을 건드리지 않는다.
