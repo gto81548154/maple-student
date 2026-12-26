@@ -11,7 +11,8 @@ let browser;
 (async()=>{
  const out=await build({stdin:{contents:'import { createRoot } from "react-dom/client";import { TeacherHome } from "./src/screens/teacher/TeacherHome.jsx";createRoot(document.querySelector("#root")).render(<TeacherHome auth={{tid:"demo",tk:"demo"}}/>);',loader:"jsx",resolveDir:process.cwd()},
   define:{"import.meta.env":JSON.stringify({VITE_STUDENT_SYNC_API_URL:"https://sync.invalid/student",VITE_VOCA_APP_URL:"https://words.invalid/"}),"process.env.NODE_ENV":'"production"'},
-  write:false,bundle:true,outdir:"mock",jsx:"automatic",format:"iife",logLevel:"silent"});
+  write:false,bundle:true,outdir:"mock",jsx:"automatic",format:"iife",logLevel:"silent",
+  plugins:[{name:"url",setup(b){b.onResolve({filter:/\?url$/},()=>({path:"url",namespace:"url"}));b.onLoad({filter:/.*/,namespace:"url"},()=>({contents:"export default ''"}))}}]});
  browser=await chromium.launch({executablePath:process.env.CHROME,headless:true});
  for(const [width,owner] of [[375,false],[320,false],[768,true],[390,true]]){
   const c=await browser.newContext({viewport:{width,height:844},locale:"ko-KR",timezoneId:"Asia/Seoul"});
