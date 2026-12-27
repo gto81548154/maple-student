@@ -31,8 +31,8 @@ async function run(browser, width) {
       const body = audio[path.basename(name, ".mp3")], [from, to] = (req.headers().range || "bytes=0-").slice(6).split("-"), a = +from, z = Math.min(body.length - 1, to ? +to : a + 400000);
       return route.fulfill({ status: 206, contentType: "audio/mpeg", body: body.subarray(a, z + 1), headers: { ...headers, "Accept-Ranges": "bytes", "Content-Range": `bytes ${a}-${z}/${body.length}` } });
     }
-    if (name.endsWith("2024-03-g1.script.json")) return route.fulfill({ headers, json: { examId: "2024-03-g1", title: "가상 회차", items: ["1", "3", "7", "16~17"].map(no => ({ no, sentences: [1, 2].map(i => ({ id: no + "-" + i, speaker: "W (여자)", text: "Bring ____.", answers: ["chalk"], say: "초크", why: "가상 해설", start: 320 + i * 4, end: 323 + i * 4 })) })) } });
-    return name.endsWith(".script.json") ? route.fulfill({ headers, status: 404, body: "" }) : json({});
+    if (name.endsWith("2024-03-g1-clips.json")) return route.fulfill({ headers, json: { examId: "2024-03-g1", title: "가상 회차", items: ["1", "3", "7", "16~17"].map(no => ({ no, sentences: [1, 2].map(i => ({ id: no + "-" + i, speaker: "W (여자)", text: "Bring ____.", answers: ["chalk"], say: "초크", why: "가상 해설", start: 320 + i * 4, end: 323 + i * 4 })) })) } });
+    return name.endsWith("-clips.json") ? route.fulfill({ headers, status: 404, body: "" }) : json({});
   });
   const button = name => page.getByRole("button", { name, exact: true }), text = s => page.getByText(s, { exact: true }).first();
   const now = () => page.evaluate(() => { const a = document.querySelector("audio"); return { t: a.currentTime, paused: a.paused, rate: a.playbackRate }; });

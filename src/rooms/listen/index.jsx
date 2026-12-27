@@ -33,7 +33,7 @@ function SentenceText({ parts, shown }) {
 function Practice({ studentId, examId, exam, query, back }) {
   const { records, record, reset, storageError } = useProgress(progressKey(studentId, examId));
   const clip = useClip(record);
-  const source = useExamAudio(clip.audioRef, studentId, examId);
+  const source = useExamAudio(clip.audioRef, studentId, exam.audio);
   // [254차수] 틀린 번호를 받아 오면 그 번호만 보여 준다. 원하면 전체로 바꿀 수 있다.
   const [whole, setWhole] = useState(false), [speed, setSpeed] = useState(loadSpeed);
   const items = selectItems(exam.items, whole ? null : query);

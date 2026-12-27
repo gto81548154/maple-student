@@ -2,10 +2,10 @@
 const corrected = new Set(["2025-03-g1", "2025-09-g2", "2025-11-g3"]);
 export const needsPrivateAudio = id => corrected.has(String(id).toLowerCase());
 
-// .script.json = [254차수] 빈칸 문장과 발음 해설. 예전 앱(253차수까지)은 .dictation.json을 답 내기 전에도 보여 주므로 이름을 바꿨다.
+// -clips.json = [255차수] 빈칸 문장과 발음 해설. 소리는 그 문장만 모은 -clips.mp3에서 나온다(시각도 그 파일 기준이라 예전 앱이 읽던 .script.json과 이름을 나눴다).
 export function fileUrl(origin, examId, extension) {
   if (!/^[a-z0-9_-]+$/i.test(examId || "")) return null;
-  if (extension !== ".script.json" && (extension !== ".mp3" || needsPrivateAudio(examId))) return null;
+  if (extension !== "-clips.json" && (extension !== ".mp3" || needsPrivateAudio(examId))) return null;
   return origin + "/files/mock-audio/" + examId + extension;
 }
 

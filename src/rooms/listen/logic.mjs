@@ -24,7 +24,10 @@ export function readExam(data, examId) {
     }) };
   });
   // [254차수] checked: false = 원장님이 소리와 해설을 아직 확인하지 않은 자료. 학생에게는 안 보인다.
-  return { title: data.title || examId, page: data.page, checked: data.checked !== false, items };
+  // [255차수] audio = 빈칸 문장만 모은 소리 파일 이름. 없으면 회차 전체 소리를 쓴다.
+  const audio = data.audio || examId;
+  if (!/^[a-z0-9_-]+$/i.test(audio)) throw new Error("소리 파일 이름을 확인해 주세요");
+  return { title: data.title || examId, page: data.page, checked: data.checked !== false, audio, items };
 }
 
 // [254차수] 틀린 번호 → 그 번호의 문장만. 소리가 없는 번호(18번부터)는 뺀다.

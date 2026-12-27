@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { emptyRecord, motherExam, progressKey, readExam, selectItems, sentenceParts, updateRecord, wrongQuery } from "../src/rooms/listen/logic.mjs";
+import { fileUrl } from "../src/rooms/listen/files.mjs";
 
 test("빈칸 덩어리 순서와 단어별 칸을 맞춘다", () => {
   assert.deepEqual(sentenceParts("____ ____ or ____, please.", ["blue chalk", "paper"]),
@@ -56,4 +57,13 @@ test("[254차수] 확인 전 자료는 표시가 남고, 발음 해설은 둘 �
 test("[254차수] 마더텅 고1·고2 회차를 시험으로 바꾼다", () => {
   assert.deepEqual([["r1", 1], ["r2", 2], ["r1", 10], ["r2", 11]].map(a => motherExam(...a)), ["2024-03-g1", "2025-03-g2", "2023-11-g1", "2024-10-g2"]);
   for (const a of [["r3", 1], ["r1", 0], ["r1", 13], ["m1", 1], [undefined, 1]]) assert.equal(motherExam(...a), "");
+});
+
+test("빈칸 문장만 모은 소리 파일을 쓰고, 이름이 이상하면 열지 않는다", () => {
+  const data = more => ({ examId: "2025-03-g1", items: [{ no: "6", sentences: [{ id: "6-3", speaker: "M", text: "It's $____ for ____, ____ off.", answers: ["15", "adults", "10%"], start: 1, end: 2 }] }], ...more });
+  assert.equal(readExam(data({ audio: "2025-03-g1-clips" }), "2025-03-g1").audio, "2025-03-g1-clips");
+  assert.equal(readExam(data(), "2025-03-g1").audio, "2025-03-g1");
+  assert.throws(() => readExam(data({ audio: "../other" }), "2025-03-g1"));
+  assert.deepEqual(readExam(data(), "2025-03-g1").items[0].sentences[0].parts, ["It's $", ["15"], " for ", ["adults"], ", ", ["10%"], " off."]);
+  assert.equal(fileUrl("https://x.invalid", "2025-03-g1-clips", ".mp3"), "https://x.invalid/files/mock-audio/2025-03-g1-clips.mp3");
 });

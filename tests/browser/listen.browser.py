@@ -58,7 +58,7 @@ def run(browser):
                 {"id": key, "year": 2024, "month": month, "grade": 1, "hasAudio": True,
                  "myAttempts": [{"at": "2026-12-20T00:00:00Z", "score": 80, "band": 2}] if month == 3 or solved else []}
                 for key, month in [(EXAM, 3), (MISSING, 4)]]})
-        if path.endswith(".script.json"):
+        if path.endswith("-clips.json"):
             probed.append(path)
             if MISSING in path:
                 return route.fulfill(status=404)
@@ -80,7 +80,7 @@ def run(browser):
     open_hash("home")
     expect(page.get_by_role("button", name=re.compile("학원과 대화"))).to_have_count(0)
     open_hash("mock")
-    with page.expect_response(lambda r: MISSING + ".script.json" in r.url and r.status == 404):
+    with page.expect_response(lambda r: MISSING + "-clips.json" in r.url and r.status == 404):
         page.get_by_role("button", name=re.compile("2024년 4월")).click()
     expect(entry).to_have_count(0)
     assert any(MISSING in path for path in probed)

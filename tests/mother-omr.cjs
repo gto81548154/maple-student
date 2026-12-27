@@ -53,7 +53,7 @@ async function main(){
         return r.fulfill({status:out.status,json:out.data}).catch(()=>{});
       }
       // [254차수] 스크립트 자료는 1회(2024년 3월 고2)에만 있다. 소리는 없어도 화면은 나온다.
-      if(url.pathname.startsWith("/files/mock-audio/"))return url.pathname.endsWith("2024-03-g2.script.json")?r.fulfill({json:{examId:"2024-03-g2",title:"가상 회차",
+      if(url.pathname.startsWith("/files/mock-audio/"))return url.pathname.endsWith("2024-03-g2-clips.json")?r.fulfill({json:{examId:"2024-03-g2",title:"가상 회차",
         items:[["1",1],["3",3],["7",2],["9",1],["16~17",2]].map(([no,n])=>({no,sentences:Array.from({length:n},(_,i)=>({id:no+"-"+(i+1),speaker:"M (남자)",text:"Bring ____.",answers:["chalk"],say:"초크",why:"가상 해설",start:1,end:2}))}))}}):r.fulfill({status:404,body:""});
       if(url.pathname==="/api/notebooks/shelf-r2/contents")return r.fulfill({json:{rows:[1,2,3].map(round=>({round,exam:"2024-0"+(round+2)+"-g2",numbers:[21,22,23,24,29,30,31,32,33,34,35,36,37,38,39,40,41]}))}});
       leaks.push(url.pathname);return r.abort();

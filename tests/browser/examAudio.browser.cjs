@@ -44,7 +44,7 @@ async function run(browser, shared) {
     if (name === "/student-bundle") return json({ student: { id, name: "가상", grade: "고1" },
       todos: {}, checklistData: {}, records: {}, videos: [], vocabWrongWords: {} });
     if (name === "/mock/rounds") return json({ rounds });
-    if (name.endsWith(".script.json")) return json({ examId: name.split("/").pop().split(".")[0],
+    if (name.endsWith("-clips.json")) return json({ examId: name.split("/").pop().replace("-clips.json", ""),
       items: [{ no: "01", sentences: [{ id: "a", text: "____!", answers: ["Hello"], start: 0.3, end: 1 }] }] });
     if (name === "/exam70/listen") {
       const body = req.postDataJSON(), h = req.headers();
