@@ -1,13 +1,12 @@
 // [250차수] 회차 화면 — 지금 번호 찾기·문제지 옮기기·답 고른 뒤 넘어가기
 import test from "node:test"; import assert from "node:assert/strict";
-import { columnLeft, nextNumber, partStarts, resumeAt, sheetScroll, sheetZoom, toeicSheetOk, unitAt, unitOf } from "../src/domain/toeicSheet.mjs";
+import { columnLeft, nextNumber, resumeAt, sheetScroll, sheetZoom, toeicSheetOk, unitAt, unitOf } from "../src/domain/toeicSheet.mjs";
 const units = []; { let t = 100; for (let n = 1; n <= 31; n++) { units.push([n, 1, t, t + 15]); t += 20; } for (let n = 32; n <= 98; n += 3) { units.push([n, 3, t, t + 70]); t += 78; } }
 test("듣는 초로 지금 문제를 찾는다", () => {
   assert.equal(unitAt(units, 0), -1); assert.equal(unitAt(units, 99), -1);
   assert.equal(units[unitAt(units, 100)][0], 1); assert.equal(units[unitAt(units, 118)][0], 1); assert.equal(units[unitAt(units, 120)][0], 2);
   assert.equal(units[unitAt(units, 99999)][0], 98);
   assert.equal(unitOf(units, 34)[0], 32); assert.equal(unitOf(units, 35)[0], 35); assert.equal(unitOf(units, 100)[0], 98); assert.equal(unitOf(units, 7)[0], 7);
-  assert.deepEqual(partStarts(units), [1, 7, 32, 71].map(n => unitOf(units, n)[2]));
 });
 test("끝까지 들은 회차는 처음부터, 듣던 회차는 그 자리부터", () => {
   assert.equal(resumeAt(144, 2730), 144); assert.equal(resumeAt(2730, 2730), 0); assert.equal(resumeAt(2725, 2730), 0);

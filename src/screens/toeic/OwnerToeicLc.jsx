@@ -94,7 +94,7 @@ export function OwnerToeicLc() {
           {picked ? (picked === q.a ? "맞았어요" : `틀렸어요. 정답은 ${q.a}예요`) : clip.loading ? "소리를 불러오는 중이에요" : "듣고 고르세요"}</div>
         <div style={{ height: 8, borderRadius: 8, background: UI.line, overflow: "hidden", margin: "13px 0" }}><div style={{ width: (whole ? clip.at * 100 : 0) + "%", height: "100%", background: PURPLE }}/></div>
         {picked ? <div style={{ display: "flex", gap: 6 }}>
-          {[["", "전체"], ["q", "질문"], [q.a, "정답 " + q.a], ...(picked === q.a ? [] : [[picked, "내 답 " + picked]])].map(([part, label]) => { const color = part === q.a ? GREEN : PURPLE;
+          {[["", "이 문제"], ["q", "질문"], [q.a, "정답 " + q.a], ...(picked === q.a ? [] : [[picked, "내 답 " + picked]])].map(([part, label]) => { const color = part === q.a ? GREEN : PURPLE;
             return <button key={label} aria-label={label + " 다시 듣기"} onClick={() => listen(q, part)} style={{ ...small, flex: 1, padding: "8px 0", fontSize: 13, whiteSpace: "nowrap", borderColor: color, color }}>▶ {label}</button>; })}
         </div> : <div style={{ display: "flex", justifyContent: "center", gap: 8 }}>
           <button onClick={() => listen(q)} style={small}>▶ 다시 듣기</button>

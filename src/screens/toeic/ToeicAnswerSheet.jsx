@@ -28,7 +28,7 @@ export function ToeicAnswerSheet({ sheet, num, onNum, onListen, listening, child
       </details>}
     </div>}
     <div style={box}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontWeight: 900, fontSize: 16, color: UI.text }}><span>답 고르기</span><span style={{ fontSize: 14, color: UI.sub }}>{count} / 100</span></div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, fontWeight: 900, fontSize: 16, color: UI.text }}><span>답 고르기{onListen && <span style={{ fontSize: 12.5, fontWeight: 700, color: UI.sub }}> · ▶ 번호 = 그 문제만 듣기</span>}</span><span style={{ fontSize: 14, color: UI.sub }}>{count} / 100</span></div>
       {error && <p role="alert" style={{ fontSize: 13, color: PURPLE, marginTop: 6 }}>{error}</p>}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 5, margin: "10px 0" }}>
         {Array.from({ length: 10 }, (_, n) => { const full = answers.slice(n * 10, n * 10 + 10).every(Boolean);
@@ -37,7 +37,8 @@ export function ToeicAnswerSheet({ sheet, num, onNum, onListen, listening, child
       {numbers.slice(page * 10, page * 10 + 10).map(number => {
         const index = number - numbers[0], mine = answers[index];
         return <div key={number} role="group" aria-label={number + "번 답"} style={{ padding: "4px 0", display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ width: 34, flexShrink: 0, fontSize: 14.5, fontWeight: 900, color: number === num ? PURPLE : UI.text }}>{number}</span>
+          {onListen ? <button aria-label={number + "번 소리 " + (listening === number ? "멈춤" : "듣기")} onClick={() => onListen(number)} style={{ ...btn(listening === number), width: 58, flexShrink: 0, padding: 0, whiteSpace: "nowrap", border: "1px solid " + PURPLE, color: listening === number ? "#fff" : PURPLE }}>{listening === number ? "❚❚" : "▶"} {number}</button>
+            : <span style={{ width: 34, flexShrink: 0, fontSize: 14.5, fontWeight: 900, color: number === num ? PURPLE : UI.text }}>{number}</span>}
           {toeicChoices(section, number).split("").map(choice => <button key={choice} disabled={busy || !!error} aria-label={number + "번 " + choice} aria-pressed={mine === choice} onClick={() => edit(index, mine === choice ? null : choice)} style={{ ...btn(mine === choice), flex: 1, fontSize: 15 }}>{choice}</button>)}
         </div>;
       })}

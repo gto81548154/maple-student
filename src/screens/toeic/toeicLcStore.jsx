@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { WORKER_ORIGIN } from "../../core/config.jsx";
 import { toeicFile, toeicWho } from "../../core/toeicAccess.jsx";
 import { emptyLcLog, readLcLog, toeicLcOk } from "../../domain/toeicLc.mjs";
-import { toeicSheetOk } from "../../domain/toeicSheet.mjs";
+import { PLAY_MODES, toeicSheetOk } from "../../domain/toeicSheet.mjs";
 
 // [249차수] 토익 자리표 — 한 번 받으면 앱을 끌 때까지 다시 안 받는다. LC 5문제와 회차 화면이 같이 쓴다.
 function makeTable(key, ok) {
@@ -27,3 +27,7 @@ export const useToeicSheetMap = makeTable("toeic/sheet.json", toeicSheetOk);   /
 const logKey = () => "mapl_toeic_lc_v1:" + WORKER_ORIGIN + ":" + toeicWho();
 export const loadLcLog = () => { try { return readLcLog(window.localStorage.getItem(logKey())); } catch { return emptyLcLog(); } };
 export const saveLcLog = log => { try { window.localStorage.setItem(logKey(), JSON.stringify(log)); return true; } catch { return false; } };
+// [252차수] 회차에서 어디까지 들을지(한 문제·한 파트·전체) — 이 기기에서 마지막에 고른 것. 처음에는 한 문제.
+const MODE_KEY = "mapl_toeic_play_v1";
+export const loadPlayMode = () => { try { const m = window.localStorage.getItem(MODE_KEY); return PLAY_MODES.includes(m) ? m : "one"; } catch { return "one"; } };
+export const savePlayMode = m => { try { window.localStorage.setItem(MODE_KEY, m); } catch { /* 못 남겨도 이번에는 그대로 쓴다 */ } };

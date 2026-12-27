@@ -13,7 +13,7 @@ export function useToeicClip() {
   const play = async (test, from, to, clip = "") => {
     const a = el.current, my = ++turn.current;
     if (!a) return;
-    seg.current = { from, to };
+    seg.current = { from, to, left: 3 };
     setState({ ...STOP, clip, loading: true });
     try {
       if (src.current !== test) {
@@ -42,7 +42,12 @@ export function useToeicClip() {
     onError={() => { if (!src.current) return; src.current = ""; patch({ loading: false, playing: false, error: "소리를 불러오지 못했어요. 인터넷을 확인하고 다시 들어 주세요." }); }}
     onTimeUpdate={e => {
       const a = e.currentTarget, s = seg.current;
-      if (!s || a.seeking || a.currentTime < s.from - .5) return;
+      if (!s || a.seeking) return;
+      // [252차수] 엉뚱한 자리에서 나오면 다시 옮기고, 그래도 안 되면 멈춘다 — 회차 소리가 통째로 나오지 않게
+      if (a.currentTime < s.from - .5) {
+        if (s.left-- > 0) { a.currentTime = s.from; return; }
+        a.pause(); patch({ playing: false, loading: false, error: "소리를 그 문제로 옮기지 못했어요. ▶ 다시 듣기를 눌러 주세요." }); return;
+      }
       if (a.currentTime >= s.to) { a.pause(); patch({ at: 1, playing: false, ended: true }); return; }
       patch({ at: Math.max(0, (a.currentTime - s.from) / (s.to - s.from)), ended: false });
     }}/>;

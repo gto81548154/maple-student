@@ -12,8 +12,16 @@ export function unitAt(units, sec) {
   return at;
 }
 export const unitOf = (units, n) => units.find(u => n >= u[0] && n < u[0] + u[1]);
-// 파트마다 첫 문제가 시작하는 자리
-export const partStarts = units => [1, 7, 32, 71].map(n => units.find(u => u[0] === n)[2]);
+export const partOf = n => (n < 7 ? 1 : n < 32 ? 2 : n < 71 ? 3 : 4);
+// [252차수] 어디까지 들을지 — one: 그 문제만(파트3·4는 대화 하나에 문제가 셋) · part: 그 문제부터 그 파트 끝까지 · all: 끝까지
+export const PLAY_MODES = ["one", "part", "all"];
+export function playRange(units, mode, n) {
+  const u = unitOf(units, n), p = partOf(n);
+  if (mode === "one") return { from: u[2], to: u[3] };
+  if (mode === "part") return { from: u[2], to: units.filter(x => partOf(x[0]) === p).pop()[3] };
+  return { from: n === 1 ? 0 : u[2], to: Infinity };
+}
+export const unitName = u => (u[1] > 1 ? `${u[0]}~${u[0] + u[1] - 1}번` : `${u[0]}번`);
 // 지난번 듣던 자리에서 이어 들을 초. 거의 안 들었거나 끝까지 들었으면 0(처음부터).
 export const resumeAt = (sec, dur) => { const at = Number(sec) || 0; return at > 5 && dur > 0 && at < dur - 10 ? at : 0; };
 // 답을 고른 뒤 넘어갈 번호. 듣는 중이면 지금 나오는 묶음 안에서만 넘어간다(다음 문제 소리가 나오면 저절로 옮겨 간다).
