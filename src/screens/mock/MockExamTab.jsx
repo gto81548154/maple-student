@@ -1,6 +1,7 @@
 import { TAP } from "../../theme/tokens.jsx";
 import { useEffect, useState } from "react";
 import { getSelfAccessToken } from "../../core/bundle.jsx";
+import { IS_STAFF_VIEW } from "../../core/auth.jsx";
 import { WORKER_ORIGIN } from "../../core/config.jsx";
 import { fetchWithTimeout } from "../../core/net.jsx";
 import { replaceRoute } from "../../core/route.jsx";
@@ -10,6 +11,8 @@ import { MockResultScreen } from "./MockResultScreen.jsx";
 import { MockTimerScreen } from "./MockTimerScreen.jsx";
 import { TabletExamNotice } from "./TabletExamNotice.jsx";
 import { ListenEntry } from "../../rooms/listen/ListenEntry.jsx";
+import { QuestionListen } from "../../rooms/listen/QuestionListen.jsx";
+import { loadWrong, questionCuts, saveWrong } from "../../rooms/listen/questions.mjs";
 
 export function MockExamTab({ studentId, onBusy, onListen }) {
   const [loading, setLoading] = useState(true);
@@ -17,7 +20,7 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
   const [rounds, setRounds] = useState([]);
   const [notice, setNotice] = useState("");
   const [sel, setSel] = useState(null);            // 고른 회차 — null이면 목록
-  const [view, setView] = useState("menu");        // sel이 있을 때: "menu" | "exam70" | "exam50" | "answer" | "result"
+  const [view, setView] = useState("menu");        // sel이 있을 때: "menu" | "exam70" | "exam50" | "answer" | "result" | "questions"
   // [101차수] 시험 진행·답 입력·제출 화면이면 "바쁨"을 위(App)에 알린다 — 앱 업데이트 단추가 이때는 새로고침을 안 하게.
   //   (답은 찍을 때마다 폰에 임시 저장되지만, 제출 중이거나 시간 재는 중에 화면이 바뀌면 곤란하다)
   useEffect(() => {
@@ -112,6 +115,7 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
         onBack={() => setView("menu")}
         onSubmitted={(res, noL) => {
           setExam(null);            // 끝난 시험 기록 청소 (제출 완료)
+          if (!(res.noListening ?? noL)) saveWrong(studentId, sel.id, (res.wrong || []).map(w => w.n));   // [253차수] 문제별 듣기의 "지난번에 틀림"
           setResult({ ...res, noListening: res.noListening != null ? res.noListening : noL });
           setView("result");
           load();                   // 지난 기록 배지 갱신
@@ -123,7 +127,12 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
 
   // ── 결과 화면 ──
   if (sel && view === "result" && result) {
-    return <MockResultScreen round={sel} result={result} onDone={() => { setResult(null); setView("menu"); }} />;
+    return <MockResultScreen studentId={studentId} round={sel} result={result} onDone={() => { setResult(null); setView("menu"); }} />;
+  }
+
+  // ── [253차수] 문제별 듣기 — 이 회차 답을 한 번이라도 낸 학생만, 시험이 도는 동안은 안 됨 ──
+  if (sel && view === "questions" && !runningExam) {
+    return <QuestionListen key={sel.id} studentId={studentId} round={sel} title={mockRoundTitle(sel) + " 듣기"} wrong={loadWrong(studentId, sel.id)} onBack={() => setView("menu")} />;
   }
 
   // ── 시계 화면 ──
@@ -165,7 +174,7 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
       go();
     };
 
-    const attempts = Array.isArray(r.myAttempts) ? r.myAttempts : [];
+    const attempts = Array.isArray(r.myAttempts) ? r.myAttempts : [], solved = attempts.length > 0 || IS_STAFF_VIEW;   // 선생님·원장이 보는 화면은 답을 못 내므로 그냥 연다
     return (
       <div>
         <button onClick={() => {
@@ -254,6 +263,19 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
           </button>
           )}
 
+          {r.hasAudio && questionCuts(r.id) && (
+            <button style={menuBtn(solved && !runningExam)} onClick={() => {
+              if (runningExam) { alert("시험이 진행 중이에요.\n시험이 끝나고 답을 내면 문제별로 들을 수 있어요."); return; }
+              if (!solved) { alert("이 회차 답을 내면 열려요.\n먼저 [답 입력]에서 답을 내 주세요."); return; }
+              setView("questions");
+            }}>
+              <span style={{ fontSize: 24 }}>🔁</span>
+              <span>
+                <div style={{ fontSize: 15, fontWeight: 700, color: "#2A2A28" }}>문제별 듣기</div>
+                <div style={{ fontSize: 12, color: "#999", marginTop: 2 }}>{solved ? "1~17번 중에 듣고 싶은 문제만 들어요" : "답을 내면 열려요"}</div>
+              </span>
+            </button>
+          )}
           <ListenEntry key={r.id} examId={r.id} onOpen={onListen} style={menuBtn(true)} />
           {attempts.length > 0 && (
             <div style={{ marginTop: 14, borderTop: "1px solid #f0f0f0", paddingTop: 12 }}>
