@@ -31,7 +31,8 @@ async function run(browser, width) {
       const body = audio[path.basename(name, ".mp3")], [from, to] = (req.headers().range || "bytes=0-").slice(6).split("-"), a = +from, z = Math.min(body.length - 1, to ? +to : a + 400000);
       return route.fulfill({ status: 206, contentType: "audio/mpeg", body: body.subarray(a, z + 1), headers: { ...headers, "Accept-Ranges": "bytes", "Content-Range": `bytes ${a}-${z}/${body.length}` } });
     }
-    return name.endsWith(".dictation.json") ? route.fulfill({ headers, status: 404, body: "" }) : json({});
+    if (name.endsWith("2024-03-g1.script.json")) return route.fulfill({ headers, json: { examId: "2024-03-g1", title: "가상 회차", items: ["1", "3", "7", "16~17"].map(no => ({ no, sentences: [1, 2].map(i => ({ id: no + "-" + i, speaker: "W (여자)", text: "Bring ____.", answers: ["chalk"], say: "초크", why: "가상 해설", start: 320 + i * 4, end: 323 + i * 4 })) })) } });
+    return name.endsWith(".script.json") ? route.fulfill({ headers, status: 404, body: "" }) : json({});
   });
   const button = name => page.getByRole("button", { name, exact: true }), text = s => page.getByText(s, { exact: true }).first();
   const now = () => page.evaluate(() => { const a = document.querySelector("audio"); return { t: a.currentTime, paused: a.paused, rate: a.playbackRate }; });
@@ -44,7 +45,7 @@ async function run(browser, width) {
   await page.getByRole("tab", { name: "더보기" }).click(); await text("모의고사").click();
 
   // 1) 답을 안 낸 회차는 안 열린다
-  await open("2024년 3월 · 고1"); await text("답을 내면 열려요").waitFor(); await shot("lock"); await text("문제별 듣기").click();
+  await open("2024년 3월 · 고1"); await text("답을 내면 열려요").waitFor(); await page.waitForTimeout(300); assert.equal(await page.getByRole("button", { name: /스크립트 공부/ }).count(), 0, "답을 내기 전에는 스크립트가 없다"); await shot("lock"); await text("문제별 듣기").click();
   assert.match(alerts.pop(), /답을 내면 열려요/); assert.equal(await button("1번 듣기").count(), 0);
   // 2) 답을 내면 결과에서 틀린 듣기만 바로 듣는다
   await page.evaluate(() => localStorage.setItem("maple_mock_draft_sample", JSON.stringify({ v: 1, roundId: "2024-03-g1", noListening: false, answers: Array(45).fill(1), page: 7 })));
@@ -53,7 +54,12 @@ async function run(browser, width) {
   assert.deepEqual(await page.getByRole("button", { name: /^[\d~]+번 듣기$/ }).allInnerTexts(), ["▶ 듣기", "▶ 듣기"]);
   await text("16번 내 답 ① 정답 ④, 17번 내 답 ⑤ 정답 ④").waitFor();
   await button("16~17번 듣기").click(); await playingAt(1219.3); await shot("result"); await button("16~17번 멈춤").click();
-  await button("확인").click();
+  // 틀린 번호의 스크립트만 — 정답을 보면 발음 해설이 나오고, 빠르기가 문장에도 먹는다
+  await page.getByRole("button", { name: /^틀린 듣기 스크립트 공부.*3번, 16~17번만 나와요$/s }).click(); await text("틀린 듣기 스크립트").waitFor(); await wide();
+  assert.equal(await page.getByRole("button", { name: /문장 끝$/ }).count(), 2);
+  await button("처음부터 하기").click(); await button("▶ 듣기 (남은 2번)").click(); await playingAt(324); await button("정답 보기").click(); await text("[초크]").waitFor(); await wide(); await shot("script");
+  await button("닫기").click(); await button("‹ 결과로").click(); await text("틀린 듣기 다시 듣기").waitFor();
+  await button("확인").click(); await page.getByRole("button", { name: /^틀린 듣기 스크립트 공부/ }).waitFor();
   // 3) 누른 문제만 나오고, 끝나면 멈추고 다음 문제로 안 넘어간다
   await text("문제별 듣기").click(); assert.equal(await page.getByText("지난번에 틀림").count(), 2); await wide();
   await button("7번 듣기").click(); await playingAt(610.1); await button("느리게").click(); assert.equal((await now()).rate, .8); await shot("list");

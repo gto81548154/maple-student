@@ -9,7 +9,7 @@ const site = "https://school.invalid", api = "https://sync.invalid";
 const secret = () => randomBytes(32).toString("hex");
 const ids = ["2025-03-g1", "2025-09-g2", "2025-11-g3"];
 const rounds = ids.map((id, i) => ({ id, year: 2025, month: [3, 9, 11][i], grade: i + 1,
-  hasAudio: true, audioPath: "/files/mock-audio/" + id + ".mp3" }));
+  hasAudio: true, myAttempts: [{ at: "2026-12-20T00:00:00Z", score: 80, band: 2 }], audioPath: "/files/mock-audio/" + id + ".mp3" }));
 // MPEG-1 Layer III, 128kbps, 44.1kHz. 무음 프레임만 4초 분량 생성한다.
 const silence = Buffer.alloc(417 * 160);
 for (let i = 0; i < silence.length; i += 417) silence.writeUInt32BE(0xfffb9064, i);
@@ -44,7 +44,7 @@ async function run(browser, shared) {
     if (name === "/student-bundle") return json({ student: { id, name: "가상", grade: "고1" },
       todos: {}, checklistData: {}, records: {}, videos: [], vocabWrongWords: {} });
     if (name === "/mock/rounds") return json({ rounds });
-    if (name.endsWith(".dictation.json")) return json({ examId: name.split("/").pop().split(".")[0],
+    if (name.endsWith(".script.json")) return json({ examId: name.split("/").pop().split(".")[0],
       items: [{ no: "01", sentences: [{ id: "a", text: "____!", answers: ["Hello"], start: 0.3, end: 1 }] }] });
     if (name === "/exam70/listen") {
       const body = req.postDataJSON(), h = req.headers();
@@ -102,7 +102,7 @@ async function run(browser, shared) {
     await empty();
     assert.equal((await exam()).phase, "done");
     await click("회차 메뉴로");
-    await click("듣기 빈칸 받아쓰기");
+    await page.getByRole("button", { name: /^듣기 스크립트 공부/ }).click();
     await click("처음부터 하기");
     await click("▶ 듣기 (남은 2번)");
     await playing();

@@ -28,7 +28,7 @@ async function main(){
       const stub={config:'export const WORKER_ORIGIN=location.origin;',
         auth:'export const IS_STAFF_VIEW=location.search.includes("staff");',
         bundle:'export const getSelfAccessToken=()=>"virtual";',
-        tablet:'export const isTablet=()=>location.search.includes("tablet"),beforeTabletEnd=fn=>{window.leave=fn;return ()=>{};};'};
+        tablet:'export const tabletConnected=()=>true,isTablet=()=>location.search.includes("tablet"),beforeTabletEnd=fn=>{window.leave=fn;return ()=>{};};'};
       b.onResolve({filter:/core\/(config|auth|bundle|tablet)\.jsx?$/},a=>({path:a.path.split("/").pop().split(".")[0],namespace:"mock"}));
       // 본문노트 창은 무엇을 열라고 했는지만 본다.
       b.onLoad({filter:/notebook\/Notebook\.jsx$/},()=>({loader:"jsx",contents:'export default ({assignment,close})=><dialog open className="fake-note"><b>{assignment.id}</b><i>{assignment.title}</i><button onClick={close}>노트 닫기</button></dialog>;'}));
@@ -52,6 +52,9 @@ async function main(){
         if(url.pathname==="/mother/state"&&d.delay)await new Promise(x=>setTimeout(x,d.delay));
         return r.fulfill({status:out.status,json:out.data}).catch(()=>{});
       }
+      // [254차수] 스크립트 자료는 1회(2024년 3월 고2)에만 있다. 소리는 없어도 화면은 나온다.
+      if(url.pathname.startsWith("/files/mock-audio/"))return url.pathname.endsWith("2024-03-g2.script.json")?r.fulfill({json:{examId:"2024-03-g2",title:"가상 회차",
+        items:[["1",1],["3",3],["7",2],["9",1],["16~17",2]].map(([no,n])=>({no,sentences:Array.from({length:n},(_,i)=>({id:no+"-"+(i+1),speaker:"M (남자)",text:"Bring ____.",answers:["chalk"],say:"초크",why:"가상 해설",start:1,end:2}))}))}}):r.fulfill({status:404,body:""});
       if(url.pathname==="/api/notebooks/shelf-r2/contents")return r.fulfill({json:{rows:[1,2,3].map(round=>({round,exam:"2024-0"+(round+2)+"-g2",numbers:[21,22,23,24,29,30,31,32,33,34,35,36,37,38,39,40,41]}))}});
       leaks.push(url.pathname);return r.abort();
     });
@@ -182,6 +185,16 @@ async function main(){
     const before=server.calls.length,s=await device(server,390);
     await s.open("staff");await s.click(/^1회/);await s.fill(1,3);await s.gone("저장");await s.click("‹ 회차 선택");await s.has("3개 씀");
     assert.equal(server.calls.length,before);assert.equal(await s.page.evaluate(()=>localStorage.length),0);ok("미니 정상, 선생님 화면은 읽지도 보내지도 않음");
+    // 10. 틀린 듣기 번호만 스크립트 공부
+    const c=await device(fakeMother(),360);
+    await c.open();await c.click("1회");await c.fill(1,2);await c.fill(3,3,4);await c.fill(4,6);await c.fill(7,7,1);await c.fill(8,8);await c.fill(9,9,2);await c.fill(10,45);
+    await c.click("답안 확인");await c.click("제출하고 채점하기");await c.has("3번, 7번, 9번만 나와요");await c.shot("스크립트단추-360");
+    await c.click(/^틀린 듣기 스크립트 공부/);await c.has("틀린 듣기 스크립트");
+    assert.deepEqual(await c.page.getByRole("button",{name:/문장 끝$/}).allInnerTexts().then(a=>a.map(t=>t.split(/\s/)[0])),["3번","7번","9번"]);await c.shot("스크립트목록-360");
+    await c.click("처음부터 하기");const seen=[];
+    for(let k=0;k<6;k++){seen.push((await c.page.locator("h2").first().innerText()).split(" ")[0]);await c.click(k<5?"다음 ›":"목록으로");}
+    assert.deepEqual(seen,["3-1","3-2","3-3","7-1","7-2","9-1"]);
+    await c.click("‹ 결과로");await c.has("틀린 번호를 책에서 다시 풀어 보세요");ok("틀린 듣기 번호의 문장만 차례로 나오고, 닫으면 결과표로 돌아감");
     const old=fakeMother();old.mode="old";const o=await device(old,390);
     await o.open();await o.click(/^1회/);await o.fill(1,13);await o.has("이 폰에 저장됨");await o.open();await o.has("13개 씀");await o.gone("불러오지 못했어요");
     assert.equal(old.calls.length,2);ok("서버에 새 기능이 없어도 폰에서는 이어 쓰기가 됨");

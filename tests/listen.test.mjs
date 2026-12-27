@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { emptyRecord, progressKey, readExam, selectItems, sentenceParts, updateRecord } from "../src/rooms/listen/logic.mjs";
+import { emptyRecord, motherExam, progressKey, readExam, selectItems, sentenceParts, updateRecord, wrongQuery } from "../src/rooms/listen/logic.mjs";
 
 test("빈칸 덩어리 순서와 단어별 칸을 맞춘다", () => {
   assert.deepEqual(sentenceParts("____ ____ or ____, please.", ["blue chalk", "paper"]),
@@ -37,4 +37,23 @@ test("기록은 학생과 회차를 모두 구별한다", () => {
   assert.notEqual(progressKey("a", "b:c"), progressKey("a:b", "c"));
   assert.notEqual(progressKey("a", "first"), progressKey("a", "second"));
   assert.notEqual(progressKey("a", "first"), progressKey("b", "first"));
+});
+
+test("[254차수] 틀린 번호만 고르고 독해 번호는 뺀다", () => {
+  const items = ["1", "3", "7", "9", "16~17"].map(no => ({ no })), pick = wrong => selectItems(items, wrongQuery(wrong)).map(q => q.no);
+  assert.deepEqual(pick([3, 7, 9, 24]), ["3", "7", "9"]);
+  assert.deepEqual(pick([17, 30]), ["16~17"]);
+  assert.equal(wrongQuery([18, 45, 0]), "");
+});
+
+test("[254차수] 확인 전 자료는 표시가 남고, 발음 해설은 둘 다 있을 때만 붙는다", () => {
+  const s = { id: "a", speaker: "M", text: "____!", answers: ["Hello"], start: 2, end: 5 }, exam = more => readExam({ examId: "x", items: [{ no: "1", sentences: [{ ...s, ...more }] }], ...(more?.data || {}) }, "x");
+  assert.equal(exam().checked, true); assert.equal(exam({ data: { checked: false } }).checked, false);
+  assert.equal(exam({ say: "헐로우" }).items[0].sentences[0].say, undefined);
+  assert.equal(exam({ say: "헐로우", why: "까닭" }).items[0].sentences[0].why, "까닭");
+});
+
+test("[254차수] 마더텅 고1·고2 회차를 시험으로 바꾼다", () => {
+  assert.deepEqual([["r1", 1], ["r2", 2], ["r1", 10], ["r2", 11]].map(a => motherExam(...a)), ["2024-03-g1", "2025-03-g2", "2023-11-g1", "2024-10-g2"]);
+  for (const a of [["r3", 1], ["r1", 0], ["r1", 13], ["m1", 1], [undefined, 1]]) assert.equal(motherExam(...a), "");
 });

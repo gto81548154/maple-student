@@ -1,12 +1,13 @@
 import { TAP } from "../../theme/tokens.jsx";
 import { useState } from "react";
 import { MOCK_CIRCLED, mockRoundTitle } from "../../domain/mock.jsx";
+import { ListenEntry, ScriptStudy } from "../../rooms/listen/ListenEntry.jsx";
 import { QuestionPlayer } from "../../rooms/listen/QuestionListen.jsx";
 import { questionCuts, questionNo } from "../../rooms/listen/questions.mjs";
 
 // ─── 결과 화면: 점수·등급·듣기/독해·틀린 문항 (제출한 뒤에만 정답이 보인다) ───
 export function MockResultScreen({ studentId, round, result, onDone }) {
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useState(false), [script, setScript] = useState("");
   const card = { background: "#fff", borderRadius: 14, border: "1px solid #eee", padding: 18 };
   const wrong = Array.isArray(result.wrong) ? result.wrong : [];
   const ca = Array.isArray(result.correctAnswers) ? result.correctAnswers : [];
@@ -16,6 +17,7 @@ export function MockResultScreen({ studentId, round, result, onDone }) {
   // [253차수] 틀린 듣기는 그 자리에서 다시 듣는다. 16번과 17번은 소리가 하나라 한 줄로 묶는다.
   const missed = round.hasAudio && !result.noListening && questionCuts(round.id) ? wrong.filter(w => w.n <= 17) : [];
   const rows = [...new Set(missed.map(w => questionNo(w.n)))].map(no => ({ no, note: missed.filter(w => questionNo(w.n) === no).map(w => `${no === "16~17" ? w.n + "번 " : ""}내 답 ${w.my == null ? "없음" : MOCK_CIRCLED[w.my]} 정답 ${MOCK_CIRCLED[ca[w.n - 1]] || "?"}`).join(", ") }));
+  if (script) return <ScriptStudy studentId={studentId} examId={round.id} query={script} onBack={() => setScript("")} />;
   return (
     <div>
       <div style={{ ...card, textAlign: "center" }}>
@@ -43,6 +45,7 @@ export function MockResultScreen({ studentId, round, result, onDone }) {
         {rows.length > 0 && <section aria-label="틀린 듣기 다시 듣기" style={{ textAlign: "left", marginTop: 16 }}>
           <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>틀린 듣기 다시 듣기</div>
           <QuestionPlayer studentId={studentId} round={round} rows={rows} />
+          <ListenEntry examId={round.id} wrong={missed.map(w => w.n)} onOpen={(_, q) => setScript(q)} style={{ width: "100%", minHeight: TAP, marginTop: 12, padding: "12px 14px", borderRadius: 12, border: "1.5px solid #14783f", background: "#fff", fontFamily: "inherit", cursor: "pointer" }} />
         </section>}
         <button onClick={() => setShowAll(s => !s)} style={{ minHeight: TAP, marginTop: 14, border: "1px solid #e5e5e5", background: "#fff", color: "#666", fontSize: 13, fontWeight: 700, borderRadius: 999, padding: "8px 16px", cursor: "pointer" }}>
           {showAll ? "정답 접기" : "정답 전체 보기"}

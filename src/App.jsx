@@ -146,9 +146,9 @@ export default function App() {
   const pickerRef = useRef(null);
   useEffect(() => { if (tab === "videos" && videosFeaturedId == null && pickerRef.current && pickerRef.current.main) setVideosFeaturedId(pickerRef.current.main.video.id); }, [tab]);
   const setTab = (k, extra) => { cameFromRef.current = tabRef.current; pushTabRoute(k, extra); showTab(k); };
-  const openListen = (examId) => {
+  const openListen = (examId, q) => {
     stayTabRoute("mock", { listenFrom: examId });
-    setTab("listen", { e: examId });
+    setTab("listen", { e: examId, ...(q ? { q } : {}) });
   };
   const { passQueue, setPassQueue } = usePassQueue({ progressTree, student, todos });
   const personal = !!studentId && !!student && String(student.id) === studentId && !IS_STAFF_VIEW && !isTablet();

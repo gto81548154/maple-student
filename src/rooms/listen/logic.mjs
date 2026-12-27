@@ -16,15 +16,23 @@ export function readExam(data, examId) {
   const ids = new Set();
   const items = data.items.map(({ no, sentences }) => {
     if (!sentences?.length) throw new Error("문장이 없어요");
-    return { no: String(no), sentences: sentences.map(({ id, speaker, start, end, text, answers }) => {
+    return { no: String(no), sentences: sentences.map(({ id, speaker, start, end, text, answers, say, why }) => {
       if (!id || ids.has(id) || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= end)
         throw new Error("문장 번호와 시각을 확인해 주세요");
       ids.add(id);
-      return { id, speaker, start, end, parts: sentenceParts(text, answers) };
+      return { id, speaker, start, end, parts: sentenceParts(text, answers), ...(say && why ? { say: String(say), why: String(why) } : {}) };
     }) };
   });
-  return { title: data.title || examId, page: data.page, items };
+  // [254차수] checked: false = 원장님이 소리와 해설을 아직 확인하지 않은 자료. 학생에게는 안 보인다.
+  return { title: data.title || examId, page: data.page, checked: data.checked !== false, items };
 }
+
+// [254차수] 틀린 번호 → 그 번호의 문장만. 소리가 없는 번호(18번부터)는 뺀다.
+export const wrongQuery = numbers => numbers.filter(n => n >= 1 && n <= 17).join(",");
+
+// 마더텅 빨간책 고1·고2(12회)는 두 책의 회차 순서가 같다 — 회차 → 우리 시험 번호
+const MOTHER_12 = ["2024-03", "2025-03", "2026-03", "2024-06", "2025-06", "2026-06", "2024-09", "2025-09", "2026-09", "2023-11", "2024-10", "2025-10"];
+export const motherExam = (code, round) => (code === "r1" || code === "r2") && MOTHER_12[round - 1] ? MOTHER_12[round - 1] + "-g" + code[1] : "";
 
 function range(value) {
   const match = /^(\d{1,2})(?:~(\d{1,2}))?$/.exec(value.trim());

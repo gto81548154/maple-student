@@ -16,7 +16,7 @@ MISSING = "2024-04-g1"
 
 def sentence(no, word):
     return {"id": no, "speaker": "M (남자)", "text": "Please bring ____.",
-            "answers": [word], "start": 1, "end": 2.3, "start2": 4, "end2": 5}
+            "answers": [word], "say": f"[{word}] 소리".strip("[]"), "why": f"{word}가 그렇게 들리는 까닭", "start": 1, "end": 2.3, "start2": 4, "end2": 5}
 
 
 DATA = {"title": "연습 회차", "page": "딕테이션 2쪽", "examId": EXAM, "items": [
@@ -42,6 +42,7 @@ def run(browser):
     audio = silent_audio()
     failed_audio = False
     failed_probe = True
+    solved = True
     probed = []
 
     def serve(route):
@@ -54,16 +55,14 @@ def run(browser):
                                        "todos": {}, "records": {}, "checklistData": {}, "videos": [], "vocabWrongWords": {}})
         if path == "/mock/rounds":
             return route.fulfill(json={"success": True, "rounds": [
-                {"id": key, "year": 2024, "month": month, "grade": 1, "hasAudio": True}
+                {"id": key, "year": 2024, "month": month, "grade": 1, "hasAudio": True,
+                 "myAttempts": [{"at": "2026-12-20T00:00:00Z", "score": 80, "band": 2}] if month == 3 or solved else []}
                 for key, month in [(EXAM, 3), (MISSING, 4)]]})
-        if path.endswith(".dictation.json"):
-            if route.request.method == "HEAD":
-                probed.append(path)
+        if path.endswith(".script.json"):
+            probed.append(path)
             if MISSING in path:
                 return route.fulfill(status=404)
-            if route.request.method == "HEAD":
-                return route.fulfill(status=503 if failed_probe else 200)
-            return route.fulfill(json=DATA)
+            return route.fulfill(status=503) if failed_probe else route.fulfill(json=DATA)
         if path.endswith(".mp3"):
             if failed_audio:
                 return route.fulfill(status=503)
@@ -77,24 +76,25 @@ def run(browser):
     def open_hash(fragment):
         page.goto(BASE + "/?id=practice#" + fragment)
 
+    entry = page.get_by_role("button", name=re.compile("^듣기 스크립트 공부"))
     open_hash("home")
     expect(page.get_by_role("button", name=re.compile("학원과 대화"))).to_have_count(0)
     open_hash("mock")
-    with page.expect_response(lambda r: MISSING + ".dictation.json" in r.url and r.status == 404):
+    with page.expect_response(lambda r: MISSING + ".script.json" in r.url and r.status == 404):
         page.get_by_role("button", name=re.compile("2024년 4월")).click()
-    expect(button("듣기 빈칸 받아쓰기")).to_have_count(0)
+    expect(entry).to_have_count(0)
     assert any(MISSING in path for path in probed)
     button("← 회차 목록").click()
     page.get_by_role("button", name=re.compile("2024년 3월")).click()
-    retry = button("받아쓰기 자료를 확인하지 못했어요 · 다시 확인")
+    retry = button("스크립트 자료를 확인하지 못했어요 · 다시 확인")
     expect(retry).to_be_visible()
     failed_probe = False
     retry.click()
-    button("듣기 빈칸 받아쓰기").click()
+    entry.click()
     expect(page).to_have_url(re.compile("#listen\\?e=" + EXAM + "$"))
     expect(button("16~17번 0 / 1문장 끝")).to_be_visible()
     button("‹ 모의고사로").click()
-    expect(button("듣기 빈칸 받아쓰기")).to_be_visible()
+    expect(entry).to_be_visible()
     expect(page.get_by_text("2024년 3월 · 고1", exact=True)).to_be_visible()
     page.go_forward()
     button("처음부터 하기").click()
@@ -118,6 +118,14 @@ def run(browser):
     expect(button("▶ 듣기 (다 들었어요)")).to_be_disabled()
     button("정답 보기").click()
     expect(page.get_by_text("chalk", exact=True)).to_be_visible()
+    expect(page.get_by_text("chalk가 그렇게 들리는 까닭")).to_be_visible()
+    # 정답을 본 뒤에는 횟수를 세지 않고 다시 듣는다
+    button("느리게").click()
+    button("▶ 다시 듣기").click()
+    expect(button("■ 멈춤")).to_be_visible()
+    assert page.locator("audio").evaluate("a => a.playbackRate") == .8
+    expect(button("▶ 다시 듣기")).to_be_visible()
+    button("보통").click()
     button("정답 숨기기").click()
     expect(page.get_by_text("chalk", exact=True)).to_have_count(0)
     button("다음 ›").click()
@@ -130,24 +138,34 @@ def run(browser):
     assert page.locator("audio").evaluate("a => a === window.practiceAudio && a.paused")
     expect(button("▶ 듣기 (다 들었어요)")).to_be_disabled()
     page.reload()
-    expect(button("03번 1 / 2문장 끝")).to_be_visible()
+    expect(button("3번 1 / 2문장 끝")).to_be_visible()
     button("처음부터 하기").click()
     expect(button("▶ 듣기 (다 들었어요)")).to_be_disabled()
     button("닫기").click()
     page.once("dialog", lambda dialog: dialog.dismiss())
-    button("처음부터 다시").click()
-    expect(button("03번 1 / 2문장 끝")).to_be_visible()
+    button("공부한 기록 지우기").click()
+    expect(button("3번 1 / 2문장 끝")).to_be_visible()
     page.once("dialog", lambda dialog: dialog.accept())
-    button("처음부터 다시").click()
-    expect(button("03번 0 / 2문장 끝")).to_be_visible()
+    button("공부한 기록 지우기").click()
+    expect(button("3번 0 / 2문장 끝")).to_be_visible()
 
     open_hash("listen?e=" + EXAM + "&q=3,7")
     page.reload()
-    expect(button("07번 0 / 1문장 끝")).to_be_visible()
+    expect(button("7번 0 / 1문장 끝")).to_be_visible()
     expect(button("16~17번 0 / 1문장 끝")).to_have_count(0)
+    button("전체 문제 보기").click()
+    expect(button("16~17번 0 / 1문장 끝")).to_be_visible()
+    button("틀린 번호만 보기").click()
+    button("처음부터 하기").click()
+    expect(page.get_by_role("heading", name="3-1")).to_be_visible()
+    button("다음 ›").click()
+    expect(page.get_by_role("heading", name="3-2")).to_be_visible()
+    button("다음 ›").click()
+    expect(page.get_by_role("heading", name="7-1")).to_be_visible()
+    button("목록으로").click()
     open_hash("listen?e=" + EXAM + "&q=17")
     expect(button("16~17번 0 / 1문장 끝")).to_be_visible()
-    expect(button("03번 0 / 2문장 끝")).to_have_count(0)
+    expect(button("3번 0 / 2문장 끝")).to_have_count(0)
     button("처음부터 하기").click()
     button("▶ 듣기 (남은 2번)").click()
     expect(button("처음부터 다시 듣기 (남은 1번)")).to_be_visible()
@@ -155,16 +173,20 @@ def run(browser):
                      document.dispatchEvent(new Event('visibilitychange'));""")
     assert page.locator("audio").evaluate("a => a.paused")
     open_hash("listen?e=" + MISSING)
-    expect(page.get_by_text("이 회차는 빈칸 받아쓰기 자료가 아직 없어요")).to_be_visible()
+    expect(page.get_by_text("이 회차는 스크립트 자료가 아직 없어요")).to_be_visible()
     failed_audio = True
     open_hash("listen?e=" + EXAM + "&q=7")
     button("처음부터 하기").click()
-    button("▶ 듣기 (남은 2번)").click()
-    expect(page.get_by_text("소리를 재생할 수 없어요.", exact=False)).to_be_visible()
-    expect(button("▶ 듣기 (남은 2번)")).to_be_enabled()
+    expect(page.get_by_text("듣기 파일을 열 수 없어요.", exact=False)).to_be_visible()
     failed_audio = False
+    button("듣기 다시 시도").click()
     button("▶ 듣기 (남은 2번)").click()
     expect(button("▶ 듣기 (남은 1번)")).to_be_visible()
+    DATA["checked"] = False
+    open_hash("listen?e=" + EXAM)
+    page.reload()
+    expect(page.get_by_text("이 회차는 스크립트 자료가 아직 없어요")).to_be_visible()
+    del DATA["checked"]
     assert not errors, errors
     context.close()
 

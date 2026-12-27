@@ -106,7 +106,7 @@ export function MotherSheet({studentId,book,busyRef,onBack,onMenu,drafts,tasks=[
     const slot={round:view.round,first:view.first,homeworkId:view.homeworkId};
     // 답안지를 연 뒤에 낸 것이 늘었고 쓰던 답이 없으면 = 방금 냈거나, 다른 기기에서 냈거나, 냈는데 답장만 못 받은 것이다.
     const sent=view.kind==="sheet"&&!store.get(slot)&&store.tries(slot).length>view.base;
-    if(view.kind==="result"||sent)return <MotherResult key={JSON.stringify(slot)} {...{book,store,auth,openSheet,onBack:back,onBooks:onBack}}
+    if(view.kind==="result"||sent)return <MotherResult key={JSON.stringify(slot)} {...{studentId,book,store,auth,openSheet,onBack:back,onBooks:onBack}}
       round={view.round} first={view.first} start={view.homeworkId} done={view.kind==="result"?view.done:!!view.done}
       tasks={mine.filter(t=>t.round===view.round&&t.first===view.first)}/>;
     return <Answers key={JSON.stringify(slot)} {...{studentId,book,slot,busyRef,store,onSaved,back}}

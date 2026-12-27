@@ -2,9 +2,10 @@
 const corrected = new Set(["2025-03-g1", "2025-09-g2", "2025-11-g3"]);
 export const needsPrivateAudio = id => corrected.has(String(id).toLowerCase());
 
+// .script.json = [254차수] 빈칸 문장과 발음 해설. 예전 앱(253차수까지)은 .dictation.json을 답 내기 전에도 보여 주므로 이름을 바꿨다.
 export function fileUrl(origin, examId, extension) {
   if (!/^[a-z0-9_-]+$/i.test(examId || "")) return null;
-  if (extension !== ".dictation.json" && (extension !== ".mp3" || needsPrivateAudio(examId))) return null;
+  if (extension !== ".script.json" && (extension !== ".mp3" || needsPrivateAudio(examId))) return null;
   return origin + "/files/mock-audio/" + examId + extension;
 }
 

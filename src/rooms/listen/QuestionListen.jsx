@@ -2,12 +2,11 @@ import { useRef, useState } from "react";
 import { TAB_BAR_H, TAP, UI } from "../../theme/tokens.jsx";
 import { needsPrivateAudio } from "./files.mjs";
 import { lengthRatio, questionCuts } from "./questions.mjs";
+import { SPEEDS, loadSpeed, saveSpeed } from "./speed.mjs";
 import { AudioStatus, useExamAudio } from "./useExamAudio.jsx";
 
 // ═══ [253차수] 모의고사 문제별 듣기 — 누른 문제만 나오고 멈춘다. 답을 낸 뒤에만 열린다(원장 결정 12-27) ═══
 const GREEN = "#14783f", PURPLE = "#6933ba";
-const SPEEDS = [[.8, "느리게"], [1, "보통"], [1.2, "빠르게"]], SPEED_KEY = "maple_mock_question_speed";
-const loadSpeed = () => { try { const v = Number(localStorage.getItem(SPEED_KEY)); return SPEEDS.some(s => s[0] === v) ? v : 1; } catch { return 1; } };
 const dark = on => ({ minHeight: TAP, padding: "0 10px", borderRadius: 10, border: "1px solid " + (on ? "#fff" : "rgba(255,255,255,.35)"), background: on ? "#fff" : "transparent", color: on ? UI.navy : "#fff", fontSize: 14, fontWeight: 800, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" });
 
 // rows = [{ no, note }] — no는 "1"~"15", "16~17"
@@ -62,7 +61,7 @@ export function QuestionPlayer({ studentId, round, rows }) {
     if (t >= s.to) { a.pause(); seg.current = null; setAt(0); return; }
     setAt(Math.max(0, (t - s.from) / (s.to - s.from)));
   };
-  const change = v => { setSpeed(v); if (audio.current) audio.current.playbackRate = v; try { localStorage.setItem(SPEED_KEY, String(v)); } catch { /* 이번에만 쓴다 */ } };
+  const change = v => { setSpeed(v); if (audio.current) audio.current.playbackRate = v; saveSpeed(v); };
   const mid = !playing && at > 0;
   return <>
     <audio ref={audio} preload="metadata" onLoadedMetadata={onMeta} onTimeUpdate={onTime} onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} style={{ display: "none" }}/>

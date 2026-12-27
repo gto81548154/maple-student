@@ -13,7 +13,7 @@ test("시험과 받아쓰기에서 세 회차의 공개 MP3와 예전 저장 주
     assert.equal(publicAudioUrl(origin, id), null);
     assert.equal(publicAudioUrl(origin, id, "/other/old.mp3"), null);
     assert.equal(publicAudioUrl(origin, "other", "/files/mock-audio/" + id + ".mp3?v=1"), null);
-    assert.equal(fileUrl(origin, id, ".dictation.json"), origin + "/files/mock-audio/" + id + ".dictation.json");
+    assert.equal(fileUrl(origin, id, ".script.json"), origin + "/files/mock-audio/" + id + ".script.json");
   }
 });
 
