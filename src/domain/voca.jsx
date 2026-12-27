@@ -49,7 +49,16 @@ export const vocaShortLabel = (id) => (VOCA_BOOK_LABELS[id] ? VOCA_BOOK_LABELS[i
 export const VOCA_UNIT_WORDS = { wm_sn: "DAY", wm_sn26: "DAY", wm_basic: "DAY", wm_hi: "DAY", ve_ess: "UNIT", ve_adv: "UNIT", ve_ety: "DAY", dv_core: "DAY", dv_pro: "DAY", vocabible: "강", toeic_hk: "DAY" };   // [150차수] 보카바이블은 "강"
 // [189차수] 책별 특별 단원 이름 — 번호 대신 이 이름으로 보인다(마플보카의 특별 단원 이름표와 같은 내용). 이동·기록은 번호 그대로.
 //   wm_sn 51 = 수능 2000 맨 끝 "STUDY MORE"(최다 빈출 숙어·유의어·반의어·혼동어, 블랙홀 카드만 있는 단원)
-export const VOCA_UNIT_NAMES = { wm_sn: { 51: "STUDY MORE" }, wm_sn26: { 51: "STUDY MORE" } };
+//   [257차수] vocabible 62~157 = 책 B권의 어원·숙어·테마 낱말(블랙홀 카드만). public/voca.html의 VB_UNIT_NAMES와 같은 표다 — 한쪽을 고치면 다른 쪽도 고친다.
+const vbUnitNames = () => {
+  const m = {}, two = (n) => String(n).padStart(2, "0");
+  let n = 62;
+  for (let d = 1; d <= 40; d++) m[n++] = `어원 DAY ${two(d)}`;
+  for (let d = 1; d <= 38; d++) if (d !== 9 && d !== 10) m[n++] = `숙어 DAY ${two(d)}`;
+  for (let d = 1; d <= 20; d++) m[n++] = `테마 DAY ${two(d)}`;
+  return m;
+};
+export const VOCA_UNIT_NAMES = { wm_sn: { 51: "STUDY MORE" }, wm_sn26: { 51: "STUDY MORE" }, vocabible: vbUnitNames() };
 export const vocaUnitLabel = (id, lec) => VOCA_UNIT_NAMES[id]?.[Number(lec)] || `${VOCA_UNIT_WORDS[id] || "DAY"} ${lec}`;
 const VOCA_RANGE_MARK = /(\d+)\s*[~∼〜～\-–—]\s*(\d+)/g;
 // ─── [내신 4차수] 내신 앱 단어 숙제 줄 읽기 ───

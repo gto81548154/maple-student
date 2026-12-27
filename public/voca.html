@@ -2351,7 +2351,16 @@ let mode = 'all';
 /* [11-28] 책별 특별 단원 이름 — 번호 대신 이 이름으로 보인다(홈 단원 목록·범위·학습 화면 위쪽 줄·토스트 등 전부).
  *   진도·오늘 몫·회독 기록은 그대로 번호(51)로 저장·비교한다. 이름만 바뀐다.
  *   wm_sn 51 = 수능 2000 맨 끝 "STUDY MORE"(최다 빈출 숙어·유의어·반의어·혼동어). 블랙홀 카드만 있어서 블랙홀 층에서만 나온다. */
-const UNIT_NAMES = { wm_sn: { 51: 'STUDY MORE' }, wm_sn26: { 51: 'STUDY MORE' } };
+/* [257차수] 보카바이블 62~157 = 책 B권의 파생어·숙어·테마 낱말(블랙홀 카드만). 번호는 이어서 쓰고 이름만 책 차례로 보인다. 숙어 DAY 9·10은 책에서 속담이라 없다. */
+const VB_UNIT_NAMES = (() => {
+  const m = {}, two = n => String(n).padStart(2, '0');
+  let n = 62;
+  for (let d = 1; d <= 40; d++) m[n++] = `어원 DAY ${two(d)}`;
+  for (let d = 1; d <= 38; d++) if (d !== 9 && d !== 10) m[n++] = `숙어 DAY ${two(d)}`;
+  for (let d = 1; d <= 20; d++) m[n++] = `테마 DAY ${two(d)}`;
+  return m;
+})();
+const UNIT_NAMES = { wm_sn: { 51: 'STUDY MORE' }, wm_sn26: { 51: 'STUDY MORE' }, vocabible: VB_UNIT_NAMES };
 const unitName = n => (BOOK && UNIT_NAMES[BOOK.id] && UNIT_NAMES[BOOK.id][Number(n)]) || '';
 const lecLabel = n => {
   const un = unitName(n); if (un) return un;
