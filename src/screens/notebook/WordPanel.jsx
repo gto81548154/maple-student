@@ -3,7 +3,7 @@ import { WordFolders, FolderFilter } from "../words/WordFolders.jsx";
 import { inFolder } from "../../domain/personalWords.mjs";
 import { request } from "./journal.mjs";
 import {contextMeaning} from "./contextMeaning.mjs";
-import {lookupEnglish,plainLatin} from "../../domain/english.mjs";
+import {lookupEnglish,mapleBelow,plainLatin,withoutPos} from "../../domain/english.mjs";
 
 import {getWordIndex,startWordIndex,subscribeWordIndex} from "../../core/wordIndex.jsx";
 import {WORKER_ORIGIN} from "../../core/config.jsx";
@@ -36,7 +36,9 @@ export function WordCard({box, meta, auth, page, events, append, replay, speechN
   const choice=candidates.length===1 ? candidates[0].base : picked;
   const loading=index.status==="idle"||index.status==="loading"||english.status==="loading";
   const selected=candidates.find(c=>c.base===choice);
-  const hint=contextMeaning(box.context,selected?.meaning,meta.material);
+  const hint=contextMeaning(box.context,withoutPos(selected?.meaning),meta.material);
+  // [251차수] 교재 뜻이 있으면 마플 사전은 그 아래 한 줄로 붙인다.
+  const below=selected?.meaning&&!selected.maple&&!selected.extra ? mapleBelow(selected.base,selected.meaning,english.data) : null;
   const saved=events.some(e=>e.kind==="word" && e.page===page && normalize(e.surface)===normalize(box.text) && e.base===choice);
   return <section className="nb-word-panel" aria-label="낱말 뜻">
     <div className="nb-word-content">
@@ -61,11 +63,13 @@ export function WordCard({box, meta, auth, page, events, append, replay, speechN
         loading ? <span role="status">뜻을 찾고 있어요…</span> :
         english.status==="error" ? <span>영한사전을 열지 못했어요. <button onClick={loadEnglish}>다시 시도</button></span> :
         <span>아직 뜻을 찾지 못했어요. 단어를 목록에 담아 둘 수 있어요.</span>}
+      {selected?.maple&&<small className="nb-maple">마플 사전</small>}
+      {below&&<small className="nb-maple">마플 사전 · {below.meaning}</small>}
       {candidates.some(c=>c.extra)&&<DictionaryCredit/>}
       {candidates.length>1&&!hint&&<span>{selected?.meaning || candidates.map(c=>c.base+" · "+c.meaning).join(" / ")}</span>}
     </div>
     {filing&&<WordFolders auth={auth} w={choice||plainLatin(box.text)} close={()=>file(false)} saved={()=>{
-      if(!saved)append({kind:"word",page,surface:plainLatin(box.text),base:choice,meaning:hint?.save||selected?.meaning||""});
+      if(!saved)append({kind:"word",page,surface:plainLatin(box.text),base:choice,meaning:hint?.save||withoutPos(selected?.meaning)});
       file(false);notify("목록에 반영했어요");
     }}/>}
     <div className="nb-actions"><button className="nb-save-word" disabled={(loading&&!selected?.meaning)||(candidates.length>1&&!choice)} onClick={()=>file(true)}>

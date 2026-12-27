@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {lookupEnglish,parseEnglish,withEnglishResults} from "../src/domain/english.mjs";
+import {joinDictionaries,lookupEnglish,parseEnglish,withEnglishResults} from "../src/domain/english.mjs";
 import {englishWordsIn} from "../src/screens/notebook/wordSpeech.mjs";
 import {releaseSpeed,wheelBoost} from "../src/screens/notebook/scrollMotion.mjs";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const db=parseEnglish(JSON.parse(read("public/en-ko-231.json")));
-const lookup=(text,books)=>lookupEnglish(text,"",books,db);
+// [251차수] 옛 사전만 받아 온 폰에서도 전과 똑같이 찾아야 한다.
+const onlyOld=joinDictionaries(null,JSON.parse(read("public/en-ko-231.json")));
+const lookup=(text,books)=>lookupEnglish(text,"",books,onlyOld);
 
 test("영한사전의 별칭은 뜻이 있는 기본형으로만 이어진다",()=>{
   assert(db.entries.size>48000 && db.aliases.size>44000);
@@ -30,12 +32,12 @@ test("본문의 단어장과 기본 뜻을 우선하고 한국어 풀이와 활�
 });
 test("영어 검색 결과는 교재와 사전을 구별하고 별표 저장에 필요한 뜻을 준다",()=>{
   const hits=[{key:"river",w:"river",hits:[{mean:"교재의 뜻"}]}];
-  assert.equal(withEnglishResults(hits,"River",db),hits);
-  assert.equal(withEnglishResults(hits,"빙하",db),hits);
-  assert.equal(withEnglishResults([],"in common",db)[0].hits[0].mean,"공통으로");
-  assert.equal(withEnglishResults([],"glaciers",db)[0].hits[0].mean,"빙하");
-  assert.equal(withEnglishResults([],"glaciers",db)[0].hits[0].dictionary,true);
-  assert.deepEqual(withEnglishResults([],"qazxwsqaz",db),[]);
+  assert.equal(withEnglishResults(hits,"River",onlyOld),hits);
+  assert.equal(withEnglishResults(hits,"빙하",onlyOld),hits);
+  assert.equal(withEnglishResults([],"in common",onlyOld)[0].hits[0].mean,"공통으로");
+  assert.equal(withEnglishResults([],"glaciers",onlyOld)[0].hits[0].mean,"빙하");
+  assert.equal(withEnglishResults([],"glaciers",onlyOld)[0].hits[0].dictionary,true);
+  assert.deepEqual(withEnglishResults([],"qazxwsqaz",onlyOld),[]);
 });
 test("특수 문자·대체 철자의 화면 위치를 유지한다",()=>{
   assert.deepEqual(englishWordsIn("one-in-a\u0002million tried\u0002and-tested").map(t=>t.text),["one-in-a-million","tried-and-tested"]);

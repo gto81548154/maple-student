@@ -5,6 +5,7 @@ import {WORKER_ORIGIN} from "../../core/config.jsx";
 import {fetchWithTimeout} from "../../core/net.jsx";
 import {useWordVoice} from "../../ui/useWordVoice.jsx";
 import {groupHitsByMean} from "../../domain/wordSearch.jsx";
+import {withoutPos} from "../../domain/english.mjs";
 import "./savedWords.css";
 
 const keyOf=w=>String(w||"").normalize("NFKC").trim().replace(/\s+/g," ").toLowerCase();
@@ -23,7 +24,7 @@ export function useSavedWords(studentId){
     flight.current=token;
     setError("");setBusy(true);
     try{
-      const means=action==="save"?groupHitsByMean(entry.hits).map(g=>g.mean).filter(Boolean).slice(0,8):undefined;
+      const means=action==="save"?groupHitsByMean(entry.hits.filter(h=>!h.below)).map(g=>withoutPos(g.mean)).filter(Boolean).slice(0,8):undefined;
       if(action==="save"&&!means.length)throw Error("뜻이 있는 단어만 저장할 수 있어요.");
       const res=await fetchWithTimeout(WORKER_ORIGIN+"/student-words",{
         method:"POST",headers:{"Content-Type":"application/json"},

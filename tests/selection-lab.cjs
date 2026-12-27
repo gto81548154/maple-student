@@ -20,7 +20,7 @@ async function run(tid){
    try{
     if(u.origin===origin) {
       if(p==="/voca.html"||p==="/voca")return r.fulfill({contentType:"text/html; charset=utf-8",body:await files("/voca.html")});
-      if(p==="/en-ko-231.json")return r.fulfill({contentType:"application/json",body:await files(p)});
+      if(/^\/(?:en-ko-231|maple-dict-\d+)\.json$/.test(p))return r.fulfill({contentType:"application/json",body:await files(p)});
       if(["/staff-selection.js","/staff-selection.css","/staff-export.js","/book-drawer.css"].includes(p))
         return r.fulfill({contentType:p.endsWith(".js")?"application/javascript":"text/css",body:await files(p)});
       if(!/^\/(?:assets\/[\w.-]+\.(?:css|js)|version\.json)?$/.test(p))return r.abort();

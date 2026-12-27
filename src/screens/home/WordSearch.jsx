@@ -1,6 +1,6 @@
 import {SaveStar,SaveNotice,SavedWords,useSavedWords} from "./SavedWords.jsx";
 import {DictionaryCredit,loadEnglish,useEnglish} from "../../core/english.jsx";
-import {withEnglishResults} from "../../domain/english.mjs";
+import {withEnglishResults,withMapleBelow} from "../../domain/english.mjs";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { VOCA_TAB_ENABLED, WORKER_ORIGIN } from "../../core/config.jsx";
 import { getWordIndex, startWordIndex, subscribeWordIndex } from "../../core/wordIndex.jsx";
@@ -55,7 +55,8 @@ function WordSearchForStudent({ drawer, student, studentId, examRanges, examDday
   const english=useEnglish();
   const results=useMemo(()=>query ? withEnglishResults(searchWords(idx.sources,query,8),query,english.data) : [],[idx.sources,query,english.data]);
   // 뜻 카드는 누른 순간의 결과로 굳히지 않는다 — 책이 뒤늦게 도착하면(처음 받는 중) 그 책의 뜻도 카드에 이어 붙는다.
-  const card = useMemo(() => (picked ? (searchWords(idx.sources, picked.w, 30).find((e) => e.key === picked.key) || picked) : null), [idx.sources, picked]);
+  // [251차수] 교재 뜻 아래에 마플 사전 뜻을 한 칸 더 붙인다.
+  const card = useMemo(() => (picked ? withMapleBelow(searchWords(idx.sources, picked.w, 30).find((e) => e.key === picked.key) || picked, english.data) : null), [idx.sources, picked, english.data]);
   const loading = idx.status === "loading";
   const failedAll = idx.status === "error";
 
