@@ -43,6 +43,7 @@ def run(browser):
     failed_audio = False
     failed_probe = True
     solved = True
+    failed_rounds = False
     probed = []
 
     def serve(route):
@@ -53,6 +54,8 @@ def run(browser):
         if path == "/student-bundle":
             return route.fulfill(json={"student": {"id": "practice", "name": "연습 학생"},
                                        "todos": {}, "records": {}, "checklistData": {}, "videos": [], "vocabWrongWords": {}})
+        if path == "/mock/rounds" and failed_rounds:
+            return route.fulfill(status=503, json={})
         if path == "/mock/rounds":
             return route.fulfill(json={"success": True, "rounds": [
                 {"id": key, "year": 2024, "month": month, "grade": 1, "hasAudio": True,
@@ -134,13 +137,16 @@ def run(browser):
     page.wait_for_timeout(360)
     button("처음부터 다시 듣기 (남은 1번)").click()
     page.wait_for_function("JSON.parse(localStorage.getItem('maple_listen:practice:2024-03-g1'))['3b'].plays === 2")
+    expect(button("▶ 듣기 (다 들었어요)")).to_be_disabled()
     button("‹ 이전").click()
     assert page.locator("audio").evaluate("a => a === window.practiceAudio && a.paused")
-    expect(button("▶ 듣기 (다 들었어요)")).to_be_disabled()
+    # [258차수] 정답을 한 번 본 문장은 가려도, 다녀와도, 새로 열어도 계속 들린다
+    expect(page.get_by_text("chalk", exact=True)).to_have_count(0)
+    expect(button("▶ 다시 듣기")).to_be_enabled()
     page.reload()
     expect(button("3번 1 / 2문장 끝")).to_be_visible()
     button("처음부터 하기").click()
-    expect(button("▶ 듣기 (다 들었어요)")).to_be_disabled()
+    expect(button("▶ 다시 듣기")).to_be_enabled()
     button("닫기").click()
     page.once("dialog", lambda dialog: dialog.dismiss())
     button("공부한 기록 지우기").click()
@@ -174,6 +180,34 @@ def run(browser):
     assert page.locator("audio").evaluate("a => a.paused")
     open_hash("listen?e=" + MISSING)
     expect(page.get_by_text("이 회차는 스크립트 자료가 아직 없어요")).to_be_visible()
+    # [258차수] 답을 안 낸 회차는 주소로 들어와도 잠기고, 열어 둔 화면도 다른 창에서 시험을 시작하면 잠긴다
+    open_hash("home")
+    solved = False
+    open_hash("listen?e=" + MISSING)
+    page.reload()
+    expect(page.get_by_text("이 회차 답을 내면 스크립트를 볼 수 있어요.")).to_be_visible()
+    solved = True
+    failed_rounds = True
+    page.reload()
+    expect(page.get_by_text("답을 낸 기록을 확인하지 못했어요.", exact=False)).to_be_visible()
+    failed_rounds = False
+    button("다시 시도").click()
+    expect(page.get_by_text("이 회차는 스크립트 자료가 아직 없어요")).to_be_visible()
+    open_hash("listen?e=" + EXAM + "&q=3")
+    button("처음부터 하기").click()
+    button("정답 보기").click()
+    expect(page.get_by_text("chalk", exact=True)).to_be_visible()
+    other = context.new_page()
+    other.goto(BASE + "/?id=practice#home")
+    other.evaluate("""() => localStorage.setItem('maple_mock_active_practice', JSON.stringify(
+        {v:1, roundId:'2024-03-g1', mode:'timed50', startedAt:Date.now(), phase:'running'}))""")
+    expect(page.get_by_text("시험을 보는 중이에요.", exact=False)).to_be_visible()
+    expect(page.get_by_text("chalk", exact=True)).to_have_count(0)
+    page.reload()
+    expect(page.get_by_text("시험을 보는 중이에요.", exact=False)).to_be_visible()
+    other.evaluate("localStorage.removeItem('maple_mock_active_practice')")
+    other.close()
+    expect(button("처음부터 하기")).to_be_visible()
     failed_audio = True
     open_hash("listen?e=" + EXAM + "&q=7")
     button("처음부터 하기").click()

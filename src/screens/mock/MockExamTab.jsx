@@ -13,6 +13,7 @@ import { TabletExamNotice } from "./TabletExamNotice.jsx";
 import { ListenEntry } from "../../rooms/listen/ListenEntry.jsx";
 import { QuestionListen } from "../../rooms/listen/QuestionListen.jsx";
 import { wrongQuery } from "../../rooms/listen/logic.mjs";
+import { keepSolved } from "../../rooms/listen/lock.jsx";
 import { loadWrong, questionCuts, saveWrong } from "../../rooms/listen/questions.mjs";
 
 export function MockExamTab({ studentId, onBusy, onListen }) {
@@ -61,7 +62,7 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data.success) throw new Error(data.error || `서버 오류 (${resp.status})`);
       const list = Array.isArray(data.rounds) ? data.rounds : [];
-      setRounds(list);
+      setRounds(list); keepSolved(studentId, list);
       setNotice(String(data.notice || ""));
       const returnId = window.history.state?.listenFrom;
       setSel(prev => {

@@ -74,8 +74,10 @@ export function MotherResult({studentId,book,store,round,first,start,done,tasks,
     return paper.numbers.includes(num)?["note","test"].map(kind=>({label:examQuestion(num)+" "+(kind==="note"?"본문노트":"TEST"),
       open:()=>openLesson(examLesson(shelf,paper,num,kind))})):null;
   });
-  const exam=first===1?motherExam(code,round):"";
-  if(script)return <ScriptStudy studentId={studentId} examId={exam} query={script} onBack={()=>setScript("")}/>;
+  const exam=first===1?motherExam(code,round):"",missed=!!exam&&attempt.wrong.some(n=>n<=17);
+  // [258차수] 같은 회차 답을 새로 쓰는 동안에는 듣기 정답이 나오는 스크립트를 잠근다.
+  const rewriting=missed&&[null,...sets.keys(),...tasks.filter(t=>t.round===round&&t.first===first).map(t=>t.id)].some(id=>filled(store.get({round,first,homeworkId:id})));
+  if(script&&!rewriting)return <ScriptStudy studentId={studentId} examId={exam} query={script} onBack={()=>setScript("")}/>;
   return <section className="ms-books">{head}
     {sets.size>1&&<div className="ms-ranges ms-sets" role="group" aria-label="응시한 곳">{[...sets].map(([id,rows])=>
       <button key={id||"p"} aria-pressed={id===home} onClick={()=>{choose(id);look(null);}}>{name(id,rows)}</button>)}</div>}
@@ -86,8 +88,9 @@ export function MotherResult({studentId,book,store,round,first,start,done,tasks,
           <small>{i+1}번째 응시</small><strong>{shown}점</strong><small>{sentOn(a.at)}{band!==null&&" · "+band+"등급"}</small></button>;
       })}</div>:<small>{done?"제출 완료":sentOn(attempt.at)+" 응시"} · {first}~{count}번</small>}
       <MotherFeedback key={home+"-"+at} attempt={{...attempt,code,round,first,count:len}} again={again} lesson={lessons} bare={list.length>1}/>
-      {attempt.wrong.length>0&&<div className="ms-restored"><p><b>틀린 번호를 책에서 다시 풀어 보세요.</b>정답은 알려 주지 않아요.</p></div>}
-      {exam&&<ListenEntry key={exam} examId={exam} wrong={attempt.wrong} onOpen={(_,q)=>setScript(q)} style={{width:"100%",padding:"12px 14px"}}/>}
+      {attempt.wrong.length>0&&<div className="ms-restored"><p><b>틀린 번호를 책에서 다시 풀어 보세요.</b>{missed?"독해 정답은 알려 주지 않아요. 듣기는 스크립트로 공부해요.":"정답은 알려 주지 않아요."}</p></div>}
+      {rewriting&&<p className="ms-note">지금 쓰는 답을 내면 듣기 스크립트 공부가 열려요.</p>}
+      {exam&&!rewriting&&<ListenEntry key={exam} examId={exam} wrong={attempt.wrong} onOpen={(_,q)=>setScript(q)} style={{width:"100%",padding:"12px 14px"}}/>}
       <button className="ms-soft" aria-expanded={mine} onClick={()=>showMine(!mine)}>{mine?"내가 쓴 답 접기 ⌃":"내가 쓴 답 보기 ⌄"}</button>
       {mine&&<MyAnswers attempt={attempt} first={first}/>}
       {done&&<p className="ms-note">{home?name(home,list)+"로 제출했어요.":"연습 결과를 저장했어요. 숙제에는 반영되지 않아요."}</p>}

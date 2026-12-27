@@ -7,14 +7,17 @@ import { PLAY_MODES, toeicSheetOk } from "../../domain/toeicSheet.mjs";
 // [249차수] 토익 자리표 — 한 번 받으면 앱을 끌 때까지 다시 안 받는다. LC 5문제와 회차 화면이 같이 쓴다.
 function makeTable(key, ok) {
   let cache = null, loading = null;
+  // [258차수] 인터넷이 잠깐 끊긴 것이면 1초 뒤에 한 번 더 받아 본다.
+  const load = left => fetch(toeicFile(key)).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+    .then(d => { if (!ok(d)) throw new Error("모양"); cache = d; return d; })
+    .catch(e => { if (!left) throw e; return new Promise(done => setTimeout(done, 1000)).then(() => load(left - 1)); });
   return function useTable() {
     const [state, setState] = useState({ data: cache, failed: false }), [turn, setTurn] = useState(0);
     useEffect(() => {
       if (cache) { setState({ data: cache, failed: false }); return undefined; }
       let dead = false;
       setState({ data: null, failed: false });
-      loading ||= fetch(toeicFile(key)).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-        .then(d => { if (!ok(d)) throw new Error("모양"); cache = d; return d; }).finally(() => { loading = null; });
+      loading ||= load(1).finally(() => { loading = null; });
       loading.then(data => { if (!dead) setState({ data, failed: false }); }).catch(() => { if (!dead) setState({ data: null, failed: true }); });
       return () => { dead = true; };
     }, [turn]);

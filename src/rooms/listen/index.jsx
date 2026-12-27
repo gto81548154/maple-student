@@ -6,6 +6,7 @@ import { useProgress } from "./useProgress.jsx";
 import { useClip } from "./useClip.jsx";
 import { SPEEDS, loadSpeed, saveSpeed } from "./speed.mjs";
 import { AudioStatus, useExamAudio } from "./useExamAudio.jsx";
+import { checkSolved, useExamRunning } from "./lock.jsx";
 
 const green = "#14783f", purple = "#6933ba";
 const card = { background: UI.card, border: "1px solid " + UI.line, borderRadius: 16, padding: 16, color: UI.text };
@@ -44,7 +45,8 @@ function Practice({ studentId, examId, exam, query, back }) {
   function move(next) { clip.leaveSentence(); setShown(false); setPosition(next); }
   const step = steps[position];
   const entry = records[step?.sentence.id] || emptyRecord;
-  const remaining = 2 - entry.plays, how = { plays: entry.plays, free: shown, rate: speed };
+  // [258차수] 정답을 한 번이라도 봤으면, 다시 가리거나 다른 문장에 다녀와도 횟수를 세지 않는다.
+  const free = shown || entry.seen, remaining = 2 - entry.plays, how = { plays: entry.plays, free, rate: speed };
   const speeds = <div role="group" aria-label="빠르기" style={{ display: "flex", gap: 8 }}>{SPEEDS.map(([v, label]) =>
     <button key={v} type="button" aria-pressed={speed === v} style={{ ...button, flex: 1, ...(speed === v ? { background: UI.navy, color: "#fff" } : {}) }}
       onClick={() => { setSpeed(v); saveSpeed(v); if (clip.audioRef.current) clip.audioRef.current.playbackRate = v; }}>{label}</button>)}</div>;
@@ -80,21 +82,21 @@ function Practice({ studentId, examId, exam, query, back }) {
         : <p>선택한 번호에는 빈칸 문장이 없어요.</p>}
       <button style={{ ...link, fontSize: 14 }} onClick={reset}>공부한 기록 지우기</button>
     </> : <>
-      <div style={row}><h2 style={{ margin: 0, fontSize: 22 }}>{name(step.item.no).slice(0, -1)}-{step.i + 1} <span style={{ fontSize: 14, fontWeight: 500, color: UI.sub }}>{name(step.item.no)} 문장 {step.item.sentences.length}개 중 {step.i + 1}</span></h2>
-        <button style={link} onClick={() => move(null)}>닫기</button></div>
+      <div style={row}><h2 style={{ margin: 0, fontSize: 22 }}>{name(step.item.no).slice(0, -1)}-{step.i + 1} <span style={{ fontSize: 14, fontWeight: 500, color: UI.sub, whiteSpace: "nowrap" }}>문장 {step.i + 1}/{step.item.sentences.length}</span></h2>
+        <button style={{ ...link, whiteSpace: "nowrap", flexShrink: 0 }} onClick={() => move(null)}>닫기</button></div>
       <progress aria-label={`전체 ${steps.length}문장 중 ${position + 1}`} value={position + 1} max={steps.length}
         style={{ width: "100%", accentColor: purple, height: 10 }} />
       <p style={{ color: UI.sub }}>{who(step.sentence.speaker)}</p>
       <SentenceText parts={step.sentence.parts} shown={shown} />
       <div style={{ display: "grid", gap: 8 }}>
         {shown && step.sentence.say && <div style={{ background: "#f5f1fb", borderRadius: 12, padding: "12px 14px", lineHeight: 1.6 }}>
-          <b style={{ display: "block", fontSize: 18, color: purple }}>[{step.sentence.say}]</b>{step.sentence.why}</div>}
+          {step.sentence.say.split(" & ").map((part, i) => <b key={i} style={{ display: "block", fontSize: 18, color: purple }}>[{part}]</b>)}{step.sentence.why}</div>}
         {source.status !== "ready" ? null : clip.phase !== "idle" ? <>
           <button style={primary} onClick={clip.stop}>{clip.phase === "starting" ? "재생 준비 중 · 취소" : "■ 멈춤"}</button>
-          {clip.phase === "playing" && (shown || remaining > 0) && <button style={button} onClick={() => clip.play(step.sentence, how, source.current)}>처음부터 다시 듣기{shown ? "" : ` (남은 ${remaining}번)`}</button>}
-        </> : <button style={{ ...primary, ...(shown || remaining ? {} : { background: "#e4e6e9", color: "#565b63", cursor: "default" }) }}
-          disabled={!shown && !remaining} onClick={() => clip.play(step.sentence, how, source.current)}>
-          {shown ? "▶ 다시 듣기" : remaining ? "▶ 듣기 (남은 " + remaining + "번)" : "▶ 듣기 (다 들었어요)"}</button>}
+          {clip.phase === "playing" && (free || remaining > 0) && <button style={button} onClick={() => clip.play(step.sentence, how, source.current)}>처음부터 다시 듣기{free ? "" : ` (남은 ${remaining}번)`}</button>}
+        </> : <button style={{ ...primary, ...(free || remaining ? {} : { background: "#e4e6e9", color: "#565b63", cursor: "default" }) }}
+          disabled={!free && !remaining} onClick={() => clip.play(step.sentence, how, source.current)}>
+          {free ? "▶ 다시 듣기" : remaining ? "▶ 듣기 (남은 " + remaining + "번)" : "▶ 듣기 (다 들었어요)"}</button>}
         {speeds}
         {source.status === "ready" && clip.error && <p role="alert">{clip.error}</p>}
         <button style={{ ...button, ...(shown ? { background: purple, color: "#fff" } : {}) }}
@@ -117,6 +119,7 @@ export function ScriptStudy({ studentId, examId, query, onBack, backLabel = "‹
   const [exam, setExam] = useState(null);
   const [status, setStatus] = useState("loading");
   const [attempt, setAttempt] = useState(0);
+  const examRunning = useExamRunning(studentId);
   useEffect(() => {
     let current = true;
     setStatus("loading");
@@ -124,6 +127,7 @@ export function ScriptStudy({ studentId, examId, query, onBack, backLabel = "‹
       () => { if (current) setStatus("error"); });
     return () => { current = false; };
   }, [examId, attempt]);
+  if (examRunning) return <div style={card} role="status">{back}<p style={{ margin: 0, lineHeight: 1.6 }}>시험을 보는 중이에요. 시험이 끝나고 답을 내면 스크립트를 볼 수 있어요.</p></div>;
   if (exam) return <Practice key={query} studentId={studentId} examId={examId} exam={exam} query={query} back={back} />;
   if (status === "missing") return <div style={card}>{back}<p style={{ margin: 0 }}>이 회차는 스크립트 자료가 아직 없어요</p></div>;
   if (status === "error") return <div style={card}>{back}<br />듣기 자료를 열 수 없어요. <button style={button} onClick={() => setAttempt(n => n + 1)}>다시 시도</button></div>;
@@ -139,5 +143,18 @@ export default function ListenRoom({ studentId, onBack }) {
   const hash = useSyncExternalStore(subscribe, getHash);
   const params = new URLSearchParams(hash.split("?")[1]);
   const examId = params.get("e") || "";
+  // [258차수] 주소를 바로 쳐서 들어와도 답을 낸 회차만 연다.
+  const [gate, setGate] = useState({ examId: "", status: "loading" }), [turn, setTurn] = useState(0);
+  useEffect(() => {
+    let current = true;
+    setGate({ examId, status: "loading" });
+    checkSolved(studentId, examId).then(ok => { if (current) setGate({ examId, status: ok ? "open" : "locked" }); },
+      () => { if (current) setGate({ examId, status: "error" }); });
+    return () => { current = false; };
+  }, [studentId, examId, turn]);
+  const back = <button type="button" style={{ ...link, padding: "0 8px 0 0" }} onClick={onBack}>‹ 모의고사로</button>;
+  if (gate.examId !== examId || gate.status === "loading") return <p role="status" style={card}>듣기 자료를 여는 중이에요…</p>;
+  if (gate.status === "locked") return <div style={card} role="status">{back}<p style={{ margin: 0, lineHeight: 1.6 }}>이 회차 답을 내면 스크립트를 볼 수 있어요.</p></div>;
+  if (gate.status === "error") return <div style={card}>{back}<br />답을 낸 기록을 확인하지 못했어요. <button style={button} onClick={() => setTurn(n => n + 1)}>다시 시도</button></div>;
   return <ScriptStudy key={progressKey(studentId, examId)} studentId={studentId} examId={examId} query={params.get("q")} onBack={onBack} backLabel="‹ 모의고사로" />;
 }

@@ -195,6 +195,13 @@ async function main(){
     for(let k=0;k<6;k++){seen.push((await c.page.locator("h2").first().innerText()).split(" ")[0]);await c.click(k<5?"다음 ›":"목록으로");}
     assert.deepEqual(seen,["3-1","3-2","3-3","7-1","7-2","9-1"]);
     await c.click("‹ 결과로");await c.has("틀린 번호를 책에서 다시 풀어 보세요");ok("틀린 듣기 번호의 문장만 차례로 나오고, 닫으면 결과표로 돌아감");
+    // [258차수] 다시 응시하는 답을 쓰는 동안에는 듣기 정답이 나오는 스크립트를 잠근다
+    await c.has("독해 정답은 알려 주지 않아요");
+    // 연습으로 낸 3회 결과표를 보는 동안, 같은 3회 숙제를 쓰고 있으면 잠긴다
+    const w=await device(fakeMother(),360);
+    await w.open();await w.click("3회");await w.fill(1,2);await w.fill(3,3,4);await w.fill(4,45);await w.click("답안 확인");await w.click("제출하고 채점하기");await w.has("듣기는 스크립트로 공부해요");await w.gone("지금 쓰는 답을 내면");
+    await w.open("home");await w.click(/12월 26일/);await w.fill(1,2);await w.click("‹ 회차 선택");await w.page.getByLabel("연습으로만 풀기").check();await w.click(/^3회/);await w.has("듣기는 스크립트로 공부해요");
+    await w.has("지금 쓰는 답을 내면 듣기 스크립트 공부가 열려요.");await w.shot("스크립트잠금-360");ok("같은 회차 답을 쓰는 동안에는 듣기 스크립트가 잠김");
     const old=fakeMother();old.mode="old";const o=await device(old,390);
     await o.open();await o.click(/^1회/);await o.fill(1,13);await o.has("이 폰에 저장됨");await o.open();await o.has("13개 씀");await o.gone("불러오지 못했어요");
     assert.equal(old.calls.length,2);ok("서버에 새 기능이 없어도 폰에서는 이어 쓰기가 됨");
