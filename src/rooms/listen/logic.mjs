@@ -11,6 +11,15 @@ export function sentenceParts(text, answers) {
   return parts;
 }
 
+// [256차수] 빈칸에 띄어쓰기 없이 붙은 글자($ . , - 등)는 빈칸과 한 덩어리로 묶는다. 줄이 바뀔 때 따로 떨어지지 않게.
+export function gluedParts(parts) {
+  const after = i => i > 0 && i < parts.length ? /^\S*/.exec(parts[i])[0] : "";
+  const rest = i => parts[i].slice(after(i).length);
+  const before = i => i >= 0 && i < parts.length - 1 ? /\S*$/.exec(rest(i))[0] : "";
+  return parts.map((part, i) => typeof part === "string" ? rest(i).slice(0, rest(i).length - before(i).length)
+    : { before: before(i - 1), words: part, after: after(i + 1) });
+}
+
 export function readExam(data, examId) {
   if (data.examId !== examId || !data.items?.length) throw new Error("회차를 확인해 주세요");
   const ids = new Set();

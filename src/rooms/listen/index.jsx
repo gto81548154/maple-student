@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import { TAP, UI } from "../../theme/tokens.jsx";
 import { loadExam } from "./exam.mjs";
-import { emptyRecord, progressKey, selectItems } from "./logic.mjs";
+import { emptyRecord, gluedParts, progressKey, selectItems } from "./logic.mjs";
 import { useProgress } from "./useProgress.jsx";
 import { useClip } from "./useClip.jsx";
 import { SPEEDS, loadSpeed, saveSpeed } from "./speed.mjs";
@@ -20,12 +20,13 @@ const who = speaker => /남자|여자/.exec(speaker || "")?.[0] || speaker;
 
 function SentenceText({ parts, shown }) {
   return <p lang="en" style={{ fontSize: 21, lineHeight: 1.95, overflowWrap: "anywhere" }}>
-    {parts.map((part, i) => typeof part === "string" ? part : <Fragment key={i}>
-      {part.map((word, j) => <Fragment key={j}>{j > 0 && " "}
-        <strong aria-label={shown ? undefined : "빈칸"} style={{ display: "inline-block", minWidth: "2.5em",
-          textAlign: "center", lineHeight: 1.4, color: green, borderBottom: "2px solid currentColor" }}>
-          {shown ? word : "\u00a0"}
-        </strong></Fragment>)}
+    {gluedParts(parts).map((part, i) => typeof part === "string" ? part : <Fragment key={i}>
+      {part.words.map((word, j) => <Fragment key={j}>{j > 0 && " "}
+        <span style={{ whiteSpace: "nowrap" }}>{j === 0 && part.before}
+          <strong aria-label={shown ? undefined : "빈칸"} style={{ display: "inline-block", minWidth: "2.5em",
+            textAlign: "center", lineHeight: 1.4, color: green, borderBottom: "2px solid currentColor" }}>
+            {shown ? word : "\u00a0"}
+          </strong>{j === part.words.length - 1 && part.after}</span></Fragment>)}
     </Fragment>)}
   </p>;
 }

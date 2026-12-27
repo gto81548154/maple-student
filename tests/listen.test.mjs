@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { emptyRecord, motherExam, progressKey, readExam, selectItems, sentenceParts, updateRecord, wrongQuery } from "../src/rooms/listen/logic.mjs";
+import { emptyRecord, gluedParts, motherExam, progressKey, readExam, selectItems, sentenceParts, updateRecord, wrongQuery } from "../src/rooms/listen/logic.mjs";
 import { fileUrl } from "../src/rooms/listen/files.mjs";
 
 test("빈칸 덩어리 순서와 단어별 칸을 맞춘다", () => {
@@ -8,6 +8,14 @@ test("빈칸 덩어리 순서와 단어별 칸을 맞춘다", () => {
     [["blue", "chalk"], " or ", ["paper"], ", please."]);
   assert.throws(() => sentenceParts("____ ____.", ["chalk"]));
   assert.throws(() => sentenceParts("____.", ["chalk", "paper"]));
+});
+
+test("빈칸에 붙은 $와 마침표는 빈칸과 한 덩어리다", () => {
+  const glue = (text, answers) => gluedParts(sentenceParts(text, answers));
+  assert.deepEqual(glue("It's $____, not (____ ____).", ["15", "too much"]),
+    ["It's ", { before: "$", words: ["15"], after: "," }, " not ", { before: "(", words: ["too", "much"], after: ")." }, ""]);
+  assert.deepEqual(glue("____-____ door", ["heart", "shaped"]),
+    [{ before: "", words: ["heart"], after: "-" }, "", { before: "", words: ["shaped"], after: "" }, " door"]);
 });
 
 test("번호 필터는 원래 순서와 묶음을 보존한다", () => {
