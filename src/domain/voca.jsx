@@ -38,7 +38,8 @@ const VOCA_BOOK_LABELS = {
   wm_ety:    { full: "워드마스터 고등 어원",              short: "워마 어원" },
   wm_comp:   { full: "워드마스터 고등 COMPLETE (25개정)", short: "워마 COMPLETE" },
   wm_ebs:    { full: "워드마스터 EBS 파이널 1200",        short: "워마 EBS" },
-  vocabible: { full: "보카바이블 A·B",        short: "보카바이블" },
+  vocabible: { full: "보카바이블 A권",        short: "보카바이블 A" },
+  vocabible_b: { full: "보카바이블 B권",      short: "보카바이블 B" },   // [259차수] 배정한 학생과 선생님에게만 보인다(원장 결정 12-28)
   toeic_hk:  { full: "해커스 토익 보카",      short: "토익 보카" },   // [150차수] 단어 검색 결과 배지용
 };
 for(const [year,id] of Object.entries(masterEditions)){
@@ -46,19 +47,20 @@ for(const [year,id] of Object.entries(masterEditions)){
 }
 export const vocaFullLabel = (id) => (VOCA_BOOK_LABELS[id] ? VOCA_BOOK_LABELS[id].full : "");
 export const vocaShortLabel = (id) => (VOCA_BOOK_LABELS[id] ? VOCA_BOOK_LABELS[id].short : "단어장");
-export const VOCA_UNIT_WORDS = { wm_sn: "DAY", wm_sn26: "DAY", wm_basic: "DAY", wm_hi: "DAY", ve_ess: "UNIT", ve_adv: "UNIT", ve_ety: "DAY", dv_core: "DAY", dv_pro: "DAY", vocabible: "강", toeic_hk: "DAY" };   // [150차수] 보카바이블은 "강"
+export const VOCA_UNIT_WORDS = { wm_sn: "DAY", wm_sn26: "DAY", wm_basic: "DAY", wm_hi: "DAY", ve_ess: "UNIT", ve_adv: "UNIT", ve_ety: "DAY", dv_core: "DAY", dv_pro: "DAY", vocabible: "강", vocabible_b: "DAY", toeic_hk: "DAY" };   // [150차수] 보카바이블은 "강"
 // [189차수] 책별 특별 단원 이름 — 번호 대신 이 이름으로 보인다(마플보카의 특별 단원 이름표와 같은 내용). 이동·기록은 번호 그대로.
 //   wm_sn 51 = 수능 2000 맨 끝 "STUDY MORE"(최다 빈출 숙어·유의어·반의어·혼동어, 블랙홀 카드만 있는 단원)
-//   [257차수] vocabible 62~157 = 책 B권의 어원·숙어·테마 낱말(블랙홀 카드만). public/voca.html의 VB_UNIT_NAMES와 같은 표다 — 한쪽을 고치면 다른 쪽도 고친다.
-const vbUnitNames = () => {
+//   [259차수] vocabible_b 1~96 = 보카바이블 B권의 어원·숙어·테마 DAY. public/voca.html의 VB_B_UNITS와 같은 표다 — 한쪽을 고치면 다른 쪽도 고친다.
+//   vocabible(A권) 62~157은 B권을 나누기 전(12-28 하루) 파일을 저장해 둔 폰에서만 쓴다.
+const vbUnitNames = (first) => {
   const m = {}, two = (n) => String(n).padStart(2, "0");
-  let n = 62;
+  let n = first;
   for (let d = 1; d <= 40; d++) m[n++] = `어원 DAY ${two(d)}`;
   for (let d = 1; d <= 38; d++) if (d !== 9 && d !== 10) m[n++] = `숙어 DAY ${two(d)}`;
   for (let d = 1; d <= 20; d++) m[n++] = `테마 DAY ${two(d)}`;
   return m;
 };
-export const VOCA_UNIT_NAMES = { wm_sn: { 51: "STUDY MORE" }, wm_sn26: { 51: "STUDY MORE" }, vocabible: vbUnitNames() };
+export const VOCA_UNIT_NAMES = { wm_sn: { 51: "STUDY MORE" }, wm_sn26: { 51: "STUDY MORE" }, vocabible: vbUnitNames(62), vocabible_b: vbUnitNames(1) };
 export const vocaUnitLabel = (id, lec) => VOCA_UNIT_NAMES[id]?.[Number(lec)] || `${VOCA_UNIT_WORDS[id] || "DAY"} ${lec}`;
 const VOCA_RANGE_MARK = /(\d+)\s*[~∼〜～\-–—]\s*(\d+)/g;
 // ─── [내신 4차수] 내신 앱 단어 숙제 줄 읽기 ───
@@ -152,10 +154,17 @@ export const guessVocaBooks = (progressTree, videos) => {
   return [...new Set([...masterIds].reverse().concat(VOCA_BOOK_MATCHERS.map(m=>m.id), NEW_WORDMASTER_IDS))].filter(id=>found.has(id));
 };
 
+// [259차수] 보카바이블 A권·B권 — "보카바이블"과 "보카바이블 A권"은 A권, "보카바이블 B권"은 B권, 옛 이름 "보카바이블 A·B"는 두 권 모두.
+function vocabibleBooks(name) {
+  const m = /^(?:단어)?보카바이블(a|b|ab)?권?$/i.exec(normVocaName(String(name || "").normalize("NFKC")));
+  return !m ? [] : m[1] === "b" ? ["vocabible_b"] : m[1] === "ab" ? ["vocabible", "vocabible_b"] : ["vocabible"];
+}
+
 export function vocaBookForTitle(name) {
   const text = String(name || "").normalize("NFKC").replace(/[-_·]/g, " ")
     .replace(/word\s*master|위마/ig, "워드마스터");
-  if (/^(?:단어)?보카바이블(?:ab)?$/i.test(normVocaName(text))) return "vocabible";
+  const bible = vocabibleBooks(text);
+  if (bible.length) return bible[0];
   const fresh = wordmasterBook(text);
   if (fresh !== null) return fresh;
   if (/워(드)?\s*마(스터)?.*(?:수능|2000)/.test(text)) {
@@ -203,11 +212,13 @@ export function studentShelf({student, studentVideos = [], drawer, progressTree,
     ids = ids.filter(id => !NEW_WORDMASTER_IDS.includes(id) || mine.includes(id));
   }
   // 보카바이블은 실제 배정 또는 iframe의 회독 조건으로만 열린다. 검색은 배정이 아니다.
-  if (scoped && rows.some(row => assigned.some(id => String(id) === String(row.bookId)) &&
-      vocaBookForTitle(row.name) === "vocabible")) ids.push("vocabible");
+  if (scoped) for (const row of rows) {
+    if (!assigned.some(id => String(id) === String(row.bookId))) continue;
+    for (const id of vocabibleBooks(row.name)) if (!ids.includes(id)) ids.push(id);
+  }
   if (scoped || ids.length) {
     for (const id of [taskVoca?.book, vocaExtraBook]) {
-      if (id && id !== "vocabible" && vocaFullLabel(id) && !ids.includes(id)) ids.push(id);
+      if (id && !/^vocabible/.test(id) && vocaFullLabel(id) && !ids.includes(id)) ids.push(id);
     }
     // 제목을 아직 해석하지 못한 배정도 빈 books(전체 공개)로 넓히지 않는다.
     if (!ids.length) ids.push("toeic_hk");

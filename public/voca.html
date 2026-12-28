@@ -1298,7 +1298,9 @@ function updateSyncStat(state, detail){
  *   ant:[반의어], dv:[파생어 '단어(품사 뜻)'], co:[짝꿍 표현 '표현 – 뜻'], cf:"헷갈리는 단어 한 줄", wr:[객관식 오답 뜻 3개] */
 const DATA_BASE = '';   // 예: 'https://maple-sync.____.workers.dev/files/voca'
 const BOOKS = [
-  { id:'vocabible', title:'보카바이블 A·B',        sub:'편입 대비',   unit:'강',   priv:true },  // priv: 히든보스 — 하이스트 2회독 완주로 해금(마스터 홈은 항상 표시)
+  { id:'vocabible', title:'보카바이블 A권',        sub:'편입 대비',   unit:'강',   priv:true },  // priv: 히든보스 — 하이스트 2회독 완주로 해금(마스터 홈은 항상 표시)
+  // [259차수] B권은 따로 한 권(원장 결정 12-28) — own: 배정한 학생과 선생님에게만. 하이스트 완주로는 A권만 열린다.
+  { id:'vocabible_b', title:'보카바이블 B권',      sub:'편입 대비',   unit:'DAY',  own:true },
   { id:'wm_basic',  title:'워드마스터 고등 Basic', sub:'예비고~고1',  unit:'DAY' },
   { id:'wm_sn',     title:'워드마스터 수능 2000 (22개정)', sub:'고2~고3', unit:'DAY' },   // 기존 22개정 ID 유지
   { id:'wm_sn26',   title:'워드마스터 수능 2000 (26개정)', sub:'고2~고3', unit:'DAY' },   // 개정판마다 단어 파일 ID는 구분하고, 진도는 inheritVoca에서 이어받는다
@@ -1669,7 +1671,7 @@ function shelfStates(){
     // [08-27 원장 지시] 선생님에게는 원장 전용 책을 아예 안 보여준다(잠금 카드도 없음)
     // [178차수 원장 결정 11-19] 선생님도 보카바이블로 공부한다 — [내 단어장]에서는 바로 열린다(하이스트 완주 조건 없음).
     //   [단어 선별]에서는 전처럼 안 보인다(학생 숙제로 낼 단어를 고르는 곳이라 선생님 공부 책은 뺀다).
-    if (IS_TEACHER_VOCA && b.id === 'vocabible'){ st[b.id] = PICKMODE ? 'hide' : 'normal'; continue; }
+    if (IS_TEACHER_VOCA && (b.id === 'vocabible' || b.id === 'vocabible_b')){ st[b.id] = PICKMODE ? 'hide' : 'normal'; continue; }
     if (!stu){ st[b.id] = 'normal'; continue; }             // 원장·마스터: 전부 표시(현행)
     if (b.ns){ st[b.id] = 'normal'; continue; }             // [내신 2차수] 내 학교·이번 범위로 이미 걸러진 책
     if (b.id === 'vocabible'){ st[b.id] = 'hide'; continue; }   // 아래에서 재결정
@@ -2351,16 +2353,18 @@ let mode = 'all';
 /* [11-28] 책별 특별 단원 이름 — 번호 대신 이 이름으로 보인다(홈 단원 목록·범위·학습 화면 위쪽 줄·토스트 등 전부).
  *   진도·오늘 몫·회독 기록은 그대로 번호(51)로 저장·비교한다. 이름만 바뀐다.
  *   wm_sn 51 = 수능 2000 맨 끝 "STUDY MORE"(최다 빈출 숙어·유의어·반의어·혼동어). 블랙홀 카드만 있어서 블랙홀 층에서만 나온다. */
-/* [257차수] 보카바이블 62~157 = 책 B권의 파생어·숙어·테마 낱말(블랙홀 카드만). 번호는 이어서 쓰고 이름만 책 차례로 보인다. 숙어 DAY 9·10은 책에서 속담이라 없다. */
-const VB_UNIT_NAMES = (() => {
+/* [259차수] 보카바이블 B권 1~96 = 어원 DAY 01~40 · 숙어 DAY 01~38 · 테마 DAY 01~20. 숙어 DAY 9·10은 책에서 속담이라 없다.
+ *   A권의 62~157은 B권을 나누기 전(12-28 하루) 파일을 저장해 둔 폰에서만 쓴다. */
+const VB_B_UNITS = (() => {
   const m = {}, two = n => String(n).padStart(2, '0');
-  let n = 62;
+  let n = 1;
   for (let d = 1; d <= 40; d++) m[n++] = `어원 DAY ${two(d)}`;
   for (let d = 1; d <= 38; d++) if (d !== 9 && d !== 10) m[n++] = `숙어 DAY ${two(d)}`;
   for (let d = 1; d <= 20; d++) m[n++] = `테마 DAY ${two(d)}`;
   return m;
 })();
-const UNIT_NAMES = { wm_sn: { 51: 'STUDY MORE' }, wm_sn26: { 51: 'STUDY MORE' }, vocabible: VB_UNIT_NAMES };
+const UNIT_NAMES = { wm_sn: { 51: 'STUDY MORE' }, wm_sn26: { 51: 'STUDY MORE' }, vocabible_b: VB_B_UNITS,
+  vocabible: Object.fromEntries(Object.entries(VB_B_UNITS).map(([n, name]) => [Number(n) + 61, name])) };
 const unitName = n => (BOOK && UNIT_NAMES[BOOK.id] && UNIT_NAMES[BOOK.id][Number(n)]) || '';
 const lecLabel = n => {
   const un = unitName(n); if (un) return un;

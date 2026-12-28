@@ -73,5 +73,5 @@ test("마플보카 책장의 책 이름과 번호가 학생앱과 같다",()=>{
     const row=new RegExp("\\{ id:'"+id+"',\\s+title:'([^']+)'.*own:true \\}").exec(html);
     assert.equal(row?.[1],vocaFullLabel(id));
   }
-  assert.equal((html.match(/own:true \}/g)||[]).length,7);
+  assert.equal((html.match(/own:true \}/g)||[]).length,8);   // 새 7권 + 보카바이블 B권
 });
