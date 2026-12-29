@@ -25,7 +25,16 @@ if(args.length){
     [14501094,'집시','k2'],[14201039,'간질','k1'],[14901129,'자극적인','k1'],
     [9201053,'단백질','k1'],[9201053,'5대 영양소',null],[12101006,'잘했어!','k1'],[12101006,'애썼어','k1'],
     [14401090,'산산조각이 나다','k2','k1'],[14401090,'산산조각 나다','used','k2'],
-    [4001019,'수벌','used','k1'],[4001019,'게으름뱅이','used','k1'],[4001019,'수벌처럼 빈둥거리는 사람','k2','k1'],
+    // 274: k2에는 별도로 고를 낱말이 없다. 사용 이력과 관계없이 낱말과 설명을 k1로만 받는다.
+    [4001019,'수벌','k1','k1'],[4001019,'게으름뱅이','k1','k1'],[4001019,'수벌처럼 빈둥거리는 사람','k1','k1'],
+    [4001019,'무인비행기','k1','k2'],[4001019,'수벌','k1'],
+    [11101016,'출세하다','k1'],[11101016,'출세하다','k1','k1'],[11101016,'진보','k1','k2'],
+    [14001260,'부주의한','k1'],[14001260,'부주의한','k1','k1'],[14001260,'부주의','k1','k2'],
+    [101012,'폐지','k1'],[101012,'폐지','used','k1'],[101012,'제거','k3','k1'],
+    [14201030,'멍한 상태','k2','k1'],[14201030,'멍한 상태','used','k2'],
+    [413,'유순한','s1'],[413,'다루기 쉬운','s1'],[2301003,'동요','k1'],[2301003,'흥망','k1'],
+    [9001057,'응하는','k1'],[9001057,'따라서','k1'],[14401026,'군중','k1'],[14401026,'사교적인 모임','k1'],
+    [14401026,'집회','k1'],[14401090,'be rent asunder',null],
     [15601043,'약 1,609 m','k1'],[15601043,'1.6km','k1'],[15601043,'16km',null],[15601043,'609m',null],
     [14701005,'전문직','k1'],[14701005,'변호사',null],[3801036,'당한 대로 갚다','k1'],
     [15601039,'30.48cm','k1'],[15601039,'3048cm',null],[15601039,'304.8cm',null],
@@ -60,20 +69,27 @@ async function run(type,executablePath){
     await page.goto('https://local.invalid/voca.html');
     for(const [word,input,expect,used] of cases){
       await page.evaluate(([w,prev])=>{
-        store.save=()=>{}; ROOT.auto=false; HW=null; S=newLayerState(); S.round=prev?3:2;
+        store.save=()=>{}; ROOT.auto=false; HW=null; S=newLayerState(); S.round=prev?3:([4001019,11101016,14001260].includes(w.id)?1:2);
         LAYER='bh'; BOOK={id:w.id===6046?'ns_m1_da':w.id===4002?'ns_g2_no':w.id>9000000?'vocabible_b':'vocabible'}; Q=[w]; qi=0;setBookData(Q);
         if(prev) W(w.id).u[prev]=1;
         show('study');renderCard();
       },[word,used]);
-      if(word.w==='empty second'||word.id===6046)assert.equal(await page.locator('#senseInfo').innerText(),'뜻 1/1');
+      const merged=[4001019,11101016,14001260].includes(word.id);
+      const single=merged||word.w==='empty second'||word.id===6046;
+      if(single)assert.equal(await page.locator('#senseInfo').innerText(),'뜻 1/1');
       await page.locator('#ans').fill(input);
       await page.locator('#btnGo').tap();
       const title=await page.locator('#fbHead').innerText();
       if(word.w==='empty second'||word.id===6046)assert.equal(await page.locator('#fbSenses .sense').count(),1);
+      if(merged){
+        // 짝꿍·파생어를 모은 .sense.extra는 뜻 칸과 별도다.
+        assert.equal(await page.locator('#fbSenses .sense .m').count(),1);
+        assert.equal(await page.locator('#fbSenses .sense.hit .m').innerText(),word.senses[0].m.join(', '));
+      }
       assert.equal(title,!expect?'오답':expect==='used'?'1회독에서 이미 쓴 뜻이에요':'정답!',word.w+' '+input);
       const record=await page.evaluate(()=>W(Q[0].id).u);
       const expected=used?{[used]:1}:{};
-      if(expect && expect!=='used')expected[expect]=used?3:2;
+      if(expect && expect!=='used')expected[expect]=used?3:(merged?1:2);
       assert.deepEqual(record,expected);
       assert.equal(await page.evaluate(()=>JSON.stringify(Q[0])),JSON.stringify(word));
     }

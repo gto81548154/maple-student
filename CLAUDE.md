@@ -26,6 +26,8 @@
 
 ## 단어 객관식 색인 갱신
 
+- 단어책을 고칠 때는 변경 전후에 `node scripts/voca/check-reviewed-answers.mjs vocabible.json vocabible_b.json ns_g2_no.json`을 실제 파일 경로로 실행한다. 22장 중 하나라도 꺼지면 해당 원문과 채점 번호를 먼저 확인한다.
+
 - 인정답 승인본이나 비교 대상 단어책을 추가·수정·교체하면 색인을 다시 만든다. 저장소 밖의 최신 승인본 1개와 비교 대상 책 **전체**의 JSON 경로를 넣는다. 아래는 책이 두 권인 경우의 예다.
 - `node scripts/voca/build-choice-index.mjs 승인본.json 책1.json 책2.json`
 - 출력한 책·카드·인정답 수를 원본과 대조하고 `node --test tests/vocaChoiceGuard.test.mjs`를 실행한다. `public/voca-choice-index.js`와 `public/voca.html`의 파일 지문과 비동기 로딩 표시를 한 쌍으로 검토한다. 승인본과 단어책 원본은 올리지 않는다.
