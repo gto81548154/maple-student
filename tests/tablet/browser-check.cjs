@@ -1,3 +1,7 @@
+// Node 24. npm ci와 npm run build 후 실행한다. tests/tablet/mock.cjs가 가상 DB로 요청을 처리한다.
+// SYNC_SOURCE는 권한 있는 담당자가 Cloudflare Workers의 maple-sync에서 받은 JS 원고 경로다.
+// SYNC_PATCH는 서버 변경분을 담은 unified diff 경로다. 반영된 원고를 검사할 때는 빈 파일을 지정한다.
+// 두 파일은 저장소 밖에서 준비한다. 브라우저 실행 파일은 CHROME 또는 WEBKIT으로 지정한다.
 const {chromium}=require('playwright-core'), fs=require('node:fs'), path=require('node:path');
 const {PNG}=require("pngjs"), jsQR=require("jsqr");
 const {secret,students,teachers,tokens,env,send,issue,exchange,bundle}=require("./mock.cjs");

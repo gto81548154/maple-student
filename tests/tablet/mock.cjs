@@ -1,4 +1,7 @@
 // Node 24. 운영 요청 금지. 기존 서버는 메모리에만 읽고, 모든 DB 요청은 SQLite에 보낸다.
+// SYNC_SOURCE는 권한 있는 담당자가 Cloudflare Workers의 maple-sync에서 읽은 서버 JS 원고 경로다.
+// SYNC_PATCH는 그 원고에 적용할 서버 검토용 unified diff 경로다. 이미 반영된 원고라면 빈 파일을 쓴다.
+// 두 파일은 저장소 밖에 두며 인증 키나 실제 학생 자료는 필요 없다.
 const fs=require("node:fs"), crypto=require("node:crypto");
 const {DatabaseSync}=require("node:sqlite");
 const secret=()=>crypto.randomBytes(24).toString("hex");

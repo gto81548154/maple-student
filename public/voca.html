@@ -996,7 +996,7 @@ try{ if (window.parent !== window) document.documentElement.classList.add('stu')
 </div></div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="./voca-choice-index.js?v=24203fcf54fc1232" async integrity="sha384-0pJvcm11wbgI2zDwhN7e2usSSHJPg7hqkk6aIqJRYRgrk+4PwUZFxrqEPTv7FTkw" referrerpolicy="no-referrer"></script>
+<script src="./voca-choice-index.js?v=e9a5a1619b9db355" async integrity="sha384-0cIMKZ2Zcwn6L0TL1+36DFQgIxX/I2SMWB87KTqPqBrPTKiTk9SaGKDC/+tXtBFq" referrerpolicy="no-referrer"></script>
 <script defer src="./voice/word.js?v=bb107a973a54" referrerpolicy="no-referrer"></script>
 
 <script>
@@ -3295,6 +3295,18 @@ function prepareMcQuestion(){
   }
   return true;
 }
+// [270차수] 풀이 전의 보기에서만 용법 표시를 가린다. 목적어·분야 등 일반 괄호는 그대로 둔다.
+const MC_USAGE_NOTES = new Set([
+  '낮잡는 말', '낮잡는 번역', '낮잡는 표현', '낮잡는 옛 표현', '사람을 낮잡는 말', '남성을 낮잡는 말',
+  '비하하는 말', '모욕적인 말', '매우 모욕적인 말', '모욕적인 속어', '속어', '미·속어',
+  '옛 표현', '옛말', '옛 뜻', '옛 이름', '옛 글에서', '명칭 주의', '사람에게는 주의',
+  '지금은 쓰지 않는 말', '쓰지 않는 말', '넓게 이르는 말'
+]);
+function mcPromptText(text){
+  const visible = text.replace(/\(([^()]*)\)/g, (part, note) =>
+    note.split(',').every(s => MC_USAGE_NOTES.has(s.trim())) ? '' : part);
+  return visible.trim() || text;
+}
 function renderMc(){
   stopVoice();
   if (!prepareMcQuestion()) return;
@@ -3318,7 +3330,7 @@ function renderMc(){
   const box = $('#mcOps'); box.innerHTML = '';
   mcList.forEach((c, i) => {
     const b = document.createElement('button');
-    b.className = 'mcop'; b.textContent = c.text;
+    b.className = 'mcop'; b.textContent = mcPromptText(c.text);
     if (!c.ok && mcPrevWrong(p, c.text)){            // [143차수] 지난번에 골랐던 오답 — 채점 전부터 노랑
       b.classList.add('prev');
       b.insertAdjacentHTML('beforeend', '<span class="mark prev">지난번 오답</span>');
@@ -3348,6 +3360,8 @@ function answerMc(picked){                          // picked: 고른 보기 번
   const ok = mcList.every((c, j) => !!c.ok === pset.has(j));   // 정답만 정확히 다 골랐는가
   $('#mcGo').style.display = 'none';
   [...$('#mcOps').children].forEach((b, j) => {
+    // 보기 글자만 되돌려서 뒤에 붙은 ‘지난번 오답’ 표시는 보존한다.
+    b.firstChild.nodeValue = mcList[j].text;
     b.classList.add('locked'); b.classList.remove('sel');   // [08-06] disabled면 클릭을 삼켜 터치 넘김이 막힌다
     if (mcList[j].ok){
       b.classList.add('right');

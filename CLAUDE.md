@@ -30,6 +30,10 @@
 - `node scripts/voca/build-choice-index.mjs 승인본.json 책1.json 책2.json`
 - 출력한 책·카드·인정답 수를 원본과 대조하고 `node --test tests/vocaChoiceGuard.test.mjs`를 실행한다. `public/voca-choice-index.js`와 `public/voca.html`의 파일 지문과 비동기 로딩 표시를 한 쌍으로 검토한다. 승인본과 단어책 원본은 올리지 않는다.
 
+## 배포 전 확인
+
+- 학생이 없는 시간에 배포한다. 배포 직후 잠깐 404가 날 수 있어 약 1분 뒤 운영 version.json에 적힌 시작 파일 6개를 모두 다시 받아 새 차수와 정상 응답을 확인한다.
+
 ## 깃
 
 - 작업이 끝나면 **main에 바로 커밋하고 올린다**(원장 결정 11-04). 작업 환경이 다른 가지를 정해 주면 그 가지에도 올리되, main에 올리는 것을 빼먹지 않는다.
