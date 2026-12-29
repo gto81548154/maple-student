@@ -2310,6 +2310,60 @@ const INCOMPLETE_PARTS = new Map([
   ['책, 신문, TV를 보다', ['책','신문']], ['배 등을 수리, 개장하다', ['배 등을 수리']],
   ['먹거리, 음식의 가장 보편적인 말', ['음식의 가장 보편적인 말']], ['대신, B', ['B']]
 ]);
+// [272차수] 검토한 22장만 대상으로 한다. 같은 번호를 쓰는 다른 책과 나중에 바뀐 뜻을 구별한다.
+// 카드 번호 → 영어, 뜻 번호, 확인한 원문, 허용할 답. 원문을 쪼개 예시나 문장 절반을 답으로 만들지 않는다.
+const MILE_FORMS = ['1609m','1609미터','1609.344m','1609.344미터','1.6km','1.6킬로미터',
+  '1.609km','1.609킬로미터','1.609344km','1.609344킬로미터'].flatMap(m => [m,'약'+m]);
+const WRITTEN_REVIEW = new Map([
+  [1401052, ['incardinate','k1','사제, 추기경에 임명하다',
+    ['사제로 임명하다','사제에 임명하다','추기경으로 임명하다','성직자를 교구에 소속시키다','교구에 소속시키다']]],
+  [1401053, ['delegate/deputize','k1','대표자, 대리인으로 임명하다',
+    ['대표자로 임명하다','대표로 임명하다','대리자로 임명하다','대리인으로 지명하다']]],
+  [3801036, ['An eye for an eye; a tooth for a tooth.','k1','눈에는 눈, 이에는 이(같은 방법에 의한 보복)',
+    ['눈은 눈으로 이는 이로','같은 방법으로 보복하다','같은 방법에 의한 보복','당한 대로 갚다']]],
+  [10101075, ['sidebar','k1','(배심원을 제외한) 판사, 검사와 변호사 사이의 협의',
+    ['판사와 변호사의 비공개 협의','판사와 변호사 간의 비공개 협의','법정 내 비공개 협의','배심원 없는 협의']]],
+  [10901016, ['for one thing ~, for another ~','k1','첫째로는 ~이고, 그 다음으로는 ~이다.',
+    ['첫째로 둘째로','첫째로는 둘째로는','첫째는 둘째는','한 가지 이유는 또 다른 이유는','우선 또 한 가지는']]],
+  [11001035, ['This granted, what next?','k1','이것은 그렇다 치고, 다음은 어떤가?',
+    ['그렇다 치고 다음은','그렇다 치고 다음은 어떤가','그렇다 치고 그 다음은','이건 그렇다 치고 다음은']]],
+  [12101006, ['Good job!','k1','〈구어〉 잘했어, 애썼어!',
+    ['잘했어','잘했다','참 잘했어','애썼어','애썼다','수고했어']]],
+  [13901025, ['see','k1','책, 신문, TV를 보다',
+    ['보다','책을 보다','신문을 보다','텔레비전을 보다']]],
+  [14201030, ['stupor','k2','약이나 음주, 충격 등으로 멍한 상태',
+    ['멍한 상태','정신이 멍한 상태','정신이 몽롱한 상태']]],
+  [14501049, ['refit','k1','배 등을 수리, 개장하다',
+    ['수리하다','배를 수리하다','배 등을 수리하다','다시 정비하다','재정비하다']]],
+  [14501130, ['food','k1','먹거리, 음식의 가장 보편적인 말',['음식','음식물','식품']]],
+  [14601091, ['cost','k1','주로 물건의 생산, 유지에 들어가는 비용 → 원가',
+    ['생산비','생산 비용','유지비','유지 비용','생산 원가']]],
+  [14701005, ['profession','k1','변호사, 의사 등 대체로 전문직',['전문직','전문 직업']]],
+  [14701007, ['business','k1','실업, 상업 등 영리를 추구하는 직업',['사업','상업','영업','장사','영리를 추구하는 직업']]],
+  [14701030, ['wage','k1','시급, 일당, 주급 등 기간 단위로 지급하거나 육체 노동의 대가로 지급되는 임금',
+    ['임금','급료','노임','품삯']]],
+  [14701036, ['skilled','k1','경험이나 지식, 능력을 가지고 있는',
+    ['숙련된','능숙한','기술이 있는','기술을 갖춘','숙련된 기술을 가진']]],
+  [14901018, ['profess','k1','개인의 감정, 신념 등을 고백[공언]하다',
+    ['공언하다','고백하다','신념을 공언하다','감정을 고백하다']]],
+  [15601043, ['mile','k1','약1,609m',MILE_FORMS]],
+  [4002, ['not A; instead, B',1,'대신, B',['A가 아니라 B','A가 아니고 B','A 대신 B','A가 아니라 대신 B']]],
+  [9201053, ['protein','k1','5대 영양소: 단백질',['단백질']]],
+  [14401090, ['rent','k2','be rent asunder: 산산조각이 나다',
+    ['산산조각이 나다','산산조각 나다','갈기갈기 찢어지다','산산이 찢어지다']]],
+  // 수벌과 게으름뱅이 각각은 이미 k1이다. k2는 두 표현의 관계를 쓴 경우만 더 받는다.
+  [4001019, ['drone','k2','(꿀벌의)수벌→게으름뱅이',
+    ['수벌에 빗댄 게으름뱅이','수벌처럼 빈둥거리는 사람','수벌처럼 일하지 않는 사람']]]
+]);
+function reviewedAnswers(word, sense){
+  const row = WRITTEN_REVIEW.get(word.id);
+  return row && row[0] === word.w && row[1] === sense.sid && sense.m.includes(row[2]) ? row[3] : null;
+}
+function reviewKey(text){
+  const key = text.normalize('NFC').toLowerCase().replace(/\s+/g,'').replace(/[.!?。！？]+$/,'');
+  if (/\d/.test(key)) return key.replace(/^(약?)1[,，]609/, (_, prefix) => prefix + '1609');
+  return key.replace(/[,，]/g,'');
+}
 function writtenParts(word, sense){
   const english = String(word.w || '').trim();
   const sentence = WHOLE_ENGLISH.has(english) || /[.!?]$/.test(english);
@@ -2363,6 +2417,10 @@ function writtenParts(word, sense){
 const spendRule = () => S.round >= 3;               // 뜻 소진 규칙이 켜지는 회독
 function grade(word, input){
   const p = W(word.id), multi = word.senses.length > 1;
+  // norm은 온점도 지운다. 이 거리 카드에서는 1.6km와 16km, 1.609m와 1,609m를 구별한다.
+  if (!multi && word.senses[0].m.length === 1 && reviewedAnswers(word,word.senses[0]) === MILE_FORMS){
+    return MILE_FORMS.includes(reviewKey(input)) ? {ok:true, senseIdx:0, sid:word.senses[0].sid} : {ok:false};
+  }
   const availIdx = [], usedIdx = [];
   word.senses.forEach((s,i) => {
     const ur = p.u[s.sid];
@@ -2374,7 +2432,9 @@ function grade(word, input){
     return { ok:false, senseIdx:i, sid:word.senses[i].sid, prevRound:p.u[word.senses[i].sid] };
   // 통째로 맞는 뜻은 이미 쓴 번호까지 먼저 본다. 같은 조각도 회독에 따라 다른 번호로 옮기지 않는다.
   const key = norm(input);
-  const i = key ? word.senses.findIndex(s => writtenParts(word,s).some(p => norm(p) === key)) : -1;
+  const shortKey = WRITTEN_REVIEW.has(word.id) ? reviewKey(input) : '';
+  const i = key ? word.senses.findIndex(s => writtenParts(word,s).some(p => norm(p) === key)
+    || (shortKey && reviewedAnswers(word,s)?.some(a => reviewKey(a) === shortKey))) : -1;
   if (i >= 0){
     const sid = word.senses[i].sid;
     if (!pool.includes(i)) return {ok:false, senseIdx:i, sid, prevRound:p.u[sid]};
@@ -3235,16 +3295,18 @@ function choiceGuard(w, bits){
       choiceWords.get(key).push(item);
     }
   }
-  const local = new Set();
+  const local = new Set(), reviewed = new Set();
   for (const item of new Set([w, ...(choiceWords.get(word) || [])])){
     for (const sense of item.senses || []){
       for (const m of sense.m || []) for (const k of choiceForms(m)) local.add(k);
       // 숙제 TEST도 서술형에서 새로 인정하는 답은 오답으로 쓰지 않는다.
       for (const part of writtenParts(item, sense)) local.add(norm(part));
+      for (const part of reviewedAnswers(item, sense) || []) reviewed.add(reviewKey(part));
     }
   }
   return text => {
     if (w.senses.some(s => matchSense(text, s))) return true;
+    if (reviewed.size && reviewed.has(reviewKey(text))) return true;
     for (const k of choiceForms(text)){
       if (local.has(k) || (bits && choiceSlots(word, k).every(i => bits[i >>> 3] & (1 << (i & 7))))) return true;
     }

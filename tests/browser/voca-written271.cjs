@@ -1,4 +1,4 @@
-// node tests/browser/voca-written271.cjs [A권.json B권.json] — 외부 요청과 저장을 막은 태블릿 모의 화면.
+// node tests/browser/voca-written271.cjs [A권.json B권.json [ns_g2_no.json]] — 외부 요청과 저장을 막은 태블릿 모의 화면.
 const {chromium,webkit}=require('playwright');
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
 const dir=path.resolve(__dirname,'../../public');
@@ -14,15 +14,25 @@ const cases=[
 ];
 const args=process.argv.slice(2);
 if(args.length){
-  assert.equal(args.length,2);
-  const dict=new Map(args.flatMap(f=>JSON.parse(fs.readFileSync(f,'utf8'))).map(w=>[w.id,w]));
+  assert([2,3].includes(args.length));
+  const dict=new Map(args.slice(0,2).flatMap(f=>JSON.parse(fs.readFileSync(f,'utf8'))).map(w=>[w.id,w]));
   for(const [id,...tail] of [
     [2701039,'미친','k1'],[2701039,'제정신이 아닌 미친','k1'],[601012,'축복','k1'],
     [2301024,'옳은','k1'],[2301024,'정확한','k2'],[2301024,'정확한','used','k2'],
     [3801036,'눈에는 눈',null],[10901016,'첫째로는 이고',null],[11001035,'이것은 그렇다 치고',null],
-    [14501094,'집시','k2'],[14201039,'간질','k1'],[14901129,'자극적인','k1']
+    [14501094,'집시','k2'],[14201039,'간질','k1'],[14901129,'자극적인','k1'],
+    [9201053,'단백질','k1'],[9201053,'5대 영양소',null],[12101006,'잘했어!','k1'],[12101006,'애썼어','k1'],
+    [14401090,'산산조각이 나다','k2','k1'],[14401090,'산산조각 나다','used','k2'],
+    [4001019,'수벌','used','k1'],[4001019,'게으름뱅이','used','k1'],[4001019,'수벌처럼 빈둥거리는 사람','k2','k1'],
+    [15601043,'약 1,609 m','k1'],[15601043,'1.6km','k1'],[15601043,'16km',null],[15601043,'609m',null],
+    [14701005,'전문직','k1'],[14701005,'변호사',null],[3801036,'당한 대로 갚다','k1']
   ]){
     assert(dict.has(id));cases.push([dict.get(id),...tail]);
+  }
+  if(args[2]){
+    const w=JSON.parse(fs.readFileSync(args[2],'utf8')).find(w=>w.id===4002);
+    assert.equal(w.w,'not A; instead, B');
+    cases.push([w,'A가 아니라 B',1],[w,'B',null]);
   }
 }
 async function run(type,executablePath){
@@ -41,7 +51,7 @@ async function run(type,executablePath){
     for(const [word,input,expect,used] of cases){
       await page.evaluate(([w,prev])=>{
         store.save=()=>{}; ROOT.auto=false; HW=null; S=newLayerState(); S.round=prev?3:2;
-        LAYER='bh'; BOOK={id:'vocabible'}; Q=[w]; qi=0;setBookData(Q);
+        LAYER='bh'; BOOK={id:w.id===4002?'ns_g2_no':w.id>9000000?'vocabible_b':'vocabible'}; Q=[w]; qi=0;setBookData(Q);
         if(prev) W(w.id).u[prev]=1;
         show('study');renderCard();
       },[word,used]);

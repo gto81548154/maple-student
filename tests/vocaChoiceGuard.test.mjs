@@ -33,6 +33,25 @@ function setup({index=mock.src,random=()=>0}={}){
 }
 const wrongs = list=> list.filter(c=>!c.ok).map(c=>c.text).sort();
 const answers = list=> list.filter(c=>c.ok).map(c=>c.text).sort();
+test('272 짧게 맞는 답을 고정·무작위 오답에서 뺀다. 숙제와 색인 없는 경우도 같다',()=>{
+  for (const index of ['',mock.src]){
+    const choose=setup({index});
+    for(const [id,name,raw,a,b] of [
+      [9201053,'protein','5대 영양소: 단백질','단백질','단백질!'],
+      [12101006,'Good job!','〈구어〉 잘했어, 애썼어!','애썼어!','잘했어'],
+      [15601043,'mile','약1,609m','약 1.6 km','1,609 미터']
+    ]){
+      const w={...card(id,name,raw),wr:[a,'오답가','오답나']};
+      w.senses[0].sid='k1';
+      const data=[card(93,'other',b),...options];
+      for(const si of [-1,0]){
+        const wrong=wrongs(choose(w,data,data,{},si));
+        assert.equal(wrong.length,3);
+        assert(!wrong.includes(a)&&!wrong.includes(b));
+      }
+    }
+  }
+});
 test('숙제와 일반 객관식 모두 새로 허용한 직접 쓰기 답을 오답에서 제외한다',()=>{
   const w={...card(87,'sample','<고어> 축복','강제 당하지 않은 → 자발적인'),wr:['축복','자발적인','오답가']};
   const choose=setup({index:''});
