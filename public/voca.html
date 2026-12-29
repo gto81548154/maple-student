@@ -996,6 +996,7 @@ try{ if (window.parent !== window) document.documentElement.classList.add('stu')
 </div></div>
 
 <div class="toast" id="toast" role="status"></div>
+<script src="./voca-choice-index.js?v=5a5f21909febec07" integrity="sha384-IWgkvnfPAvvwknEyyjQe2mvYt431Jh13tEy1JFdajdArFg0qMgYbgsk3RKSl7pVy" referrerpolicy="no-referrer"></script>
 <script defer src="./voice/word.js" referrerpolicy="no-referrer"></script>
 
 <script>
@@ -3094,12 +3095,97 @@ function mcNoteWrongPick(p, t){
   p.wp.push(t);
   while (p.wp.length > 5) p.wp.shift();
 }
+// 객관식에서만 사용한다. 다른 책의 뜻과 승인 표제어 답은 오답에서만 빼고 채점에는 더하지 않는다.
+// 색인 생성기도 아래의 표기 정리와 위치 계산을 그대로 사용한다.
+function choiceWord(text){
+  return String(text || '').normalize('NFKC').trim().toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ');
+}
+function choiceForms(text){
+  const original = String(text || '').normalize('NFC');
+  const out = new Set();
+  // 괄호 안의 '물·음료' 같은 설명을 독립된 뜻으로 쪼개지 않는다.
+  const parts = new Set([original]);
+  const plain = original.replace(/\([^()]*\)/g, '');
+  for (const item of plain.split(/[,，;；/·ㆍ](?![^\[\]]*\])/)){
+    parts.add(item);
+    // 연기[연주, 공연]하다 → 연기하다, 연주하다, 공연하다
+    const group = /\[([^\[\]]*[,，;；/·ㆍ][^\[\]]*)\]/.exec(item);
+    if (group) for (const alt of group[1].split(/[,，;；/·ㆍ]/)){
+      if (alt.trim()) parts.add(item.replace(group[0], '[' + alt.trim() + ']'));
+    }
+  }
+  for (let part of parts){
+    // 변형되다[시키다] → 변형되다, 변형시키다. '시키다'만 따로 빼지 않는다.
+    part = part.replace(/([가-힣]+)(하다|되다|할|될|자)\[(시키다|하다|되다|할|될|물)\]/g,
+      (_, root, end, alt) => root + end + '[' + root + alt + ']');
+    for (const form of keyForms(part)){
+      const n = norm(form);
+      if (n) out.add(n);
+    }
+  }
+  return out;
+}
+// 블룸 필터 256 KiB. 충돌하면 안전한 오답을 더 제외할 수만 있다. 정답 판정용으로 쓰지 않는다.
+const CHOICE_BYTES = 1 << 18;
+function choiceSlots(word, meaning){
+  const s = word + '\0' + meaning;
+  let a = 0x811c9dc5, b = 0x9e3779b9;
+  for (let i = 0; i < s.length; i++){
+    a = Math.imul(a ^ s.charCodeAt(i), 0x01000193);
+    b = Math.imul(b ^ s.charCodeAt(i), 0x5bd1e995);
+  }
+  a ^= a >>> 16;
+  b = (b ^ (b >>> 16)) | 1;
+  const slots = [];
+  for (let i = 0; i < 10; i++) slots.push((a + i * b) & (CHOICE_BYTES * 8 - 1));
+  return slots;
+}
+let choiceBits;
+function loadChoiceBits(){
+  if (choiceBits) return choiceBits;
+  if (typeof VOCA_CHOICE_BITS !== 'string') return null;
+  try {
+    const raw = atob(VOCA_CHOICE_BITS);
+    if (raw.length !== CHOICE_BYTES) return null;
+    choiceBits = Uint8Array.from(raw, c => c.charCodeAt(0));
+    return choiceBits;
+  } catch { return null; }
+}
+// 새 책, 내신 묶음, 파생어 층도 현재 책 전체에서 같은 단어의 뜻을 함께 확인한다.
+let choiceBook, choiceWords;
+function choiceGuard(w, bits){
+  const word = choiceWord(w.w);
+  if (choiceBook !== ALL || !choiceWords){
+    choiceBook = ALL;
+    choiceWords = new Map();
+    for (const item of ALL){
+      const key = choiceWord(item.w);
+      if (!choiceWords.has(key)) choiceWords.set(key, []);
+      choiceWords.get(key).push(item);
+    }
+  }
+  const local = new Set();
+  for (const item of new Set([w, ...(choiceWords.get(word) || [])])){
+    for (const sense of item.senses || []){
+      for (const m of sense.m || []) for (const k of choiceForms(m)) local.add(k);
+    }
+  }
+  return text => {
+    if (w.senses.some(s => matchSense(text, s))) return true;
+    for (const k of choiceForms(text)){
+      if (local.has(k) || choiceSlots(word, k).every(i => bits[i >>> 3] & (1 << (i & 7)))) return true;
+    }
+    return false;
+  };
+}
 function pickMeaning(w){                            // 단어에서 낱개 뜻 하나를 무작위로 뽑기
   const s = w.senses[Math.floor(Math.random()*w.senses.length)];
   if (!s || !s.m || !s.m.length) return '';
   return (s.m[Math.floor(Math.random()*s.m.length)] || '').trim();
 }
 function buildChoices(w){
+  const bits = loadChoiceBits();
+  if (!bits) return [];   // 색인이 없으면 채점할 수 있는 문제를 내지 않는다.
   // [0818 회전 1차수] 숙제 모드는 HWSI에 적힌 번째 뜻을 정답으로 낸다(지금은 전부 첫 뜻).
   // 번호가 뜻 개수를 넘거나 이상하면 첫 뜻으로 안전하게 되돌린다. 일반 공부 모드는 예전 그대로.
   const si = (HW && Number.isInteger(HWSI[w.id]) && w.senses[HWSI[w.id]]) ? HWSI[w.id] : 0;
@@ -3110,7 +3196,7 @@ function buildChoices(w){
   }
   const seen = new Set(corrects.map(c => norm(c.text)));
   const isDup = t => { const n = norm(t); return !n || seen.has(n); };
-  const hitsTarget = t => w.senses.some(s => matchSense(t, s));
+  const hitsTarget = choiceGuard(w, bits);
   const wrongs = [];
   // [139차수] 단어책에 미리 만들어 둔 '헷갈리는 오답 뜻'(w.wr)이 있으면 그것부터 쓴다.
   // 정답과 겹치거나(isDup) 이 단어의 다른 뜻과 채점 규칙으로 겹치면(hitsTarget) 건너뛰고, 모자라면 아래 무작위로 채운다.
@@ -3122,8 +3208,8 @@ function buildChoices(w){
       if (wrongs.length >= 3) break;
     }
   }
-  for (let tries = 0; tries < 200 && wrongs.length < 3; tries++){
-    const mcPool = (BOOK && BOOK.nsx) ? roundPool() : DATA;   // [128차수]
+  const mcPool = wrongs.length < 3 ? roundPool() : [];
+  for (let tries = 0; mcPool.length && tries < 200 && wrongs.length < 3; tries++){
     const cand = mcPool[Math.floor(Math.random()*mcPool.length)];
     if (!cand || cand.id === w.id) continue;
     const t = pickMeaning(cand);
@@ -3132,7 +3218,7 @@ function buildChoices(w){
   }
   if (wrongs.length < 3){                           // 무작위로 못 채우면 순서대로 보충 (아주 작은 범위 대비)
     outer:
-    for (const cand of DATA){
+    for (const cand of mcPool){
       if (cand.id === w.id) continue;
       for (const s of cand.senses){
         for (const m of s.m){
@@ -3146,6 +3232,7 @@ function buildChoices(w){
       }
     }
   }
+  if (!wrongs.length) return [];   // 정답만 남은 문제로 진도나 점수를 바꾸지 않는다.
   const list = [...corrects, ...wrongs];
   for (let i = list.length-1; i > 0; i--){
     const j = Math.floor(Math.random()*(i+1)); [list[i],list[j]] = [list[j],list[i]];
@@ -3179,7 +3266,6 @@ function renderMc(){
   stopVoice();
   const w = Q[qi], p = W(w.id);
   mcTopScroll();
-  mark20(p);
   $('#mcProgNum').textContent = HW ? `남은 ${Q.length - qi}개` : `${qi+1} / ${Q.length}`;   // [숙제 3차수] 틀리면 통 뒤로 다시 들어와 남은 수가 늘 수 있다
   $('#mcProgUnit').textContent = lecFull(w.lec);
   $('#stampMc').innerHTML = HW ? `숙제` : `<b>${S.round}</b>회독`;
@@ -3189,6 +3275,15 @@ function renderMc(){
   $('#mcFb').classList.remove('show','ok','no');
   mcDone = false; mcDoneAt = 0;
   mcList = buildChoices(w);
+  if (!mcList.length){
+    mcSel.clear(); mcNeed = 0;
+    $('#mcGo').style.display = $('#mcBadge').style.display = 'none';
+    $('#mcOps').textContent = loadChoiceBits()
+      ? '겹치지 않는 보기가 부족합니다. 학습 범위를 넓혀 다시 열어 주세요.'
+      : '보기를 확인할 수 없습니다. 인터넷에 연결한 뒤 화면을 새로고침해 주세요.';
+    return;
+  }
+  mark20(p);
   mcNeed = mcList.filter(c => c.ok).length;        // 1 또는 2
   mcSel = new Set();
   $('#mcBadge').style.display = mcNeed === 2 ? '' : 'none';
@@ -3222,7 +3317,7 @@ function mcToggle(i){                              // 답 2개 문제: 보기를
 }
 $('#mcGo').onclick = () => { if (!mcDone && mcSel.size === 2) answerMc([...mcSel]); };
 function answerMc(picked){                          // picked: 고른 보기 번호 배열
-  if (mcDone) return;
+  if (mcDone || !mcList.length) return;
   mcDone = true;
   const w = Q[qi], p = W(w.id);
   const pset = new Set(picked);
