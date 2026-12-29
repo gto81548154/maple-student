@@ -7,8 +7,10 @@ const words = ["apple", "banana", "pencil", "orange"].map((w,i) => ({
 }));
 
 // 실제 pdf.js로 여는 가상 본문. 400×400 쪽의 왼쪽 위에 apple을 놓는다.
-function pdf() {
-  const stream = "BT /F1 28 Tf 60 306 Td (apple) Tj ET\n";
+function pdf(dictionary=false) {
+  const stream = dictionary
+    ? "BT /F1 28 Tf 60 306 Td (difficile) Tj 0 -80 Td (spline) Tj ET\n"
+    : "BT /F1 28 Tf 60 306 Td (apple) Tj ET\n";
   const objects = [
     "/Type/Catalog /Pages 2 0 R", "/Type/Pages /Kids[3 0 R] /Count 1",
     "/Type/Page /Parent 2 0 R /MediaBox[0 0 400 400] /Resources<</Font<</F1 4 0 R>>>> /Contents 5 0 R",
@@ -50,7 +52,7 @@ async function open(profile, options={}) {
     if (path==="/voca/hw-clear") {passes.push(r.request().postDataJSON());return json({success:true});}
     if (path.startsWith("/voca/")) return json({});
     if (path.startsWith("/api/notebooks/")) {
-      if (path.endsWith("/pdf")) return r.fulfill({body:pdf(),contentType:"application/pdf"});
+      if (path.endsWith("/pdf")) return r.fulfill({body:pdf(options.dictionary),contentType:"application/pdf"});
       return json({student:"demo",material:"sample",events:[],version:"1",revision:0,
         words:[{surface:"pencil",base:"pencil",meaning:"연필",title:"낱말",page:1}]});
     }
@@ -105,8 +107,9 @@ async function open(profile, options={}) {
   }
   async function readPdf() {
     await tap("#pdf");
-    await page.getByRole("button",{name:"단어 뜻"}).tap();
     await page.waitForSelector('.nb-paper[aria-busy="false"]');
+    // 처음부터 단어 뜻이 켜져 있다. 한 번 더 누르면 화면 이동으로 바뀐다.
+    await page.waitForSelector('.nb-tools button[aria-label="단어 뜻"][aria-pressed=true]');
     const box=await page.locator(".nb-ink").boundingBox();
     await page.touchscreen.tap(box.x+box.width*.23,box.y+box.height*.21);
     await page.waitForSelector(".nb-word-panel");

@@ -12,6 +12,9 @@
 .nb-caption h1{font-size:17px;line-height:1.3;margin:0;font-family:inherit;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .nb-mode{display:flex;gap:9px;font-size:12px;line-height:1.4;color:#526578;margin-top:2px}
 .nb-mode b{color:var(--accent)}
+.nb-gesture{display:none;flex:none;align-items:center;justify-content:center;gap:9px;
+  padding:4px 6px;background:#edf6f4;color:#244940;font-size:13px;line-height:1.35}
+.nb-gesture[data-compact=true]{display:flex}
 .nb-status{display:flex;align-items:center;gap:5px;color:#935117;font-size:13px;max-width:32%;overflow-wrap:anywhere}
 .nb-status[data-saved=true]{color:#397269}
 .nb-head .nb-books{color:#075e56;background:#e1f2ed}
@@ -90,7 +93,7 @@
   .nb-tools button,.nb-head button{padding-inline:6px;font-size:14px;gap:4px}
   .nb-split{margin:0 4px}
   .nb-caption{padding-left:9px}
-  .nb-mode span{display:none}
+  .nb-mode[data-locked=false] span{display:none}
   .nb-status[data-saved=true] span{display:none}
   .nb-tools .nb-weight{display:none}
 }
@@ -104,6 +107,7 @@
   .nb-zoom{padding-left:4px}
 }
 @media(max-width:750px){
+  .nb-gesture{display:flex}
   .nb-head .nb-back span,.nb-head .nb-mywords span,.nb-mode,.nb-tools button:first-child span{display:none}
   .nb-caption h1{font-size:15px}
   .nb-head .nb-mywords{margin:0}
@@ -133,10 +137,6 @@
   .nb-head .nb-status[data-saved=false]{order:1;max-width:none;flex-basis:100%;justify-content:center}
 }
 @media(max-width:355px){
-  .nb-tools .nb-settings{display:none}
-  .nb-tools[data-compact=true] .nb-erasers button+button{display:none}
-}
-@media(min-width:356px) and (max-width:399px){
   .nb-tools[data-compact=true] .nb-settings{display:none}
 }
 @media(max-width:385px){

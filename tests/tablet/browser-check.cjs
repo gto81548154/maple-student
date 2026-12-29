@@ -107,6 +107,7 @@ async function student(){
  check(await p.locator('img[alt="QR"]').count()===1&&!await attendance.count(),"QR 두 개 동시 표시 방지");
  await named(device,"닫기 · 미사용 QR 취소").click();
  await attendance.locator('img[alt="QR"]').waitFor();
+  check(await named(attendance,"태블릿에서 열기").evaluate(b=>document.activeElement===b),"출석 창에 돌아온 태블릿 단추로 초점 복귀");
  check(!(await exchange(tabletUrl.hash.slice(1))).success&&await readQR(attendance)==='maple-att:'+a.id+':'+a.appToken,
    "태블릿 QR 취소 후 원래 출석 QR만 복귀");
  await named(p,"닫기").click();

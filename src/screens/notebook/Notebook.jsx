@@ -5,7 +5,7 @@ import { getDocument, GlobalWorkerOptions } from "pdfjs-dist/legacy/build/pdf.mj
 import worker from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { Pages } from "./Pages.jsx";
 import { PenTray, StrokeSample } from "./PenTray.jsx";
-import { ReaderBar, EraserTray, ReaderIcon, toolNames } from "./ReaderBar.jsx";
+import { ReaderBar, EraserTray, ReaderIcon, FingerIcon, toolNames } from "./ReaderBar.jsx";
 import { arrowStep, pageLayout, readTools, penTypes, defaultPen, samePen } from "./readerTools.mjs";
 import {loadEnglish} from "../../core/english.jsx";
 import {WordCard, WordList} from "./WordPanel.jsx";
@@ -140,6 +140,7 @@ export default function Notebook({ assignment, auth, close, onBooks }) {
   }
   const target=undoTarget(events,lastInk||page,journal.current?.device);
   const locked=!finger&&tool!=="word"&&tool!=="move";
+  const toolLabel=tool==="pen"?penTypes[pen.type].label:toolNames[tool];
   const touchHint=locked?"두 손가락으로 이동·확대":finger?"손가락 필기 중":
     tool==="word"?"눌러서 뜻 보기 · 밀어서 이동":"뜻을 띄우지 않고 종이만 밀어요";
   function cancel(e){
@@ -158,7 +159,7 @@ export default function Notebook({ assignment, auth, close, onBooks }) {
       <button className="nb-back" ref={back} onClick={close} aria-label={backLabel}><ReaderIcon name="back"/><span>{backLabel}</span></button>
       <div className="nb-caption"><h1 title={assignment.title}>{assignment.title}</h1>
         {doc&&!error&&!list&&<div className="nb-mode" role="status" data-locked={locked}>
-          <b>{tool==="pen"?penTypes[pen.type].label:toolNames[tool]}</b><span>{touchHint}</span>
+          <b>{toolLabel}</b><span>{touchHint}</span>
         </div>}
       </div>
       {onBooks&&<button className="nb-books" onClick={onBooks}><ReaderIcon name="home"/>교재 선택</button>}
@@ -181,13 +182,14 @@ export default function Notebook({ assignment, auth, close, onBooks }) {
           tray={tray} setTray={setTray} compact={compact} restore={()=>setCompact(false)}
           regular={regular.current} marker={marker.current}
           undo={target?()=>journal.current.append({kind:"undo",page:target.page,target:target.id}):null}/>
+        <div className="nb-gesture" role="status" data-compact={compact}><b>{toolLabel}</b>{touchHint}</div>
         <div className="nb-reader">
           {compact&&status!=="내 계정에 저장됨"&&<output className="nb-pending">{status}</output>}
           {tray==="pen"&&<PenTray pen={pen} apply={apply} favorites={favorites} keep={favorites=>update({...prefs,favorites})} close={()=>setTray(false)}/>}
           {tray==="erase"&&<EraserTray eraser={eraser} select={id=>{setEraser(id);setTool(id);setTray(false);clearWord();}} close={()=>setTray(false)}/>}
           {tray==="more"&&<section className="nb-tray nb-help" aria-label="도구 사용법">
             <div className="nb-tray-head"><strong>필기 도구</strong><button onClick={()=>setTray(false)}>닫기</button></div>
-            <p>단어 뜻을 켜면 낱말을 눌러 뜻과 발음을 확인할 수 있어요. 화면 이동을 켜면 펜이나 손가락으로 종이만 밀 수 있어요.</p>
+            <p>단어 뜻을 켜면 낱말을 눌러 뜻과 발음을 확인할 수 있어요. 단어 뜻을 한 번 더 누르면 화면 이동으로 바뀌어 펜이나 손가락으로 종이만 밀 수 있어요.</p>
             <p>필기 중에는 두 손가락으로 종이를 밀거나 확대하세요. 지우개 옆 화살표를 누르면 지우는 방법을 고를 수 있어요.</p>
             <div className="nb-quick"><b>즐겨찾기</b>
               {favorites.map((p,i)=><button key={i} title={penTypes[p.type].label+" · "+p.width}
@@ -223,7 +225,7 @@ export default function Notebook({ assignment, auth, close, onBooks }) {
             <button className="nb-finger" aria-label="손가락 필기" aria-pressed={finger} onClick={()=>{
               if(!finger&&(tool==="word"||tool==="move"))apply(pen);
               setTray(false);setFinger(!finger);
-            }}><ReaderIcon name="move"/><span>손가락 필기 {finger?"켜짐":"꺼짐"}</span></button>
+            }}><FingerIcon on={finger}/><span>손가락 필기 {finger?"켜짐":"꺼짐"}</span></button>
           </footer>
         </div>
       </div>

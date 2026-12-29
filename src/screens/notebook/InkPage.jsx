@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPenFilter, pointerSamples } from "./penStroke.mjs";
-import { segmentsTouch, drawSmoothStroke } from "./geometry.mjs";
+import { segmentsTouch, drawSmoothStroke, REMOVE_RADIUS, strokeContactRadius } from "./geometry.mjs";
 import {attachContext} from "./contextMeaning.mjs";
 import { wordBoxesFromTextItems } from "./wordSpeech.mjs";
 import { isPalm, readingTool, tappedWord, withinTap } from "./readerTouch.mjs";
@@ -9,7 +9,7 @@ import { rasterScale } from "./pageRaster.mjs";
 import {defaultPen, validPen} from "./readerTools.mjs";
 
 // 종이 너비에 대한 비율. 표시와 실제 지우기에 같은 값을 쓴다.
-const MASK_WIDTH=.023, REMOVE_RADIUS=.012;
+const MASK_WIDTH=.023;
 
 export function paint(ctx, item, w, h) {
   const pen=validPen(item.pen)?item.pen:defaultPen;
@@ -113,6 +113,7 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
     });
     observer.observe(paper.current);
     const background=pdf.current,overlay=layer.current;
+    paper.current.dataset.sharp="false";
     doc.getPage(page).then(async pg => {
       if (!active) return;
       const viewport = pg.getViewport({scale:1});
@@ -149,6 +150,7 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
           if (!active) return;
           const old=background.firstChild;
           background.replaceChildren(canvas);
+          if(!preview)paper.current.dataset.sharp="true";
           if (old) old.width=old.height=0;
         } finally {
           task=null;
@@ -161,7 +163,7 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
       if (queue) dequeue=queue.add(paper.current,async()=>{
         try { await draw(false); }
         catch { /* 취소 또는 메모리 부족으로 큰 그림을 못 그려도 읽던 쪽은 남긴다. */ }
-      });
+      },page);
     }).catch(() => { if (active) onError("이 쪽을 읽지 못했어요. 자료를 다시 열어 주세요."); });
     return () => { active = false; dequeue?.(); task?.cancel(); observer.disconnect(); cancelAnimationFrame(frame.current);
       frame.current=0;
@@ -207,9 +209,10 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
     if (active.tool === "remove") {
       for (const item of ink) {
         if (item.kind !== "pen" || active.removed.has(item.id)) continue;
+        const radius=strokeContactRadius(validPen(item.pen)?item.pen.width:defaultPen.width);
         const hit = item.points.some((p,i) => {
           const q = item.points[Math.max(0,i-1)];
-          return segmentsTouch(active.previous || {x,y}, {x,y}, p,q,box.width,box.height,Math.max(REMOVE_RADIUS,validPen(item.pen)?item.pen.width/2000+.004:0));
+          return segmentsTouch(active.previous || {x,y}, {x,y}, p,q,box.width,box.height,radius);
         });
         if (hit) active.removed.add(item.id);
       }
@@ -262,8 +265,15 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
   function move(e) {
     if (swipe.current?.id === e.pointerId && Math.abs(e.clientY-swipe.current.y)>32) swipe.current=null;
     if (tap.current?.id === e.pointerId) {
-      if (!withinTap(tap.current,e)) tap.current=null;
-      else if (e.pointerType === "touch") return; // 흔들림만으로 종이나 낱말이 움직이지 않게 한다.
+      if (!withinTap(tap.current,e)) {
+        tap.current=null;
+        if(e.pointerType==="touch"){
+          // 누름으로 기다린 거리는 종이 이동과 손을 뗀 뒤의 속도에서 모두 뺀다.
+          touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
+          motion?.start(e,page);
+          return;
+        }
+      } else if (e.pointerType === "touch") return;
     }
     const active = session.current;
     if (eraser && !active && e.pointerType!=="touch" && !e.buttons) {

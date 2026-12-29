@@ -9,11 +9,19 @@ const icons={
   cloud:"M6 18a4.5 4.5 0 0 1-1-8.9A7 7 0 0 1 18.4 8 5 5 0 0 1 18 18H6ZM8.7 12.3l2.3 2.1 4.4-4.7",
   expand:"M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5",
   shrink:"M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5",
-  move:"M8 12V4.8a1.5 1.5 0 0 1 3 0V11m0-7.6a1.5 1.5 0 0 1 3 0V11m0-6a1.5 1.5 0 0 1 3 0v7m0-4.5a1.5 1.5 0 0 1 3 0v7c0 4-3 7-7 7-3 0-5-1-7-4l-3-5c-.7-1.5 1-3 2.4-1.8L8 14",
   erase:"M10.5 20h-4l-4-4a2 2 0 0 1 0-2.7L13.2 2.6a1.8 1.8 0 0 1 2.5 0l5.7 5.7a1.8 1.8 0 0 1 0 2.5L12 20H9M7 9l8 8m-4 3h10",
   undo:"M4 10h10c5 0 7 3 7 6 0 1.1-.3 2.3-1 3M10 4l-6 6 6 6",
   vertical:"M7 20V4L3 8m4-4 4 4m6-4v16l-4-4m4 4 4-4",
 };
+export function FingerIcon({on}){
+  return <svg className="nb-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M20 13.5v-2.2c0-1.9-1.4-2.6-3-2.2-.5-1.6-2-2-3.3-1.3V4a1.7 1.7 0 0 0-3.4 0v9L8 10.8a1.5 1.5 0 0 0-2.2 2l4.1 5.4q1 1.3 3.1 1.3"/>
+    <path d="M2 21q2-3 4-1t2.5.7"/>
+    {on?<path d="m15 18 2.3 2.3 5-6" strokeWidth="2.4"/>:<path d="M2 2l20 20" strokeWidth="2.2"/>}
+  </svg>;
+}
+
 export function ReaderIcon({name}) {
   return <svg className="nb-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <path d={icons[name]}/>
@@ -45,8 +53,6 @@ export function ReaderBar({tool,pen,choose,apply,eraser,tray,setTray,undo,compac
   return <nav className="nb-tools" aria-label="필기 도구" data-compact={compact}>
     {compact&&<button aria-label="제목 표시" onClick={restore}><ReaderIcon name="shrink"/></button>}
     <button aria-label="단어 뜻" aria-pressed={tool==="word"} onClick={()=>choose("word")}><ReaderIcon name="word"/><span>단어 뜻</span></button>
-    <button aria-label="화면 이동" title="뜻을 띄우거나 쓰지 않고 종이만 밀어요" aria-pressed={tool==="move"} onClick={()=>choose("move")}>
-      <ReaderIcon name="move"/><span>화면 이동</span></button>
     <i className="nb-split"/>
     <button aria-label="펜" title="한 번 더 누르면 펜 설정" aria-pressed={writing&&!highlight} onClick={()=>switchPen(false)}>
       <Nib color={regular.color}/><span>펜</span><ReaderIcon name="down"/></button>

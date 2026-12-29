@@ -16,7 +16,9 @@ async function exercise(profile, homework=false) {
     // 기기 목록이 비어 있어도 소리 데이터를 만들고, 화면을 나가면 끊는다.
     await p.locator("input").fill("app");
     await p.locator("input").focus();
-    const apple=await listen(p,()=>tap('[data-testid="word-search-row"]'));
+    // 사전의 app이 먼저 떠도 단어장에 있는 apple의 발음을 비교한다.
+    const appleRow=p.locator('[data-testid="word-search-row"]').filter({hasText:/^apple\b/i});
+    const apple=await listen(p,()=>appleRow.tap());
     assert.equal(await listen(p,()=>tap('[data-testid="word-search-detail"] button')),apple);
     await tap('button[aria-label$="단어장 열기"]');
     const opened=await frame();
@@ -64,6 +66,8 @@ async function exercise(profile, homework=false) {
     await tap("#bkPause",f);
     await listen(f,()=>tap("#bkWord",f));
     await listen(f,()=>tap("#bkPause",f));
+    // 재생 중에는 종료가 숨겨지므로 다시 일시정지한다.
+    await tap("#bkPause",f);
     await tap("#bkQuit",f);
     await listen(p,readPdf);
     await p.getByText("apple",{exact:true}).waitFor();
