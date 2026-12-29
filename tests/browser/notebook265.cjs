@@ -23,7 +23,7 @@ function sample() {
   return Buffer.from(body+xref+"trailer\n<</Size "+(objects.length+1)+" /Root 1 0 R>>\nstartxref\n"+body.length+"\n%%EOF\n");
 }
 
-async function check(profile){
+async function check(profile,block=0,failFirst=false){
   const {browser,page:p,tap,errors}=await open(profile);
   try{
     const events=[{id:"line",page:6,kind:"pen",points:[{x:.25,y:.5},{x:.75,y:.5}]}];
@@ -35,7 +35,7 @@ async function check(profile){
       return r.fulfill({json:{student:"demo",material:"sample",version:"1",after,
         events:events.slice(after),revision:events.length,words:[]}});
     });
-    await p.evaluate(()=>{
+    await p.evaluate(failFirst=>{
       const original=HTMLCanvasElement.prototype.getContext,seen=new WeakSet();
       window.paints=[];
       HTMLCanvasElement.prototype.getContext=function(...args){
@@ -43,34 +43,58 @@ async function check(profile){
         if(label?.endsWith("쪽 본문")&&!seen.has(this)){
           seen.add(this);
           window.paints.push({page:parseInt(label),w:this.width,h:this.height,at:performance.now()});
+          if(failFirst && parseInt(label)===1 && this.width>800)throw new Error("가상 캔버스 할당 실패");
         }
         return original.apply(this,args);
       };
-    });
+    },failFirst);
     await tap("#pdf");
+    if(failFirst){
+      await p.waitForFunction(()=>window.paints.some(r=>r.page===1&&r.w>800));
+      await p.waitForTimeout(650);
+      const preview=await p.locator('[aria-label="1쪽 본문"]').evaluate(c=>c.width);
+      assert.ok(preview>0 && preview<=800);
+      assert.deepEqual(await p.evaluate(()=>window.paints.filter(r=>r.w>800).map(r=>r.page)),[1]);
+      assert.deepEqual(errors,[]);
+      console.log("통과",profile,"큰 그림 실패 시 현재 미리보기 유지, 다음 쪽 큰 그림 보류");
+      return;
+    }
     await p.waitForFunction(()=>document.querySelector('[aria-label="1쪽 본문"]')?.width>1000);
     const empty=await p.locator('[aria-label="1쪽 필기"]').evaluate(c=>[c.width,c.height,c.clientWidth]);
     assert.ok(empty[0]===1&&empty[1]===1&&empty[2]>300,"빈 필기층도 터치 영역은 종이 크기");
-    const run=await p.evaluate(async()=>{
+    if(block){
+      await p.waitForFunction(()=>document.querySelector('[aria-label="2쪽 본문"]')?.width>1000);
+      assert.equal(await p.evaluate(()=>window.paints.some(r=>r.page===3&&r.w>800)),false);
+    }
+    const run=await p.evaluate(async block=>{
       const sc=document.querySelector(".nb-scroll"),dest=document.querySelector('[data-page="6"]');
       const dy=dest.getBoundingClientRect().top-sc.getBoundingClientRect().top-10;
       const start=performance.now(),top=sc.scrollTop;
       for(let i=1;i<=60;i++){
         await new Promise(requestAnimationFrame);
         sc.scrollTop=top+dy*i/60;
+        // 클로드 재현 시험과 같은 15프레임 간격의 정지. 스크롤 알림보다 타이머가 앞서는 경우도 확인한다.
+        if(block&&i%15===0){
+          const until=performance.now()+block;
+          while(performance.now()<until){}
+        }
       }
       await new Promise(requestAnimationFrame);
       return {start,end:performance.now()};
-    });
+    },block);
     await p.waitForFunction(()=>document.querySelector('[aria-label="6쪽 본문"]')?.width>1000);
     const paints=await p.evaluate(()=>window.paints);
     const moving=paints.filter(r=>r.at>=run.start && r.at<=run.end);
     const large=moving.filter(r=>r.w>800||r.h>1100);
-    console.log(profile,"이동 중 배경",moving.length,"큰 그림",large.length,
+    console.log(profile,block+"ms","이동 중 배경",moving.length,"큰 그림",large.length,
       "6쪽 너비",paints.filter(r=>r.page===6).map(r=>r.w));
     assert.ok(moving.some(r=>r.page===6));
     assert.deepEqual(large,[]);
     assert.equal(paints.filter(r=>r.page===6&&r.w>1000).length,1);
+    if(block){
+      await p.waitForFunction(()=>document.querySelector('[aria-label="7쪽 본문"]')?.width>1000);
+      assert.equal(await p.evaluate(()=>window.paints.some(r=>r.page===8&&r.w>800)),false);
+    }
     const ink=await p.locator('[aria-label="6쪽 필기"]').evaluate(c=>
       c.getContext("2d").getImageData(c.width/2,c.height/2,1,1).data[3]);
     assert.ok(ink>0,"배경을 바꿔도 기존 필기가 남아야 함");
@@ -91,7 +115,8 @@ async function check(profile){
   }finally{await browser.close();}
 }
 
-(async()=>{
+module.exports={check};
+if(require.main===module)(async()=>{
   const s=await server();
   try {for(const profile of ["Galaxy Tab S9","iPad Pro 11"]) await check(profile);}
   finally{await s.close();}

@@ -75,6 +75,9 @@ async function check(){
     assert.equal(await drag(91),0);
     assert.equal(await drag(90),60);
     await mode("word");
+    assert.equal(await send(["down",120,200],["move",120,190],["move",120,187]),0,"13px 넘어도 첫 이동 때 종이가 튀지 않음");
+    assert.equal(await send(["move",120,178],["cancel",120,178]),9,"그다음에 실제로 민 거리만큼 이동");
+    await mode("word");
     await p.touchscreen.tap(120,195);
     await send(["down",157,195,80],["move",167,195,80],["up",167,195,80]);
     await send(["down",96,195],["up",96,195]);

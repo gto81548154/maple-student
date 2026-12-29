@@ -1,3 +1,7 @@
+// 종이 너비에 대한 지우개 반지름과 선 두께의 절반을 더한다.
+export const REMOVE_RADIUS=.012;
+export const strokeContactRadius=width=>REMOVE_RADIUS+width/2000;
+
 export function distToSegmentSq(px, py, x1, y1, x2, y2) {
   const dx = x2 - x1;
   const dy = y2 - y1;
@@ -13,7 +17,9 @@ export function segmentsTouch(a,b,c,d,width,height,radius) {
   function cross(p,q,r) { return (q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x); }
   if (cross(a,b,c)*cross(a,b,d)<0 && cross(c,d,a)*cross(c,d,b)<0) return true;
   const distance = (p,q,r) => distToSegmentSq(p.x,p.y*aspect,q.x,q.y*aspect,r.x,r.y*aspect);
-  return Math.min(distance(a,c,d),distance(b,c,d),distance(c,a,b),distance(d,a,b)) <= radius**2;
+  // 화면 좌표를 비율로 바꿀 때 딱 맞닿은 경계가 반올림으로 빠지지 않게 한다.
+  const tolerance=Number.EPSILON*Math.max(1,aspect);
+  return Math.min(distance(a,c,d),distance(b,c,d),distance(c,a,b),distance(d,a,b)) <= (radius+tolerance)**2;
 }
 
 export function drawSmoothStroke(ctx, points) {

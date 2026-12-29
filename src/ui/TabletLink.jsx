@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { QrBox } from "./Qr.jsx";
 import { tabletPost } from "../core/tablet.js";
@@ -12,7 +12,15 @@ export function TabletLink({id, token, compact = false, staff = false, renderTri
   const cancel = ticket => tabletPost(staff?"staff-cancel":"cancel",{ticket});
   const [panel,setPanel] = useState(null);
   const trigger = useRef(null), dialog = useRef(null), current = useRef(null);
-  const close = () => { current.current = null; setPanel(null); trigger.current?.focus(); };
+  const restoreFocus = useRef(false);
+  const close = () => { current.current = null; restoreFocus.current=true; setPanel(null); };
+  // 출석 창에서 연 단추는 태블릿 창이 닫힌 뒤에야 다시 붙는다.
+  useLayoutEffect(()=>{
+    if(!panel && restoreFocus.current){
+      restoreFocus.current=false;
+      trigger.current?.focus();
+    }
+  },[panel]);
   const issue = async () => {
     const request = {};
     current.current = request;

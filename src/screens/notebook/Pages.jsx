@@ -5,15 +5,20 @@ import {flushSync} from "react-dom";
 import {InkPage} from "./InkPage.jsx";
 import {visibleInk} from "./journal.mjs";
 import {clampedZoom} from "./readerTools.mjs";
-import {pageQueue, PRELOAD_PX} from "./pageRaster.mjs";
+import {neighborPage, pageQueue, PRELOAD_PX} from "./pageRaster.mjs";
 
 // 페이지 자리만 미리 잡고 화면 안팎에 있는 쪽만 그려 태블릿의 캔버스 사용량을 제한한다.
 export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,zoom,changeZoom,onPage,onTurn,word,onWord,append,...props},ref){
   const scroll=useRef(null), flow=useRef(null);
   const [near,setNear]=useState(new Set());
   const vertical=direction==="vertical";
-  const queue=useMemo(()=>vertical&&doc.numPages>1?pageQueue(scroll):null,[vertical,doc]);
+  const [extra,setExtra]=useState(0);
   const motion=useMemo(()=>readerMotion(scroll),[]);
+  const queue=useMemo(()=>vertical&&doc.numPages>1?pageQueue(scroll,motion,(viewport,step)=>{
+    const next=neighborPage(flow.current.children,viewport,step);
+    setExtra(next);
+    return next;
+  }):null,[vertical,doc,motion]);
   const pan=vertical&&readingTool(props.tool);
   useLayoutEffect(()=>{
     if(!pan)return;
@@ -46,10 +51,11 @@ export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,z
   useLayoutEffect(()=>{
     resizeBottom();
     jump(page);
+    queue?.pause();
     const observer=new ResizeObserver(()=>{resizeBottom();queue?.pause();});
     observer.observe(scroll.current);
     observer.observe(flow.current.lastElementChild);
-    return ()=>observer.disconnect();
+    return ()=>{observer.disconnect();queue?.stop();};
   },[doc,vertical,vertical?0:page]);
   useLayoutEffect(()=>{
     if(!vertical)return;
@@ -105,7 +111,7 @@ export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,z
     <div className="nb-flow" ref={flow} style={{width:`min(${zoom}%, ${zoom*11}px)`}}>
       {(vertical?layout.ratios.map((_,i)=>i+1):[page]).map(n=>
         <div className="nb-slot" key={n} data-page={n} style={{aspectRatio:layout.ratios[n-1]}}>
-          {(n===page||near.has(n)||n===motion.held)&&<InkPage queue={queue} motion={pan?motion:null} {...props} doc={doc} page={n} direction={direction} embedded
+          {(n===page||near.has(n)||n===extra||n===motion.held)&&<InkPage queue={queue} motion={pan?motion:null} {...props} doc={doc} page={n} direction={direction} embedded
             ink={visibleInk(events,n)} append={append} zoom={zoom} scrollRef={scroll} setZoom={scale} onTurn={onTurn}
             onWord={(box,msg)=>onWord(box?{...box,page:n}:null,msg)} selectedBox={word?.page===n?word:null}/>}
         </div>)}

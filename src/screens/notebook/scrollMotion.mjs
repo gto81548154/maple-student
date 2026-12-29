@@ -39,6 +39,7 @@ export function readerMotion(scroll){
   }
   function move(e){
     if(drag?.id!==e.pointerId)return;
+    drag.movedAt=performance.now();
     const points=drag.points;
     points.push(point(e));
     while(points.length>1 && points[0].t<e.timeStamp-105)points.shift();
@@ -71,5 +72,6 @@ export function readerMotion(scroll){
     wheel={timeStamp:e.timeStamp,deltaY:e.deltaY};
     if(extra)el.scrollTop+=extra;
   }
-  return {start,move,end,stop,interrupt,spin,get held(){return drag?.page}};
+  return {start,move,end,stop,interrupt,spin,get held(){return drag?.page},
+    get moving(){return !!frame || (drag?.movedAt!=null && performance.now()-drag.movedAt<100);}};
 }

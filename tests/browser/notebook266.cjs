@@ -16,11 +16,18 @@ async function check(profile){
     await p.waitForSelector('.nb-paper[aria-busy=false]');
     const press=name=>p.getByRole("button",{name,exact:true}).tap();
     const saved=()=>p.waitForSelector(".nb-status[data-saved=true]");
+    assert.equal(await p.getByRole("button",{name:"화면 이동",exact:true}).count(),0);
+    const hint=async()=>{
+      const text=await p.locator(".nb-gesture:visible,.nb-mode:visible").innerText();
+      assert.ok(text.includes("두 손가락으로 이동·확대"),text);
+    };
+    await press("펜");
     const widthList=[320,360,390,412,600,621,751,768,820,951,1024,1081,1152,1366];
     for(const width of widthList){
       await p.setViewportSize({width,height:800});
       await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
       assert.equal(await p.evaluate(()=>innerWidth),width);
+      await hint();
       const layout=await p.evaluate(()=>[".nb-head",".nb-tools",".nb-foot"].map(sel=>{
         const el=document.querySelector(sel),rect=el.getBoundingClientRect();
         const controls=[...el.querySelectorAll("button")].map(b=>b.getBoundingClientRect()).filter(r=>r.width);
@@ -32,8 +39,10 @@ async function check(profile){
     await p.setViewportSize({width:1152,height:820});
     await press("제목 접기");
     assert.equal(await p.locator(".nb-head").isVisible(),false);
+    await hint();
     await press("제목 표시");
-    await press("화면 이동");
+    await press("단어 뜻");await press("단어 뜻");
+    assert.match(await p.locator(".nb-mode").innerText(),/화면 이동/);
     const canvas=p.locator(".nb-ink");
     const paper=await canvas.boundingBox();
     await p.touchscreen.tap(paper.x+.23*paper.width,paper.y+.21*paper.height);
@@ -68,6 +77,7 @@ async function check(profile){
     await saved();
     assert.ok(await pixel(150)>0);
     await press("지우개 종류");await press("부분 지우기");
+    await hint();
     await send("hover",205,145);await checkRing(205,145,.023);
     assert.equal(events.length,1);
     await send("down",205,145);await send("move",205,190);await checkRing(205,190,.023);
@@ -77,6 +87,7 @@ async function check(profile){
     assert.ok(await pixel(150)>0);
     await press("되돌리기");await saved();assert.ok(await pixel(205)>0);
     await press("지우개 종류");await press("획 지우기");
+    await hint();
     await send("down",150,180,"touch",80);assert.equal(await ring.isVisible(),false);
     await send("down",150,180,"touch",12);assert.equal(await ring.isVisible(),false);
     await send("up",150,180,"touch",12);
@@ -90,7 +101,10 @@ async function check(profile){
     await press("확대");
     await send("hover",320,180,"mouse");await checkRing(320,180,.024);
     await send("out",320,180,"mouse");assert.equal(await ring.isVisible(),false);
+    const fingerIcon=p.locator(".nb-finger svg path").last();
+    const off=await fingerIcon.getAttribute("d");
     await press("손가락 필기");
+    assert.notEqual(await fingerIcon.getAttribute("d"),off);
     await send("down",320,180,"touch",12);await checkRing(320,180,.024);
     await send("cancel",320,180,"touch",12);assert.equal(await ring.isVisible(),false);
     await send("hover",320,180);await press("단어 뜻");assert.equal(await ring.count(),0);
