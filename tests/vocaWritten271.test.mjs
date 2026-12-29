@@ -11,7 +11,7 @@ function part(a,b){
 const core=part('const W =','const newLayerState')+part('const ENDINGS =','/* ───────── TTS');
 const card=(w,...groups)=>({id:1,w,senses:groups.map((m,i)=>({sid:'k'+(i+1),m:[m].flat()}))});
 const load=()=>runInNewContext(
-  'let S={round:1,words:{}};'+core+'({grade,S,W,writtenParts})'
+  'let S={round:1,words:{}};'+core+'({grade,S,W,writtenParts,senseUsable,writtenPool})'
 );
 const check=(word,yes,no=[])=>{
   const {grade}=load(),original=JSON.stringify(word);
@@ -23,6 +23,28 @@ const check=(word,yes,no=[])=>{
   assert.equal(JSON.stringify(word),original);
 };
 
+test('273 소수점의 위치를 유지해 원문과 기호를 뺀 짧은 답 모두 채점한다',()=>{
+  check(card('feet','30.48cm'),['30.48cm','30.48 cm.','30．48cm'],['3048cm','304.8cm','30,48cm']);
+  check(card('yard',['0.914m','3feet','많은 양']),['0.914m','3feet','많은 양'],['0914m','0.0914m','0.91.4m']);
+  check(card('quart','<미> 약 0.95리터, <영> 약 1.14리터'),['약0.95리터','약1.14리터'],['약095리터','약114리터']);
+});
+test('273 마침표는 뜻으로 세지 않는다. 유효한 번호만 소진한 뒤에는 처음부터 재사용한다',()=>{
+  const {S,W,grade,writtenPool,senseUsable}=load();
+  S.round=3;
+  const w=card("We're almost there.",'거의 다 왔어','.');
+  W(w.id).u.k1=1;
+  assert.deepEqual([...writtenPool(w).pool],[0]);
+  assert(senseUsable(w,0)&&!senseUsable(w,1));
+  assert(grade(w,'거의 다 왔어').ok&&!grade(w,'.').ok);
+  const multi=card('two','하나','.','둘, 두번째');
+  assert.deepEqual([...writtenPool(multi).pool],[2]);
+  assert.equal(grade(multi,'하나').prevRound,1);
+  assert.equal(grade(multi,'두번째').senseIdx,2);
+  W(w.id).u.k3=2;
+  assert.deepEqual([...writtenPool(multi).pool],[0,2]);
+  assert(grade(multi,'하나').ok&&grade(multi,'둘').ok);
+  assert(!grade(card('empty'),'').ok);
+});
 test('271 낱개, 통째, 쌍반점, 꺾쇠, 화살표 양쪽과 마침표',()=>{
   check(card('insane','제정신이 아닌, 미친'),['제정신이 아닌','미친','제정신이 아닌 미친','제정신이 아닌, 미친'],['제정신','미']);
   check(card('bond','접착제; (pl.) 속박'),['접착제','속박','접착제 속박'],['pl','접착']);

@@ -2287,12 +2287,25 @@ function matchSense(input, sense){
 }
 /* [173차수] 이 뜻(si)을 지금 회독에서 정답으로 쳐도 되는가 — grade()와 같은 규칙.
  *   뜻이 하나뿐이거나 1·2회독이면 언제나 됨. 3회독부터는 앞 회독에서 쓴 뜻은 안 되지만, 모든 뜻을 다 썼으면 다시 됨. */
+function writtenPool(word){
+  // [273차수] 마침표만 있는 뜻은 쓸 수 없다. 원래 배열의 위치와 뜻 번호는 그대로 둔다.
+  const all = [], available = [], used = [], p = W(word.id);
+  word.senses.forEach((s,i) => {
+    if (!s.m.some(m => norm(m) || keyForms(m).some(f => norm(f)))) return;
+    all.push(i);
+    const ur = p.u[s.sid];
+    (spendRule() && ur != null && ur < S.round ? used : available).push(i);
+  });
+  return available.length ? {all, pool:available, used} : {all, pool:all, used:[]};
+}
 function senseUsable(word, si){
-  const p = W(word.id);
-  if (word.senses.length <= 1 || !spendRule()) return true;
-  const spent = s => { const ur = p.u[s.sid]; return ur != null && ur < S.round; };
-  if (word.senses.every(spent)) return true;
-  return !spent(word.senses[si]);
+  return writtenPool(word).pool.includes(si);
+}
+// 공통 norm은 점을 지운다. 마플보카 쓰기에서만 숫자 사이의 점을 전각 소수점으로 보존한다.
+const keepDecimal = text => text.replace(/(\d)\s*\.\s*(?=\d)/g, '$1\uFF0E');
+function matchesWritten(input, sense){
+  if (!sense.m.some(m => /\d\s*\.\s*\d/.test(m))) return matchSense(input, sense);
+  return matchSense(input, {m:sense.m.map(keepDecimal)});
 }
 // [271차수] 문장, 속담과 나열된 예시는 각각 독립된 답이 아니다. 책마다 카드 번호가 겹쳐 표현으로 구별한다.
 const WHOLE_ENGLISH = new Set([
@@ -2416,24 +2429,19 @@ function writtenParts(word, sense){
  * 3회독부터만 "앞 회독에서 쓴 뜻"을 오답 처리한다(다의어만 — 뜻 하나뿐인 단어는 원래부터 예외). */
 const spendRule = () => S.round >= 3;               // 뜻 소진 규칙이 켜지는 회독
 function grade(word, input){
-  const p = W(word.id), multi = word.senses.length > 1;
+  const p = W(word.id);
   // norm은 온점도 지운다. 이 거리 카드에서는 1.6km와 16km, 1.609m와 1,609m를 구별한다.
-  if (!multi && word.senses[0].m.length === 1 && reviewedAnswers(word,word.senses[0]) === MILE_FORMS){
+  if (word.senses.length === 1 && word.senses[0].m.length === 1 && reviewedAnswers(word,word.senses[0]) === MILE_FORMS){
     return MILE_FORMS.includes(reviewKey(input)) ? {ok:true, senseIdx:0, sid:word.senses[0].sid} : {ok:false};
   }
-  const availIdx = [], usedIdx = [];
-  word.senses.forEach((s,i) => {
-    const ur = p.u[s.sid];
-    (multi && spendRule() && ur != null && ur < S.round ? usedIdx : availIdx).push(i);
-  });
-  const pool = availIdx.length ? availIdx : word.senses.map((_,i)=>i);  // 전부 소진 → 재허용
-  for (const i of pool) if (matchSense(input, word.senses[i])) return { ok:true, senseIdx:i, sid:word.senses[i].sid };
-  for (const i of usedIdx) if (matchSense(input, word.senses[i]))
+  const {pool,used} = writtenPool(word), typed = keepDecimal(input);
+  for (const i of pool) if (matchesWritten(typed, word.senses[i])) return { ok:true, senseIdx:i, sid:word.senses[i].sid };
+  for (const i of used) if (matchesWritten(typed, word.senses[i]))
     return { ok:false, senseIdx:i, sid:word.senses[i].sid, prevRound:p.u[word.senses[i].sid] };
   // 통째로 맞는 뜻은 이미 쓴 번호까지 먼저 본다. 같은 조각도 회독에 따라 다른 번호로 옮기지 않는다.
-  const key = norm(input);
+  const key = norm(typed);
   const shortKey = WRITTEN_REVIEW.has(word.id) ? reviewKey(input) : '';
-  const i = key ? word.senses.findIndex(s => writtenParts(word,s).some(p => norm(p) === key)
+  const i = key ? word.senses.findIndex(s => writtenParts(word,s).some(p => norm(keepDecimal(p)) === key)
     || (shortKey && reviewedAnswers(word,s)?.some(a => reviewKey(a) === shortKey))) : -1;
   if (i >= 0){
     const sid = word.senses[i].sid;
@@ -2829,11 +2837,10 @@ function renderCard(){
   // 발음 + 강세
   $('#pron').innerHTML = pronHtml(w);
   // sense 점
-  const multi = w.senses.length > 1;
-  $('#senseInfo').innerHTML = w.senses.map((s,i) => {
-    const used = multi && spendRule() && p.u[s.sid] != null && p.u[s.sid] < S.round;   // [숙제 4차수] 1~2회독은 소진 표시 없음
-    return `<i class="sdot ${used?'used':'left'}"></i>`;
-  }).join('') + `<span>뜻 ${w.senses.filter(s=>!(multi&&spendRule()&&p.u[s.sid]!=null&&p.u[s.sid]<S.round)).length}/${w.senses.length}</span>`;
+  const {all,pool} = writtenPool(w);
+  $('#senseInfo').innerHTML = all.map(i =>
+    `<i class="sdot ${pool.includes(i)?'left':'used'}"></i>`
+  ).join('') + `<span>뜻 ${pool.length}/${all.length}</span>`;
   // 힌트
   $('#hint').classList.remove('open');
   $('#btnHint').style.display = (w.ef || w.ed) ? 'block' : 'none';
@@ -2916,8 +2923,10 @@ function showFeedback(w, p, res, input){
   $('#fbMsg').textContent = res.ok ? `입력: ${input}` :
     res.prevRound ? `"${input}" — 이번 회독에서는 다른 뜻을 적어야 해요` :
     input ? `입력: ${input}` : '';
-  const multi = w.senses.length > 1;
-  $('#fbSenses').innerHTML = w.senses.map((s,i) => {
+  const {all} = writtenPool(w);
+  const multi = all.length > 1;
+  $('#fbSenses').innerHTML = all.map(i => {
+    const s = w.senses[i];
     const ur = p.u[s.sid];
     const goneBefore = multi && spendRule() && ur != null && ur < S.round;   // [숙제 4차수] 1~2회독은 취소선 없음
     const hitNow = res.ok && res.senseIdx === i;
@@ -3306,7 +3315,9 @@ function choiceGuard(w, bits){
   }
   return text => {
     if (w.senses.some(s => matchSense(text, s))) return true;
-    if (reviewed.size && reviewed.has(reviewKey(text))) return true;
+    // 270차수에서 괄호 안내를 가린 뒤에 정답으로 보일 수 있는 후보도 제외한다.
+    if (reviewed.size && (reviewed.has(reviewKey(text)) ||
+        reviewed.has(reviewKey(text.replace(/\([^()]*\)/g,''))))) return true;
     for (const k of choiceForms(text)){
       if (local.has(k) || (bits && choiceSlots(word, k).every(i => bits[i >>> 3] & (1 << (i & 7))))) return true;
     }
