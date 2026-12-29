@@ -1,7 +1,7 @@
 
 // [0824 3차수] 배포 확인용 차수 표시 — 원장앱 APP_BUILD와 같은 장치. 학생 화면에는 안 띄우고
 //   마스터 홈(원장 전용) 머리글에만 뜬다(원장 결정). 새 차수 파일을 만들 때마다 이 글자를 같이 바꿀 것.
-export const STUDENT_APP_BUILD = "학생앱 270차수 · 2026-12-30 · 보카바이블 뜻 보완과 객관식 보기 안내";
+export const STUDENT_APP_BUILD = "학생앱 271차수 · 2026-12-30 · 묶인 뜻의 낱개 답과 회독 채점";
 // ─── 학생앱 동기화 API ───
 // Worker API(Turso 원본 DB) 단일 경로
 // .env 예시: VITE_STUDENT_SYNC_API_URL=https://mapl-sync-worker.yourname.workers.dev/student-bundle

@@ -2294,6 +2294,69 @@ function senseUsable(word, si){
   if (word.senses.every(spent)) return true;
   return !spent(word.senses[si]);
 }
+// [271차수] 문장, 속담과 나열된 예시는 각각 독립된 답이 아니다. 책마다 카드 번호가 겹쳐 표현으로 구별한다.
+const WHOLE_ENGLISH = new Set([
+  'An eye for an eye; a tooth for a tooth.', 'for one thing ~, for another ~', 'This granted, what next?'
+]);
+const KEEP_COMMA = new Set([
+  '(배심원을 제외한) 판사, 검사와 변호사 사이의 협의', '약이나 음주, 충격 등으로 멍한 상태',
+  '주로 물건의 생산, 유지에 들어가는 비용 → 원가', '변호사, 의사 등 대체로 전문직',
+  '실업, 상업 등 영리를 추구하는 직업', '시급, 일당, 주급 등 기간 단위로 지급하거나 육체 노동의 대가로 지급되는 임금',
+  '경험이나 지식, 능력을 가지고 있는', '개인의 감정, 신념 등을 고백[공언]하다'
+]);
+// 꾸밈말·목적어만 남거나 설명 문구가 되는 경우는 완성된 쪽만 인정한다.
+const INCOMPLETE_PARTS = new Map([
+  ['사제, 추기경에 임명하다', ['사제']], ['대표자, 대리인으로 임명하다', ['대표자']],
+  ['책, 신문, TV를 보다', ['책','신문']], ['배 등을 수리, 개장하다', ['배 등을 수리']],
+  ['먹거리, 음식의 가장 보편적인 말', ['음식의 가장 보편적인 말']], ['대신, B', ['B']]
+]);
+function writtenParts(word, sense){
+  const english = String(word.w || '').trim();
+  const sentence = WHOLE_ENGLISH.has(english) || /[.!?]$/.test(english);
+  const answers = new Set();
+  for (const raw of sense.m){
+    if (!/[,，;；→⇒.<〈《!?]|->/.test(raw)) continue;
+    const text = raw.replace(/<[^<>]*>|〈[^〈〉]*〉|《[^《》]*》/g,'')
+      .replace(/[!?]+(?=\s*(?:\([^()]*\)\s*)?$)/,'').trim();
+    const keepComma = KEEP_COMMA.has(text);
+    const pieces = [], stack = [];
+    let start = 0, clauseStart = 0;
+    for (let i = 0; !sentence && i < text.length; i++){
+      const c = text[i];
+      if (c === '(' || c === '['){ stack.push(c === '(' ? ')' : ']'); continue; }
+      if (c === ')' || c === ']'){
+        if (stack.pop() !== c){ stack.push('invalid'); break; }
+        continue;
+      }
+      if (stack.length) continue;
+      const arrow = text.startsWith('->', i);
+      const numeric = /\d/.test(text[i-1]) && /\d/.test(text[i+1]);
+      const dot = c === '.' && !numeric && /[가-힣)\]]/.test(text[i-1]) && /^\s*[(~가-힣]/.test(text.slice(i+1));
+      const comma = (c === ',' || c === '，') && !numeric && !keepComma;
+      if (!arrow && !comma && !dot && !'；;→⇒'.includes(c)) continue;
+      // ‘추적; 추격, 실행’에서 쉼표 앞을 통째로 쓴 답과 ‘추격’만 쓴 답을 모두 받는다.
+      if (comma){
+        if (clauseStart < start) pieces.push(text.slice(clauseStart,i));
+        clauseStart = i + 1;
+      }
+      pieces.push(text.slice(start,i));
+      if (arrow) i++;
+      start = i + 1;
+    }
+    if (stack.length) continue;
+    if (pieces.length) pieces.push(text.slice(start));
+    if (clauseStart && clauseStart < start) pieces.push(text.slice(clauseStart));
+    // 표지를 빼고 통째로 쓰거나 쌍반점·화살표를 생략하고 이어 쓴 답도 보존한다.
+    if (text !== raw || /[!?]$/.test(text)) pieces.push(text);
+    if (!sentence && /[;；→⇒]|->/.test(text)) pieces.push(text.replace(/->|[;；→⇒]/g,' '));
+    for (let part of pieces){
+      part = part.trim().replace(/[!?]+$/,'').trim();
+      if (!part || INCOMPLETE_PARTS.get(text)?.includes(part) || !norm(part)) continue;
+      for (const f of keyForms(part)) if (norm(f)) answers.add(f);
+    }
+  }
+  return [...answers];
+}
 /* 반환: {ok, senseIdx, prevRound} — prevRound: 이전 회독에서 소진된 뜻을 쓴 경우
  * [숙제 4차수 08-18 원장 확정] 허들 완화 — 1·2회독은 같은 뜻을 또 적어도 정답.
  * 3회독부터만 "앞 회독에서 쓴 뜻"을 오답 처리한다(다의어만 — 뜻 하나뿐인 단어는 원래부터 예외). */
@@ -2309,6 +2372,14 @@ function grade(word, input){
   for (const i of pool) if (matchSense(input, word.senses[i])) return { ok:true, senseIdx:i, sid:word.senses[i].sid };
   for (const i of usedIdx) if (matchSense(input, word.senses[i]))
     return { ok:false, senseIdx:i, sid:word.senses[i].sid, prevRound:p.u[word.senses[i].sid] };
+  // 통째로 맞는 뜻은 이미 쓴 번호까지 먼저 본다. 같은 조각도 회독에 따라 다른 번호로 옮기지 않는다.
+  const key = norm(input);
+  const i = key ? word.senses.findIndex(s => writtenParts(word,s).some(p => norm(p) === key)) : -1;
+  if (i >= 0){
+    const sid = word.senses[i].sid;
+    if (!pool.includes(i)) return {ok:false, senseIdx:i, sid, prevRound:p.u[sid]};
+    return {ok:true, senseIdx:i, sid};
+  }
   return { ok:false };
 }
 
@@ -3168,6 +3239,8 @@ function choiceGuard(w, bits){
   for (const item of new Set([w, ...(choiceWords.get(word) || [])])){
     for (const sense of item.senses || []){
       for (const m of sense.m || []) for (const k of choiceForms(m)) local.add(k);
+      // 숙제 TEST도 서술형에서 새로 인정하는 답은 오답으로 쓰지 않는다.
+      for (const part of writtenParts(item, sense)) local.add(norm(part));
     }
   }
   return text => {

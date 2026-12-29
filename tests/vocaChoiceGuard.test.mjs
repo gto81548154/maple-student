@@ -25,7 +25,7 @@ function setup({index=mock.src,random=()=>0}={}){
   const code=index+'\n'+
     'let HW=false,HWSI={},BOOK={},ALL=[],DATA=[];\n'+
     part('const roundPool =','function setBookData(')+
-    part('const ENDINGS =','function senseUsable(')+
+    part('const ENDINGS =','/* 반환: {ok, senseIdx, prevRound}')+
     part('function choiceWord(text){','/* [08-06] 채점 결과')+
     '(w, data, all=data, book={}, si=-1)=>{HW=si>=0; HWSI={[w.id]:si}; DATA=data; ALL=all; BOOK=book; return buildChoices(w);}';
   const fn=runInNewContext(code,{atob,Math:Object.assign(Object.create(Math),{random})});
@@ -33,6 +33,15 @@ function setup({index=mock.src,random=()=>0}={}){
 }
 const wrongs = list=> list.filter(c=>!c.ok).map(c=>c.text).sort();
 const answers = list=> list.filter(c=>c.ok).map(c=>c.text).sort();
+test('숙제와 일반 객관식 모두 새로 허용한 직접 쓰기 답을 오답에서 제외한다',()=>{
+  const w={...card(87,'sample','<고어> 축복','강제 당하지 않은 → 자발적인'),wr:['축복','자발적인','오답가']};
+  const choose=setup({index:''});
+  for(const si of [-1,0,1]){
+    const wrong=wrongs(choose(w,options,options,{},si));
+    assert.equal(wrong.length,3);
+    assert(!wrong.includes('축복') && !wrong.includes('자발적인'));
+  }
+});
 test('숙제 회전에서 지정된 뜻이 마침표 하나면 첫 뜻을 내고 정상적인 둘째 뜻은 유지한다',()=>{
   const choose=setup();
   const w=card(6046,"We're almost there.",'거의 다 왔어','.');
@@ -95,7 +104,7 @@ test('색인은 다시 만들어도 비동기로 읽고 도착 후 다음 문제
   const w={...target,wr:['다른책뜻']};
   const ctx=createContext({atob,w,DATA:options,ALL:options,HW:false,BOOK:{}});
   runInContext(part('const roundPool =','function setBookData(')+
-    part('const ENDINGS =','function senseUsable(')+part('function choiceWord(text){','/* [08-06] 채점 결과'),ctx);
+    part('const ENDINGS =','/* 반환: {ok, senseIdx, prevRound}')+part('function choiceWord(text){','/* [08-06] 채점 결과'),ctx);
   const has=()=>runInContext("buildChoices(w).some(c=>c.text==='다른책뜻')",ctx);
   assert(has());
   runInContext(mock.src,ctx);
@@ -111,7 +120,7 @@ function session(ids,homework,qi=0,hwFirstWrong=0){
     stopVoice(){},toast(){},renderHome(){},show:x=>events.push(x),hwAbort:()=>events.push('abort'),
     hwRedoStart:()=>events.push('redo'),finishHw:()=>events.push('finish'),showSummary:()=>events.push('summary'),
     W:id=>events.push(id)};
-  runInNewContext(part('const roundPool =','function setBookData(')+part('const ENDINGS =','function senseUsable(')+
+  runInNewContext(part('const roundPool =','function setBookData(')+part('const ENDINGS =','/* 반환: {ok, senseIdx, prevRound}')+
     part('function choiceWord(text){','/* [08-06] 채점 결과')+
     part('function prepareMcQuestion(){','  mcTopScroll();')+'}\nrenderMc();',ctx);
   return {events,ids:Q.map(w=>w.id),total:HW?.total,rec:HW?.rec.map(r=>r.id),redo:HW?.words.map(w=>w.id)};
