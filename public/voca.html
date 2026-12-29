@@ -3187,7 +3187,9 @@ function buildChoices(w){
   const bits = loadChoiceBits();   // 늦으면 이 문제는 카드와 같은 책의 동일 단어만 비교한다.
   // [0818 회전 1차수] 숙제 모드는 HWSI에 적힌 번째 뜻을 정답으로 낸다(지금은 전부 첫 뜻).
   // 번호가 뜻 개수를 넘거나 이상하면 첫 뜻으로 안전하게 되돌린다. 일반 공부 모드는 예전 그대로.
-  const si = (HW && Number.isInteger(HWSI[w.id]) && w.senses[HWSI[w.id]]) ? HWSI[w.id] : 0;
+  // [270차수] 숙제의 지정 뜻에 마침표만 남은 경우도 없는 뜻처럼 첫 뜻으로 돌아간다.
+  const requested = HW && HWSI[w.id];
+  const si = Number.isInteger(requested) && norm(w.senses[requested]?.m?.[0]) ? requested : 0;
   const corrects = [{ text: ((w.senses[si] || w.senses[0]).m[0] || '').trim(), ok: true }];
   if (!HW && w.senses.length >= 2){                 // 다의어 → 답 2개 (두 번째 뜻묶음의 대표 뜻) — 숙제 모드는 항상 답 1개(원장 확정)
     const t2 = (w.senses[1].m[0] || '').trim();
@@ -3300,7 +3302,8 @@ const MC_USAGE_NOTES = new Set([
   '낮잡는 말', '낮잡는 번역', '낮잡는 표현', '낮잡는 옛 표현', '사람을 낮잡는 말', '남성을 낮잡는 말',
   '비하하는 말', '모욕적인 말', '매우 모욕적인 말', '모욕적인 속어', '속어', '미·속어',
   '옛 표현', '옛말', '옛 뜻', '옛 이름', '옛 글에서', '명칭 주의', '사람에게는 주의',
-  '지금은 쓰지 않는 말', '쓰지 않는 말', '넓게 이르는 말'
+  '지금은 쓰지 않는 말', '쓰지 않는 말', '넓게 이르는 말',
+  '구어', '비격식', '경멸적', '경멸적으로'
 ]);
 function mcPromptText(text){
   const visible = text.replace(/\(([^()]*)\)/g, (part, note) =>

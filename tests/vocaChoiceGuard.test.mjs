@@ -33,6 +33,12 @@ function setup({index=mock.src,random=()=>0}={}){
 }
 const wrongs = list=> list.filter(c=>!c.ok).map(c=>c.text).sort();
 const answers = list=> list.filter(c=>c.ok).map(c=>c.text).sort();
+test('숙제 회전에서 지정된 뜻이 마침표 하나면 첫 뜻을 내고 정상적인 둘째 뜻은 유지한다',()=>{
+  const choose=setup();
+  const w=card(6046,"We're almost there.",'거의 다 왔어','.');
+  assert.deepEqual(answers(choose(w,options,options,{id:'ns_m1_da'},1)),['거의 다 왔어']);
+  assert.deepEqual(answers(choose(target,options,options,{},1)),['두번째뜻']);
+});
 test('운영용 색인과 HTML 버전, 브라우저 무결성 값이 한 쌍이다',()=>{
   const bytes=read('voca-choice-index.js');
   const hash=algo=>createHash(algo).update(bytes);

@@ -13,7 +13,7 @@ const paths = process.argv.slice(2);
 if(paths.length){
   assert.equal(paths.length,2);
   const cards = paths.flatMap(file=>JSON.parse(fs.readFileSync(file,'utf8')));
-  for(const id of [1201036,2601035,30422,14001161,14201059,14501094]){
+  for(const id of [1201036,2601035,30422,14001161,14201059,14501094,31747,14001160,14201063,14201071]){
     const word=cards.find(w=>w.id===id);
     assert(word);
     tasks.push({word,real:true,wrong:false});
@@ -49,6 +49,9 @@ async function verify(type,exe){
       const first=await buttons.evaluateAll(bs=>bs.map(b=>b.firstChild.nodeValue));
       assert(first.every(Boolean));
       assert.equal(new Set(first).size,first.length);
+      if(word.id===14501094) assert(first.includes('집시'));
+      if([2601035,31747,14001160,14001161,14201059,14201063,14201071].includes(word.id))
+        assert(!first.some(t=>t.includes('(')));
       assert(truth.some((o,j)=>o.ok && o.text!==first[j]));
       assert(!first.some(t=>/옛말|옛 표현|모욕적인|비하하는|명칭 주의|지금은 쓰지|낮잡는 말|속어/.test(t)));
       if(!real){
