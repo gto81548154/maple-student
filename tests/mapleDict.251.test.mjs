@@ -6,7 +6,7 @@ import {HIDDEN_WORDS} from "../src/domain/hiddenWords.mjs";
 import {checkMeaning} from "../src/domain/personalWords.mjs";
 
 const read=path=>JSON.parse(readFileSync(new URL("../"+path,import.meta.url),"utf8"));
-const maple=read("public/maple-dict-251.json"), old=read("public/en-ko-231.json");
+const maple=read("public/maple-dict-268.json"), old=read("public/en-ko-231.json");
 const both=joinDictionaries(maple,old), look=(w,books)=>lookupEnglish(w,"",books,both);
 
 test("원장 승인을 받은 사전 파일만 배포한다",()=>{
@@ -62,4 +62,9 @@ test("저장한 뜻으로 뜻 쓰기 시험을 볼 수 있다",()=>{
   for(const [w,answer] of [["drowsiness","졸음"],["aardvark","땅돼지"],["brief","간단한"],["brief","간단히 알려 주다"],["outfield","외야"],["return","반납"],["ajar","조금 열린"]])
     assert(checkMeaning(answer,[withoutPos(maple.words[w])]),w+" "+answer);
   assert(!checkMeaning("명사",[withoutPos(maple.words.drowsiness)]));
+});
+
+test('마플 사전의 difficile과 spline은 고친 뜻을 쓴다',()=>{
+  assert.equal(maple.words.difficile,'[형용사] 다루기 어려운, 까다로운, 이해하기 어려운');
+  assert.match(maple.words.spline,/돌기 또는 맞은편 부품에서 그 돌기와 맞물리는 홈/);
 });

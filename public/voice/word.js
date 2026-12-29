@@ -46,7 +46,9 @@
 
   function speak(word, report, rate = 0.95) {
     stop();
-    const text = String(word || "").replace(/[‘’]/g, "'").replace(/[~∼〜～]/g, " ").trim();
+    // 보카바이블 B권의 병명 자리표시만 실제 예로 읽는다. 화면과 채점용 원문은 유지한다.
+    const phrase = word === "have[get] a + 병명" ? "have a cold. get a cold." : word;
+    const text = String(phrase || "").replace(/[‘’]/g, "'").replace(/[~∼〜～]/g, " ").trim();
     if (!/[a-z]/i.test(text) || document.hidden) return;
     const job = current = {};
     const audio = prepareAudio();

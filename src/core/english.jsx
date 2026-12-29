@@ -3,7 +3,7 @@ import {joinDictionaries} from "../domain/english.mjs";
 
 // 공용 표제어 파일만 보관한다. 학생 검색어와 교재, 개인 단어장은 전송하거나 섞지 않는다.
 // [251차수] 마플 사전을 먼저, 옛 영한사전은 거기 없는 낱말을 찾을 때만 쓴다. 파일을 바꿀 때는 이름의 번호도 바꾼다(폰에 저장한 옛 파일 대신 새로 받게).
-const maplePath="/maple-dict-251.json", oldPath="/en-ko-231.json";
+const maplePath="/maple-dict-268.json", oldPath="/en-ko-231.json";
 const listeners=new Set();
 const subscribe=fn=>{listeners.add(fn);return ()=>listeners.delete(fn);};
 let state={status:"idle",data:null};
