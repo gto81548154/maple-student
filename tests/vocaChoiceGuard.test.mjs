@@ -63,6 +63,20 @@ test('숙제와 일반 객관식 모두 새로 허용한 직접 쓰기 답을 �
     assert(!wrong.includes('축복') && !wrong.includes('자발적인'));
   }
 });
+test('274 어미를 뺀 조각과 쌍점 답은 숙제와 일반의 고정·무작위 오답에서 빠진다',()=>{
+  for(const index of ['',mock.src]){
+    const choose=setup({index});
+    for(const [raw,fixed,random] of [['없애다, 폐지하다','폐지','폐지함'],['동요: 흥망','동요','흥망']]){
+      const w={...card(418,'sample',raw),wr:[fixed,'오답가','오답나']};
+      const data=[card(402,'other',random),...options];
+      for(const si of [-1,0]){
+        const no=wrongs(choose(w,data,data,{},si));
+        assert.equal(no.length,3);
+        assert(!no.includes(fixed)&&!no.includes(random));
+      }
+    }
+  }
+});
 test('숙제 회전에서 지정된 뜻이 마침표 하나면 첫 뜻을 내고 정상적인 둘째 뜻은 유지한다',()=>{
   const choose=setup();
   const w=card(6046,"We're almost there.",'거의 다 왔어','.');
