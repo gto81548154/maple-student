@@ -8,6 +8,9 @@ import { rasterScale } from "./pageRaster.mjs";
 
 import {defaultPen, validPen} from "./readerTools.mjs";
 
+// 종이 너비에 대한 비율. 표시와 실제 지우기에 같은 값을 쓴다.
+const MASK_WIDTH=.023, REMOVE_RADIUS=.012;
+
 export function paint(ctx, item, w, h) {
   const pen=validPen(item.pen)?item.pen:defaultPen;
   const erase=item.kind==="mask";
@@ -16,7 +19,7 @@ export function paint(ctx, item, w, h) {
   ctx.globalCompositeOperation=erase?"destination-out":"source-over";
   ctx.lineCap=ctx.lineJoin="round";
   ctx.fillStyle=ctx.strokeStyle=pen.color;
-  const thickness=w*(erase ? .023 : pen.width/1000);
+  const thickness=w*(erase ? MASK_WIDTH : pen.width/1000);
   ctx.lineWidth=thickness;
   if(!erase&&pen.type==="marker")ctx.globalAlpha=.36;
   if(!erase&&pen.type==="pencil"){
@@ -43,6 +46,21 @@ const PAIR_GAP_MS = 350, PEN_QUIET_MS = 500;
 
 export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, zoom, setZoom, scrollRef, onTurn, onError, onWord, selectedBox, penAt, pen=defaultPen, direction="horizontal", embedded, writing }) {
   const paper = useRef(null), layer = useRef(null), pdf = useRef(null);
+  const ring = useRef(null), ringOrigin = useRef(null);
+  const eraser = tool==="mask" || tool==="remove";
+  function hideRing() {
+    if (ring.current) ring.current.hidden=true;
+    ringOrigin.current=null;
+  }
+  function showRing(e,box) {
+    const el=ring.current;
+    if (!el || !ready) return;
+    const x=e.clientX-box.left,y=e.clientY-box.top;
+    if (x<0 || x>box.width || y<0 || y>box.height) return hideRing();
+    ringOrigin.current=box;
+    el.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
+    el.hidden=false;
+  }
   const session = useRef(null), touches = useRef(new Map()), frame = useRef(0);
   const [size, setSize] = useState(null);
   const [ready, setReady] = useState(false);
@@ -57,6 +75,24 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
   const swipe = useRef(null);
   // [194차수] 펜 잠금 중 두 손가락 이동·확대용. 한 손가락(손바닥)은 계속 무시한다.
   const pair = useRef({touches:new Map(), on:false});
+  useLayoutEffect(hideRing,[zoom,tool,locked,direction]);
+  useLayoutEffect(()=>{
+    if(!eraser)return;
+    const sc=scrollRef.current;
+    // 확대 직후 이미 새 위치에서 펜을 댔다면, 뒤늦은 scroll로 원을 지우지 않는다.
+    function moved(){
+      const start=ringOrigin.current;
+      if(!start)return;
+      const now=layer.current.getBoundingClientRect();
+      if(start.left!==now.left || start.top!==now.top)hideRing();
+    }
+    sc?.addEventListener("scroll",moved);
+    window.addEventListener("blur",hideRing);
+    return ()=>{
+      sc?.removeEventListener("scroll",moved);
+      window.removeEventListener("blur",hideRing);
+    };
+  },[eraser,scrollRef]);
   useLayoutEffect(() => {
     // A gesture started before changing tools must not finish as a tap or drag.
     touches.current.clear();
@@ -163,6 +199,7 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
   }
   function sample(active, e) {
     const box = layer.current.getBoundingClientRect();
+    if(eraser)showRing(e,box);
     const x = Math.min(1,Math.max(0,(e.clientX-box.left)/box.width));
     const y = Math.min(1,Math.max(0,(e.clientY-box.top)/box.height));
     if (!active.filter) active.filter = createPenFilter({x,y},box.width,e.pointerType);
@@ -172,7 +209,7 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
         if (item.kind !== "pen" || active.removed.has(item.id)) continue;
         const hit = item.points.some((p,i) => {
           const q = item.points[Math.max(0,i-1)];
-          return segmentsTouch(active.previous || {x,y}, {x,y}, p,q,box.width,box.height,Math.max(.012,validPen(item.pen)?item.pen.width/2000+.004:0));
+          return segmentsTouch(active.previous || {x,y}, {x,y}, p,q,box.width,box.height,Math.max(REMOVE_RADIUS,validPen(item.pen)?item.pen.width/2000+.004:0));
         });
         if (hit) active.removed.add(item.id);
       }
@@ -184,6 +221,7 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
     if (e.button !== 0 || (!ready && !(e.pointerType === "touch" && readingTool(tool)))) return;
     // Reject touch before collecting gesture points, including between pen strokes.
     if (e.pointerType === "touch" && (session.current?.type === "pen" || isPalm(e, tool))) return;
+    if (e.pointerType === "touch" && !session.current) hideRing();
     if (e.pointerType === "touch" && locked) {
       // [194차수] 펜 잠금 중: 손가락 두 개가 거의 동시에 닿았을 때만 화면 이동·확대를 연다.
       const pr = pair.current;
@@ -198,6 +236,7 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
     if (e.pointerType === "touch" || readingTool(tool)) {
       touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if (touches.current.size > 1) {
+        hideRing();
         tap.current=null; swipe.current=null;
         session.current = null; if(writing)writing.current=false; later(); return;
       }
@@ -227,6 +266,10 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
       else if (e.pointerType === "touch") return; // 흔들림만으로 종이나 낱말이 움직이지 않게 한다.
     }
     const active = session.current;
+    if (eraser && !active && e.pointerType!=="touch" && !e.buttons) {
+      showRing(e,layer.current.getBoundingClientRect());
+      return;
+    }
     if (active?.id === e.pointerId) {
       for (const event of pointerSamples(e)) sample(active,event);
       later(); return;
@@ -256,6 +299,7 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
     } else { motion?.move(e); sc.scrollLeft += prev.x-next.x; sc.scrollTop += prev.y-next.y; }
   }
   function end(e, cancelled) {
+    if(!session.current || session.current.id===e.pointerId) hideRing();
     motion?.end(e,cancelled);
     if (pair.current.touches.delete(e.pointerId)) { pair.current.on = false; return; }
     touches.current.delete(e.pointerId);
@@ -283,6 +327,7 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
     if(writing)writing.current=false;
     if (!cancelled) {
       sample(active,e);
+      hideRing();
       if (active.tool === "remove") {
         if (active.removed.size) append({kind:"remove",page,targets:[...active.removed]});
       } else append({kind:active.tool,page,pen:active.pen,points:active.filter.finish()});
@@ -292,7 +337,9 @@ export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, z
   return <div ref={paper} className="nb-paper" style={{width:embedded?"100%":zoom+"%"}} aria-busy={!ready}>
     <div ref={pdf}/>
     {selectedBox && <span aria-hidden="true" className="nb-word-mark" style={{left:selectedBox.x*100+"%",top:selectedBox.y*100+"%",width:selectedBox.w*100+"%",height:selectedBox.h*100+"%"}}/>}
-    <canvas className="nb-ink" ref={layer} aria-label={page+"쪽 필기"} onPointerDown={down} onPointerMove={move}
+    <canvas className="nb-ink" ref={layer} aria-label={page+"쪽 필기"} onPointerDown={down} onPointerMove={move} onPointerLeave={hideRing}
       onPointerUp={e=>end(e,false)} onPointerCancel={e=>end(e,true)} onLostPointerCapture={e=>end(e,true)}/>
+    {eraser&&<span ref={ring} className="nb-eraser-ring" hidden aria-hidden="true"
+      style={{width:100*(tool==="mask"?MASK_WIDTH:2*REMOVE_RADIUS)+"%"}}/>}
   </div>;
 }
