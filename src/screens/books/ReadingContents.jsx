@@ -30,11 +30,37 @@ export function ReadingContents({book,auth,onBooks}){
   if(error)return <p role="alert">{error} <button onClick={()=>retry(n=>n+1)}>다시 시도</button></p>;
   if(!rows.length)return <p role="status">목차를 불러오고 있어요…</p>;
   return <div className="ms-toc">
-    {book.exam?<ExamRows {...{rows,shelf,open}}/>:<ReadingRows {...{rows,shelf,open}}/>}
+    {book.textbook?<TextbookRows {...{rows,shelf,open,book}}/>:book.exam?<ExamRows {...{rows,shelf,open}}/>:<ReadingRows {...{rows,shelf,open}}/>}
     {opened&&<Suspense fallback={<p role="status">본문노트를 열고 있어요…</p>}>
       <Notebook onBooks={onBooks} assignment={opened} auth={auth} close={()=>open(null)}/>
     </Suspense>}
   </div>;
+}
+
+function TextbookRows({rows,shelf,open,book}){
+  const title=book.name.replace(/-/g," ");
+  return <>
+    <div className="ms-line"><h3>본문노트 · TEST</h3><small>총 {rows.length}과</small></div>
+    {[1,2].map(term=>{
+      const units=rows.filter(r=>r.term===term);
+      if(!units.length)return null;
+      return <section key={term} className="ms-text-term" aria-label={term+"학기"}>
+        <h4>{term}학기</h4>
+        <div className="ms-exam-list">{units.map(({num})=>
+          <div className="ms-kinds" key={num}>
+            <b>{num}과</b>
+            {["note","test"].map(kind=>{
+              const label=kind==="note"?"본문노트":"TEST";
+              return <button type="button" key={kind} className={kind==="note"?"ms-main":""}
+                aria-label={num+"과 "+label}
+                onClick={()=>open({id:shelf+"-"+num+"-"+kind,fromShelf:true,textbook:true,
+                  title:title+" · "+num+"과 "+label})}>{label}</button>;
+            })}
+          </div>)}
+        </div>
+      </section>;
+    })}
+  </>;
 }
 
 function ExamRows({rows,shelf,open}){

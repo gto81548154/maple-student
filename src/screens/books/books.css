@@ -124,6 +124,10 @@
 .ms-exams button{padding:12px 2px;font-size:17px;color:#164ea8;background:#f4f8ff;border-color:#d5e3fa}
 .ms-exams small{display:block;font-size:13px;margin-top:3px;white-space:nowrap}
 .ms-exam-info{margin:12px 0 0;font-size:14px;color:#526680}
+.ms-text-term{margin:18px 0}
+.ms-text-term h4{font-size:14px;font-weight:750;color:#30518a;margin:0 0 7px}
+.ms-text-term .ms-exam-list b{width:42px;text-align:left;padding-left:4px}
+.ms-text-term .ms-kinds button{white-space:nowrap}
 .ms-exam-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}
 .ms-exam-list .ms-kinds{align-items:center;margin:0;padding:8px 0;border-top:1px solid #e4eaf2}
 .ms-exam-list b{width:62px;font-size:15px;text-align:center;font-variant-numeric:tabular-nums}

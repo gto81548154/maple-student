@@ -25,8 +25,9 @@ function mine(C){
     const contents=!!(row.notebookShelf&&C.notebookAuth)||exam;
     const chapters=(areaId==="grammar"&&name==="문법-천일문-고등그래머")||(areaId==="syntax"&&name==="구문-천일문-기본");
     const choice=exam||!!(videoKey&&(contents||chapters));
-    const action=paused?"일시정지":hw?"숙제 TEST":vocab?"단어 TEST":exam?"목차 보기":row.omr?"OMR 답안지":choice?(contents?"본문노트 · 강의":"목차 · 강의"):contents||chapters?"목차 보기":videoKey?"강의 보기":"교재 정보";
-    rows.push({...row,key,shelf,vocab,exam,contents,chapters,choice,videoKey,hw,paused,action,urls:pictures(name,areaId,row)});
+    const textbook=contents&&areaId==="naesin_textbook"&&row.notebookShelf?.startsWith("tx");
+    const action=paused?"일시정지":hw?"숙제 TEST":vocab?"단어 TEST":exam?"목차 보기":row.omr?"OMR 답안지":textbook?(choice?"본문노트 · TEST · 강의":"본문노트 · TEST"):choice?(contents?"본문노트 · 강의":"목차 · 강의"):contents||chapters?"목차 보기":videoKey?"강의 보기":"교재 정보";
+    rows.push({...row,key,shelf,vocab,exam,textbook,contents,chapters,choice,videoKey,hw,paused,action,urls:pictures(name,areaId,row)});
   }
   const order=shelves.map(([key])=>key);
   return rows.sort((a,b)=>order.indexOf(a.shelf)-order.indexOf(b.shelf));
@@ -65,7 +66,7 @@ export function BookShelf({C,busyRef,drafts}){
       <div className="ms-modes">
         <button type="button" onClick={()=>switchMode("reading")}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
-          {selected.exam?"본문노트 + TEST":selected.contents?"본문노트":"목차 보기"}
+          {selected.exam||selected.textbook?"본문노트 + TEST":selected.contents?"본문노트":"목차 보기"}
         </button>
         {selected.exam?<button type="button" className="ms-main" onClick={()=>switchMode("omr")}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="2" width="17" height="20" rx="2"/><path d="m7 8 1.5 1.5L11 6.5M14 8h3m-10 7 1.5 1.5L11 13.5M14 15h3" strokeLinecap="round"/></svg>
@@ -84,7 +85,7 @@ export function BookShelf({C,busyRef,drafts}){
     </div>
     <div className="ms-panel"><small>{labels[selected.shelf]}</small><h2>{selected.name.replace(/^(단어|독해|문법|구문|듣기|모의고사)-/,"").replace(/-/g," ")}</h2>
       {selected.choice&&!selected.exam&&<button className="ms-link" onClick={menu}>‹ 학습 선택</button>}
-      {selected.contents?<ReadingContents onBooks={back} key={selected.key} book={selected} auth={C.notebookAuth}/>:
+      {selected.contents?<ReadingContents onBooks={back} key={JSON.stringify([C.studentId,selected.key,selected.notebookShelf])} book={selected} auth={C.notebookAuth}/>:
         selected.chapters?<ChapterContents area={selected.areaId}/>:<p>이 교재의 공부 범위는 숙제에서 확인하세요.</p>}
       <div className="ms-actions">
         {selected.videoKey&&<button onClick={()=>C.goTab("videos",{videoBook:selected.videoKey})}>강의 보기</button>}

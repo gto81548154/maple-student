@@ -161,7 +161,7 @@ export default function Notebook({ assignment, auth, close, onBooks }) {
   }
   const prev=<TurnButton className="nb-turn nb-prev" disabled={page===1} onTurn={()=>turn(page-1)} label="이전 쪽" icon={vertical?"up":"back"} penAt={penAt}/>;
   const next=<TurnButton className="nb-turn nb-next" disabled={page===doc?.numPages} onTurn={()=>turn(page+1)} label="다음 쪽" icon={vertical?"down":"next"} penAt={penAt}/>;
-  const backLabel=assignment.fromShelf?"지문 목차":"수업 목록";
+  const backLabel=assignment.textbook?"교과서 목차":assignment.fromShelf?"지문 목차":"수업 목록";
   return createPortal(<dialog className="nb-room" aria-label="본문노트 수업실" onPointerDownCapture={notePen} onPointerMoveCapture={notePen} onPointerUpCapture={notePen} onCancel={cancel}>
     <header className="nb-head">
       <button className="nb-back" ref={back} onClick={close} aria-label={backLabel}><ReaderIcon name="back"/><span>{backLabel}</span></button>
