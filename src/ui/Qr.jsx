@@ -49,17 +49,21 @@ export function QrBox({ value, size = 168 }) {
 // ─── 출석 QR 모달: 데스크에서 스캔할 개인 QR(maple-att:{id}:{token}) ───
 // [4차] QR 그리는 코드를 따로 갖고 있지 않고 QrBox를 그대로 쓴다(크기만 240으로 넘김).
 //       고칠 일이 생기면 QrBox 한 군데만 고치면 된다.
-export function AttQrModal({ value, studentName, onClose }) {
+export function AttQrModal({ value, studentName, tabletLink, onClose }) {
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(15,20,30,0.72)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ background: "#fff", borderRadius: 20, padding: "24px 20px 20px", width: "100%", maxWidth: 340, textAlign: "center", boxShadow: "0 20px 60px rgba(0,0,0,0.3)", boxSizing: "border-box" }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: "#1C66A5", marginBottom: 2 }}>출석 QR</div>
+      <div role="dialog" aria-modal="true" aria-label="출석 전용 QR" onClick={e => e.stopPropagation()} style={{ background: "#fff", borderRadius: 20, padding: "20px 18px 16px", width: "100%", maxWidth: 340, maxHeight:"100%", overflowY:"auto", overscrollBehavior:"contain", textAlign: "center", boxShadow: "0 20px 60px rgba(0,0,0,0.3)", boxSizing: "border-box" }}>
+        <div style={{ fontSize: 16, fontWeight: 800, color: "#1C66A5", marginBottom: 4 }}>출석 전용 QR</div>
         <div style={{ fontSize: 18, fontWeight: 800, color: "#2A2A28", marginBottom: 16 }}>{studentName}</div>
         <div style={{ display: "flex", justifyContent: "center" }}>
           <QrBox value={value} size={240} />
         </div>
-        <div style={{ fontSize: 12, color: "#8b909a", marginTop: 14, lineHeight: 1.5 }}>데스크 선생님께 이 화면을 보여주세요</div>
-        <button onClick={onClose} style={{ minHeight: TAP, marginTop: 16, width: "100%", padding: "12px 0", borderRadius: 10, border: "none", background: "#1C66A5", color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>닫기</button>
+        <div style={{ fontSize: 14, color: "#344054", marginTop: 10, lineHeight: 1.5 }}>데스크 선생님께 이 화면을 보여 주세요.</div>
+        {tabletLink && <div style={{borderTop:"1px solid #e5eaf0",marginTop:14,paddingTop:12}}>
+          <div style={{fontSize:14,fontWeight:700,color:"#253c54",lineHeight:1.5,marginBottom:8}}>태블릿으로 공부하려면<br/>아래 단추를 눌러 주세요.</div>
+          {tabletLink}
+        </div>}
+        <button type="button" onClick={onClose} style={{ minHeight: TAP, marginTop: 8, width: "100%", padding: "12px 0", borderRadius: 10, border: "none", background: "#1C66A5", color: "#fff", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>닫기</button>
       </div>
     </div>
   );

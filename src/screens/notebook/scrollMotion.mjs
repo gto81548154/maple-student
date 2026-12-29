@@ -1,12 +1,14 @@
 // 화면 픽셀/ms. 오래 끌어도 손을 떼기 직전 약 0.1초만 반영한다.
-export function releaseSpeed(points, time) {
+const FAST = .55;
+export function releaseSpeed(points, time, pointerType = "touch") {
   const last=points.at(-1);
   if(!last || time-last.t>80)return 0;
   const first=points.find(p=>p.t>=last.t-105);
   const dy=first.y-last.y;
   if(Math.abs(dy)<24 || Math.abs(dy)<Math.abs(first.x-last.x))return 0;
   const speed=dy/Math.max(16,time-first.t);
-  return Math.abs(speed)<.55?0:Math.sign(speed)*Math.min(6,Math.abs(speed));
+  const threshold = pointerType === "touch" ? .30 : FAST;
+  return Math.abs(speed)<threshold?0:Math.sign(speed)*Math.min(6,Math.abs(speed));
 }
 
 export function wheelBoost(prev, e, height) {
@@ -32,7 +34,7 @@ export function readerMotion(scroll){
     stop();
   }
   function start(e,page){
-    drag={id:e.pointerId,page,points:[point(e)]};
+    drag={id:e.pointerId,page,pointerType:e.pointerType,points:[point(e)]};
     return stopped===e.timeStamp;
   }
   function move(e){
@@ -43,15 +45,17 @@ export function readerMotion(scroll){
   }
   function end(e,cancel){
     if(drag?.id!==e.pointerId)return;
-    const speed=releaseSpeed(drag.points,e.timeStamp);
+    const speed=releaseSpeed(drag.points,e.timeStamp,drag.pointerType);
     drag=null;
     const el=scroll.current;
     if(cancel||!el||!speed||reduce())return;
     // 손을 뗀 위치부터 시간 기준으로 감속한다. 한 번에 세 화면을 넘기지 않는다.
     const from=el.scrollTop, start=performance.now();
-    const distance=Math.sign(speed)*Math.min(Math.abs(speed)*345,el.clientHeight*3);
+    // 느린 밀기는 거리와 시간을 함께 줄여 빨리 멈춘다. 0.30이면 약 31px, 0.55 이상은 기존과 같다.
+    const scale=Math.min(1,Math.abs(speed)/FAST)**2;
+    const distance=Math.sign(speed)*Math.min(Math.abs(speed)*345*scale,el.clientHeight*3);
     const tick=now=>{
-      const ms=Math.max(0,now-start);
+      const ms=Math.max(0,now-start)/scale;
       const y=from+distance*(1-Math.exp(-ms/315));
       el.scrollTop=y;
       if(ms>=1500||y<=0||y>=el.scrollHeight-el.clientHeight)frame=0;

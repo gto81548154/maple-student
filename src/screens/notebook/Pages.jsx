@@ -1,17 +1,20 @@
 import {readerMotion} from "./scrollMotion.mjs";
+import {readingTool} from "./readerTouch.mjs";
 import {useMemo, useLayoutEffect, useRef, useState, forwardRef, useImperativeHandle} from "react";
 import {flushSync} from "react-dom";
 import {InkPage} from "./InkPage.jsx";
 import {visibleInk} from "./journal.mjs";
 import {clampedZoom} from "./readerTools.mjs";
+import {pageQueue, PRELOAD_PX} from "./pageRaster.mjs";
 
 // 페이지 자리만 미리 잡고 화면 안팎에 있는 쪽만 그려 태블릿의 캔버스 사용량을 제한한다.
 export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,zoom,changeZoom,onPage,onTurn,word,onWord,append,...props},ref){
   const scroll=useRef(null), flow=useRef(null);
   const [near,setNear]=useState(new Set());
   const vertical=direction==="vertical";
+  const queue=useMemo(()=>vertical&&doc.numPages>1?pageQueue(scroll):null,[vertical,doc]);
   const motion=useMemo(()=>readerMotion(scroll),[]);
-  const pan=vertical&&(props.tool==="word"||props.tool==="move");
+  const pan=vertical&&readingTool(props.tool);
   useLayoutEffect(()=>{
     if(!pan)return;
     const el=scroll.current;
@@ -43,7 +46,7 @@ export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,z
   useLayoutEffect(()=>{
     resizeBottom();
     jump(page);
-    const observer=new ResizeObserver(resizeBottom);
+    const observer=new ResizeObserver(()=>{resizeBottom();queue?.pause();});
     observer.observe(scroll.current);
     observer.observe(flow.current.lastElementChild);
     return ()=>observer.disconnect();
@@ -59,12 +62,13 @@ export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,z
         }
         return next;
       });
-    },{root:scroll.current,rootMargin:"220px 0px"});
+    },{root:scroll.current,rootMargin:PRELOAD_PX+"px 0px"});
     for(const el of slots())observer.observe(el);
     return ()=>observer.disconnect();
   },[vertical,doc]);
   function position(){
     if(!vertical)return;
+    queue?.pause();
     const sc=scroll.current;
     if(!sc.clientHeight)return;
     const y=sc.getBoundingClientRect().top+Math.min(sc.clientHeight*.4,slot(page).offsetHeight*.5);
@@ -101,7 +105,7 @@ export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,z
     <div className="nb-flow" ref={flow} style={{width:`min(${zoom}%, ${zoom*11}px)`}}>
       {(vertical?layout.ratios.map((_,i)=>i+1):[page]).map(n=>
         <div className="nb-slot" key={n} data-page={n} style={{aspectRatio:layout.ratios[n-1]}}>
-          {(n===page||near.has(n)||n===motion.held)&&<InkPage motion={pan?motion:null} {...props} doc={doc} page={n} direction={direction} embedded
+          {(n===page||near.has(n)||n===motion.held)&&<InkPage queue={queue} motion={pan?motion:null} {...props} doc={doc} page={n} direction={direction} embedded
             ink={visibleInk(events,n)} append={append} zoom={zoom} scrollRef={scroll} setZoom={scale} onTurn={onTurn}
             onWord={(box,msg)=>onWord(box?{...box,page:n}:null,msg)} selectedBox={word?.page===n?word:null}/>}
         </div>)}
