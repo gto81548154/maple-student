@@ -17,6 +17,11 @@
 .mh-quick button:is(:hover,:focus-visible){background:#f2f6fd}
 .mh-quick svg{width:25px;height:25px;color:#365c89}
 .mh-quick .mh-review svg{color:#5c4cbe;stroke-width:2}
+.mh-survey{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:12px 0 4px;padding:10px 12px;border:1px solid #AFA9EC;border-radius:12px;background:#EEEDFE;color:#26215C;text-align:left;font-size:14px;line-height:1.45}
+.mh-survey>span:first-child{min-width:0}
+.mh-survey b{font-weight:800}
+.mh-survey small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#534AB7;font-size:13px}
+.mh-survey>span:last-child{flex:none;padding:7px 12px;border-radius:20px;background:#534AB7;color:#fff;font-weight:800;font-size:13px}
 .mh-quick>div button svg{width:22px}
 #mh-word-search{scroll-margin-top:84px;margin:10px 0}
 .mh-date,.mh-title,.mh-home>h3,.mh-head{justify-content:space-between;gap:6px}

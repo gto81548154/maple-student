@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import { IS_STAFF_VIEW, IS_TEACHER_MODE } from "../../core/auth.jsx";
+import { surveyPreview } from "../../state/computeHomePopup.jsx";
+import { TAP } from "../../theme/tokens.jsx";
 import { VOCA_TAB_ENABLED } from "../../core/config.jsx";
 import { attTag, fmtAttDayParen } from "../../domain/attendance.jsx";
 import { fmtPhonicsDueShort, pendingPhonicsTasks, phonicsRemaining } from "../../domain/phonics.jsx";
@@ -53,6 +55,18 @@ function videoTasks(picker, watchBySid) {
 
 export function renderHomeTab(C) {
   return <StudentHome key={C.studentId} C={C}/>;
+}
+
+function SurveyStrip({surveys, goTab}) {
+  if (!surveys.length) return null;
+  const deadline = surveys.map(s => s.endDate).filter(Boolean).sort()[0];
+  return <button type="button" className="mh-survey" style={{minHeight:TAP}} onClick={()=>goTab("notices")}>
+    <span>
+      <b>설문 {surveys.length}개{deadline && " · "+deadline.slice(5,10).replace("-","/")+"까지"}</b>
+      <small>{surveyPreview(surveys[0])}</small>
+    </span>
+    <span>응답하기</span>
+  </button>;
 }
 
 function StudentHome({C}) {
@@ -144,6 +158,7 @@ function StudentHome({C}) {
       {search && <WordSearch {...{drawer,student,studentId,goTab,studentVideos}}
         examRanges={C.examRanges} examDdays={C.examDdays} progressTree={C.progressTree}/>}
     </div>
+    <SurveyStrip surveys={unansweredSurveys} goTab={goTab}/>
     <div className="mh-date">
       <span>{fmtDateKR(allDates.length?activeDate:todayStrForTab)}{!today && " · "+dateKind+" 숙제"}</span>
       <button type="button" className="mh-calendar-jump" onClick={jumpToCalendar}><span><Icon name="calendar"/>수업 달력</span></button>

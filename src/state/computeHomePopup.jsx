@@ -19,6 +19,12 @@ export const dismissNoticeForever = (noticeKey) => { if (!noticeKey) return; con
 const monthAgoStr = (todayStr) => { const d = new Date(String(todayStr).slice(0, 10) + "T00:00:00"); if (isNaN(d.getTime())) return ""; d.setMonth(d.getMonth() - 1); return fmtYMD(d); };
 const truncate = (t, n) => { const s = String(t || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
 
+// 홈 띠와 팝업의 미리보기만 짧은 글을 쓴다. 응답 화면은 원래 질문을 유지한다.
+export function surveyPreview(survey) {
+  const short = typeof survey.popupText === "string" ? survey.popupText.trim() : "";
+  return short || truncate(survey.title, 40);
+}
+
 export function computeHomePopup(D) {
   const { examDdays, pinnedMessages, popups, todayStr, unansweredSurveys, vocabWarn, wrongCount } = D;
   if (IS_STAFF_VIEW) return [];
@@ -40,8 +46,8 @@ export function computeHomePopup(D) {
   const svs = Array.isArray(unansweredSurveys) ? unansweredSurveys : [];
   if (svs.length) {
     const first = svs[0];
-    cards.push({ key: "survey-" + svs.map((s) => s.id).join(","), tone: "navy", icon: "🗳️", title: svs.length === 1 ? "설문이 기다리고 있어요" : `설문 ${svs.length}개가 기다리고 있어요`,
-      body: `${truncate(first.title, 40)}${svs.length > 1 ? ` 외 ${svs.length - 1}개` : ""}${first.endDate ? `\n${String(first.endDate).slice(5).replace("-", "/")}까지 응답해 주세요` : ""}`, cta: "응답하기", tab: "notices" });
+    cards.push({ key: "survey-" + svs.map((s) => s.id).join(","), tone: "survey", icon: "🗳️", title: svs.length === 1 ? "설문이 기다리고 있어요" : `설문 ${svs.length}개가 기다리고 있어요`,
+      body: `${surveyPreview(first)}${svs.length > 1 ? ` 외 ${svs.length - 1}개` : ""}${first.endDate ? `\n${String(first.endDate).slice(5).replace("-", "/")}까지 응답해 주세요` : ""}`, cta: "응답하기", tab: "notices" });
   }
   // ④ 7일 안 시험(내신 우선, 가장 가까운 것)
   const exam = nearestExamOf(examDdays);
