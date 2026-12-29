@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { runInNewContext } from 'node:vm';
+import { createContext, runInContext, runInNewContext } from 'node:vm';
 import { generate } from '../scripts/voca/build-choice-index.mjs';
 
 const read = name => readFileSync(new URL('../public/' + name, import.meta.url), 'utf8');
@@ -70,11 +70,56 @@ test('내신 묶음은 회독 범위만 사용하고 현재 책의 같은 단어
   const next=choose(w,options);
   assert(wrongs(next).includes('같은책의다른뜻'));
 });
-test('겹치는 뜻만 남거나 색인이 깨지면 정답만 있는 문제를 내지 않는다',()=>{
+test('오답이 없으면 비우고 색인 누락·손상 시 일반과 숙제 모두 같은 책 안에서 거른다',()=>{
   assert.deepEqual(setup()(target,[options[0]]),[]);
   for (const index of ['', "const VOCA_CHOICE_BITS='oops';", "const VOCA_CHOICE_BITS='!';"]){
-    assert.deepEqual(setup({index})(target,options),[]);
+    const choose=setup({index});
+    const w={...target,wr:['세번째뜻','같은책뜻','다른책뜻']};
+    for (const si of [-1,2]){
+      const list=choose(w,options,[...options,card(90,'MOCK WORD','같은책뜻')],{},si);
+      assert.deepEqual(answers(list),si<0?['첫뜻','두번째뜻'].sort():['세번째뜻']);
+      assert.equal(wrongs(list).length,3);
+      assert(wrongs(list).includes('다른책뜻'));
+      assert(!wrongs(list).some(t=>['세번째뜻','같은책뜻'].includes(t)));
+    }
   }
+});
+test('색인은 다시 만들어도 비동기로 읽고 도착 후 다음 문제부터 반영한다',()=>{
+  for(const page of [html,mock.html]) assert.match(page,/<script src="\.\/voca-choice-index\.js\?[^"]+" async integrity=/);
+  const w={...target,wr:['다른책뜻']};
+  const ctx=createContext({atob,w,DATA:options,ALL:options,HW:false,BOOK:{}});
+  runInContext(part('const roundPool =','function setBookData(')+
+    part('const ENDINGS =','function senseUsable(')+part('function choiceWord(text){','/* [08-06] 채점 결과'),ctx);
+  const has=()=>runInContext("buildChoices(w).some(c=>c.text==='다른책뜻')",ctx);
+  assert(has());
+  runInContext(mock.src,ctx);
+  assert(!has());
+});
+
+// 실제 보기 생성부터 renderMc의 첫 기록 접근까지 실행한다. 건너뛴 단어의 W/진도/채점은 호출되면 안 된다.
+function session(ids,homework,qi=0,hwFirstWrong=0){
+  const Q=ids.map(id=>({...card(id,'w'+id,'뜻'),wr:id>0?['오답']:[]}));
+  const HW=homework?{words:[...Q],rec:Q.map(({id})=>({id})),total:Q.length}:null;
+  const events=[];
+  const ctx={Q,qi,HW,hwFirstWrong,events,ALL:Q,DATA:[],BOOK:{},HWSI:{},mcSel:new Set(),
+    stopVoice(){},toast(){},renderHome(){},show:x=>events.push(x),hwAbort:()=>events.push('abort'),
+    hwRedoStart:()=>events.push('redo'),finishHw:()=>events.push('finish'),showSummary:()=>events.push('summary'),
+    W:id=>events.push(id)};
+  runInNewContext(part('const roundPool =','function setBookData(')+part('const ENDINGS =','function senseUsable(')+
+    part('function choiceWord(text){','/* [08-06] 채점 결과')+
+    part('function prepareMcQuestion(){','  mcTopScroll();')+'}\nrenderMc();',ctx);
+  return {events,ids:Q.map(w=>w.id),total:HW?.total,rec:HW?.rec.map(r=>r.id),redo:HW?.words.map(w=>w.id)};
+}
+test('오답 0개인 연속 두 문제를 기록 없이 넘기며 숙제 횟수와 다시 풀기에서도 뺀다',()=>{
+  assert.deepEqual(session([-2,-1,1],false).events,[1]);
+  assert.deepEqual(session([1,-2,-1,2],true,1),{events:[2],ids:[1,2],total:2,rec:[1,2],redo:[1,2]});
+});
+test('마지막 문제를 건너뛰면 결과나 숙제 완료로 가고 전부 빠지면 완료 처리하지 않는다',()=>{
+  assert.deepEqual(session([1,-1],false,1).events,['summary']);
+  assert.deepEqual(session([1,-1],true,1).events,['finish']);
+  assert.deepEqual(session([1,2,-1],true,2,1).events,['redo']);
+  assert.deepEqual(session([-1,-2],true).events,['abort','home']);
+  assert.deepEqual(session([-1],false).events,['home']);
 });
 test('색인은 단어별로 분리하며 올바른 고정 보기와 카드 내용은 보존한다',()=>{
   const w={...target,w:'separate',wr:['같은말','다른책뜻','보관용']};

@@ -996,7 +996,7 @@ try{ if (window.parent !== window) document.documentElement.classList.add('stu')
 </div></div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="./voca-choice-index.js?v=5a5f21909febec07" integrity="sha384-IWgkvnfPAvvwknEyyjQe2mvYt431Jh13tEy1JFdajdArFg0qMgYbgsk3RKSl7pVy" referrerpolicy="no-referrer"></script>
+<script src="./voca-choice-index.js?v=5a5f21909febec07" async integrity="sha384-IWgkvnfPAvvwknEyyjQe2mvYt431Jh13tEy1JFdajdArFg0qMgYbgsk3RKSl7pVy" referrerpolicy="no-referrer"></script>
 <script defer src="./voice/word.js" referrerpolicy="no-referrer"></script>
 
 <script>
@@ -3173,7 +3173,7 @@ function choiceGuard(w, bits){
   return text => {
     if (w.senses.some(s => matchSense(text, s))) return true;
     for (const k of choiceForms(text)){
-      if (local.has(k) || choiceSlots(word, k).every(i => bits[i >>> 3] & (1 << (i & 7)))) return true;
+      if (local.has(k) || (bits && choiceSlots(word, k).every(i => bits[i >>> 3] & (1 << (i & 7))))) return true;
     }
     return false;
   };
@@ -3184,8 +3184,7 @@ function pickMeaning(w){                            // 단어에서 낱개 뜻 �
   return (s.m[Math.floor(Math.random()*s.m.length)] || '').trim();
 }
 function buildChoices(w){
-  const bits = loadChoiceBits();
-  if (!bits) return [];   // 색인이 없으면 채점할 수 있는 문제를 내지 않는다.
+  const bits = loadChoiceBits();   // 늦으면 이 문제는 카드와 같은 책의 동일 단어만 비교한다.
   // [0818 회전 1차수] 숙제 모드는 HWSI에 적힌 번째 뜻을 정답으로 낸다(지금은 전부 첫 뜻).
   // 번호가 뜻 개수를 넘거나 이상하면 첫 뜻으로 안전하게 되돌린다. 일반 공부 모드는 예전 그대로.
   const si = (HW && Number.isInteger(HWSI[w.id]) && w.senses[HWSI[w.id]]) ? HWSI[w.id] : 0;
@@ -3262,8 +3261,43 @@ function mcTopScroll(){                              // 새 문제는 카드 맨
   if (EMB && window.parent !== window) embScrollTop();
   else window.scrollTo(0, 0);
 }
+// W()로 단어 기록을 만들기 전에 출제할 수 없는 문제를 뺀다. 연속으로 빠져도 재귀 호출하지 않는다.
+function prepareMcQuestion(){
+  mcDone = false; mcDoneAt = 0; mcSel.clear(); mcNeed = 0;
+  let skipped = 0;
+  while (qi < Q.length){
+    mcList = buildChoices(Q[qi]);
+    if (mcList.length) break;
+    const [word] = Q.splice(qi, 1);
+    skipped++;
+    if (HW){
+      const firstPass = qi < HW.total;
+      HW.words = HW.words.filter(w => w.id !== word.id);
+      HW.rec = HW.rec.filter(r => r.id !== word.id);
+      HW.total = HW.words.length;
+      // 첫 바퀴 끝이 빠져도 다시 풀기 기준은 실제로 낸 문제 수에 맞춘다.
+      if (firstPass && HW.total && qi === HW.total && hwFirstWrong * 2 >= HW.total){
+        hwRedoStart();
+        return false;
+      }
+    }
+  }
+  if (!Q.length || (HW && !HW.total)){
+    if (HW) hwAbort();
+    renderHome(); show('home');
+    toast('보기가 있는 문제가 없어 기록하지 않았어요. 다른 범위로 다시 해 주세요.');
+    return false;
+  }
+  if (skipped) toast('보기가 부족한 ' + skipped + '개는 점수에 넣지 않고 건너뛰었어요.');
+  if (qi >= Q.length){
+    if (HW) finishHw(); else showSummary();
+    return false;
+  }
+  return true;
+}
 function renderMc(){
   stopVoice();
+  if (!prepareMcQuestion()) return;
   const w = Q[qi], p = W(w.id);
   mcTopScroll();
   $('#mcProgNum').textContent = HW ? `남은 ${Q.length - qi}개` : `${qi+1} / ${Q.length}`;   // [숙제 3차수] 틀리면 통 뒤로 다시 들어와 남은 수가 늘 수 있다
@@ -3273,16 +3307,6 @@ function renderMc(){
   $('#mcWord').innerHTML = `${w.w}<span class="spk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg></span>`;
   $('#mcPron').innerHTML = pronHtml(w);
   $('#mcFb').classList.remove('show','ok','no');
-  mcDone = false; mcDoneAt = 0;
-  mcList = buildChoices(w);
-  if (!mcList.length){
-    mcSel.clear(); mcNeed = 0;
-    $('#mcGo').style.display = $('#mcBadge').style.display = 'none';
-    $('#mcOps').textContent = loadChoiceBits()
-      ? '겹치지 않는 보기가 부족합니다. 학습 범위를 넓혀 다시 열어 주세요.'
-      : '보기를 확인할 수 없습니다. 인터넷에 연결한 뒤 화면을 새로고침해 주세요.';
-    return;
-  }
   mark20(p);
   mcNeed = mcList.filter(c => c.ok).length;        // 1 또는 2
   mcSel = new Set();
@@ -3626,9 +3650,9 @@ async function startHwSession(req){
   $('#mHwRedo').classList.remove('show');
   Q = seededShuffle(words, orderSeed);
   qi = 0; sesOk = 0; sesWrong = []; sesInputs = {};
-  renderMc(); show('mc');
-  postHwState();                                    // [97차수 재삽입] 시험 시작 → 시험 중
+  show('mc');                                       // show가 시험 중 상태도 알린다. 모두 건너뛰면 홈으로 돌아간다.
   toast('오늘 단어 숙제 — 전부 맞히면 끝!');
+  renderMc();
 }
 /* [찍기 방지 08-30] 처음부터 다시 — 안내 창 3초 뒤 자동으로 첫 문제로 돌아간다.
  * 창은 닫을 수 없고(locked), 그 사이 화면 터치로 넘어가지도 않는다(mcAdvance가 막는다). */
@@ -3670,6 +3694,7 @@ async function finishHw(){
       const dt = (bs.hwDates && typeof bs.hwDates === 'object') ? bs.hwDates : {};
       let changed = false;
       for (const lec of hw.lecs){
+        if (!hw.rec.some(r => r.lec === lec)) continue;
         if (dt[String(lec)] === hw.date) continue;         // 오늘 이미 반영한 유닛
         for (const r of hw.rec){
           if (r.lec !== lec) continue;

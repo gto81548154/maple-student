@@ -24,6 +24,12 @@
 - 차수를 올릴 때마다 `src/core/config.jsx`의 `STUDENT_APP_BUILD` 글자도 새 차수로 바꾼다(마스터 홈에만 뜨는 배포 확인용 글자). 모양: `학생앱 <차수>차수 · <날짜> · <바뀐 것 짧게>`.
 - 끝낼 때: `npm install` → `npx vite build` 성공을 확인한다.
 
+## 단어 객관식 색인 갱신
+
+- 인정답 승인본이나 비교 대상 단어책을 추가·수정·교체하면 색인을 다시 만든다. 저장소 밖의 최신 승인본 1개와 비교 대상 책 **전체**의 JSON 경로를 넣는다. 아래는 책이 두 권인 경우의 예다.
+- `node scripts/voca/build-choice-index.mjs 승인본.json 책1.json 책2.json`
+- 출력한 책·카드·인정답 수를 원본과 대조하고 `node --test tests/vocaChoiceGuard.test.mjs`를 실행한다. `public/voca-choice-index.js`와 `public/voca.html`의 파일 지문과 비동기 로딩 표시를 한 쌍으로 검토한다. 승인본과 단어책 원본은 올리지 않는다.
+
 ## 깃
 
 - 작업이 끝나면 **main에 바로 커밋하고 올린다**(원장 결정 11-04). 작업 환경이 다른 가지를 정해 주면 그 가지에도 올리되, main에 올리는 것을 빼먹지 않는다.
