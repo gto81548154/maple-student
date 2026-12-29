@@ -4,6 +4,7 @@ import { segmentsTouch, drawSmoothStroke } from "./geometry.mjs";
 import {attachContext} from "./contextMeaning.mjs";
 import { wordBoxesFromTextItems } from "./wordSpeech.mjs";
 import { isPalm, readingTool, tappedWord, withinTap } from "./readerTouch.mjs";
+import { rasterScale } from "./pageRaster.mjs";
 
 import {defaultPen, validPen} from "./readerTools.mjs";
 
@@ -40,7 +41,7 @@ export function paint(ctx, item, w, h) {
 // [194차수] 손바닥처럼 넓게 닿은 터치는 두 손가락 이동으로 치지 않는다.
 const PAIR_GAP_MS = 350, PEN_QUIET_MS = 500;
 
-export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, setZoom, scrollRef, onTurn, onError, onWord, selectedBox, penAt, pen=defaultPen, direction="horizontal", embedded, writing }) {
+export function InkPage({ queue, motion, doc, page, ink, tool, locked, append, zoom, setZoom, scrollRef, onTurn, onError, onWord, selectedBox, penAt, pen=defaultPen, direction="horizontal", embedded, writing }) {
   const paper = useRef(null), layer = useRef(null), pdf = useRef(null);
   const session = useRef(null), touches = useRef(new Map()), frame = useRef(0);
   const [size, setSize] = useState(null);
@@ -69,7 +70,7 @@ export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, se
     }
   }, [tool,locked,direction]);
   useLayoutEffect(() => {
-    let active = true, task;
+    let active = true, task, dequeue;
     const observer = new ResizeObserver(() => {
       const width = paper.current?.clientWidth;
       if (width) setSize(prev => prev?.width === width ? prev : {width});
@@ -99,26 +100,51 @@ export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, se
         } catch { /* keep the ordinary dictionary */ }
       }).catch(()=>{ if (active) boxes.current=[]; });
       paper.current.style.aspectRatio = viewport.width + "/" + viewport.height;
-      // Fixed page raster also stays under the iPad canvas memory limit while zooming.
-      const pixels=small?1000:Math.min(2350,Math.max(1420,Math.ceil(scrollRef.current.clientWidth*(window.devicePixelRatio||1)*1.5)));
-      const view = pg.getViewport({scale: Math.min(pixels / viewport.width, 3100 / viewport.height)});
-      const canvas = pdf.current;
-      canvas.width = Math.ceil(view.width); canvas.height = Math.ceil(view.height);
-      task = pg.render({canvasContext:canvas.getContext("2d"), viewport:view});
-      await task.promise;
-      if (active) setReady(true);
+      // 그리는 중에는 기존 그림과 필기·낱말 층을 그대로 둔다. 완성된 배경만 교체한다.
+      async function draw(preview) {
+        const scale=rasterScale(viewport,scrollRef.current.clientWidth,window.devicePixelRatio||1,small,preview);
+        const view=pg.getViewport({scale});
+        const canvas=document.createElement("canvas");
+        canvas.setAttribute("aria-label",page+"쪽 본문");
+        canvas.width=Math.ceil(view.width);canvas.height=Math.ceil(view.height);
+        try {
+          task=pg.render({canvasContext:canvas.getContext("2d"),viewport:view});
+          await task.promise;
+          if (!active) return;
+          const old=background.firstChild;
+          background.replaceChildren(canvas);
+          if (old) old.width=old.height=0;
+        } finally {
+          task=null;
+          if (!canvas.parentNode) canvas.width=canvas.height=0;
+        }
+      }
+      await draw(!!queue);
+      if (!active) return;
+      setReady(true);
+      if (queue) dequeue=queue.add(paper.current,async()=>{
+        try { await draw(false); }
+        catch { /* 취소 또는 메모리 부족으로 큰 그림을 못 그려도 읽던 쪽은 남긴다. */ }
+      });
     }).catch(() => { if (active) onError("이 쪽을 읽지 못했어요. 자료를 다시 열어 주세요."); });
-    return () => { active = false; task?.cancel(); observer.disconnect(); cancelAnimationFrame(frame.current);
+    return () => { active = false; dequeue?.(); task?.cancel(); observer.disconnect(); cancelAnimationFrame(frame.current);
       frame.current=0;
       queueMicrotask(()=>{if(!background.isConnected||pdf.current!==background){
         if(session.current&&writing)writing.current=false;
-        background.width=background.height=overlay.width=overlay.height=0;
+        const old=background.firstChild;
+        if(old)old.width=old.height=0;
+        overlay.width=overlay.height=0;
       }});
     };
-  }, [doc,page,small]);
+  }, [doc,page,small,queue]);
   function redraw() {
     const el = layer.current;
     if (!el || !ready) return;
+    // CSS가 터치 영역을 유지한다. 빈 쪽에는 첫 획을 쓰기 전까지 큰 필기 그림이 필요 없다.
+    if (!ink.length && !session.current) {
+      if(el.width!==1 || el.height!==1) el.width=el.height=1;
+      return;
+    }
     const box = el.getBoundingClientRect(), w = box.width, h = box.height;
     if(!w||!h)return;
     const density = Math.min(devicePixelRatio || 1, 2350 / w, 3100 / h);
@@ -264,7 +290,7 @@ export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, se
     later();
   }
   return <div ref={paper} className="nb-paper" style={{width:embedded?"100%":zoom+"%"}} aria-busy={!ready}>
-    <canvas ref={pdf} aria-label={page+"쪽 본문"} />
+    <div ref={pdf}/>
     {selectedBox && <span aria-hidden="true" className="nb-word-mark" style={{left:selectedBox.x*100+"%",top:selectedBox.y*100+"%",width:selectedBox.w*100+"%",height:selectedBox.h*100+"%"}}/>}
     <canvas className="nb-ink" ref={layer} aria-label={page+"쪽 필기"} onPointerDown={down} onPointerMove={move}
       onPointerUp={e=>end(e,false)} onPointerCancel={e=>end(e,true)} onLostPointerCapture={e=>end(e,true)}/>
