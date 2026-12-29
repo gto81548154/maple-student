@@ -1,4 +1,4 @@
-"""오답 보기 22개 전용. 표준 라이브러리만 사용하며 원본을 덮어쓰지 않습니다.
+"""오답 보기 37개 전용. 표준 라이브러리만 사용하며 원본을 덮어쓰지 않습니다.
 
 python patch_wr_1229.py 원본폴더                 # 대상 원본 확인
 python patch_wr_1229.py 원본폴더 --out 새폴더    # 새 폴더에만 작성
@@ -33,6 +33,21 @@ CHANGES = [
     ('wm_sn', 41, 4114, 'affection', '영향', '책임'),
     ('wm_sn', 48, 4811, 'fume', '향기', '침전물'),
     ('wm_hi', 32, 3208, 'sequence', '결과', '원인'),
+    ('wm_sn26', 4, 438, 'apologize', '변명하다', '기록하다'),
+    ('wm_sn26', 7, 721, 'mass', '부피', '모서리'),
+    ('wm_sn26', 13, 1301012, 'thrift', '성장', '낭비'),
+    ('wm_sn26', 17, 1722, 'peer', '나타나다', '관리자'),
+    ('wm_sn26', 18, 1802, 'appliance', '적용', '모험'),
+    ('wm_sn26', 34, 3415, 'heredity', '유산', '진화'),
+    ('wm_sn26', 41, 4103, 'affection', '영향', '책임'),
+    ('wm_sn26', 48, 4809, 'fume', '향기', '침전물'),
+    ('wm_basic', 6, 601017, 'supplementary', '임시의', '영구적인'),
+    ('wm_basic', 19, 1905, 'passenger', '통행인', '정비사'),
+    ('wm_basic', 26, 2612, 'mass', '부피', '모서리'),
+    ('dv_core', 11, 1114, 'sequence', '결과', '원인'),
+    ('dv_pro', 6, 616, 'give away', '양보하다', '계산하다'),
+    ('dv_pro', 21, 2101, 'affection', '영향', '책임'),
+    ('dv_pro', 30, 3020, 'throne', '왕관', '제단'),
 ]
 
 # 창고에서 읽은 기준 파일과 검증한 결과 파일의 SHA-256
@@ -69,6 +84,22 @@ HASHES = {
         '74bdf252cd919d082eff98ea76e137299bafbaa5dcf2e7988724abd6e2b4fd00',
         'd9be34a3f042b775e034613a13f2547c4862156549040c1245fbcaa7310262ec',
     ),
+    'wm_sn26': (
+        '87deca1ed8c7f3cc0951ff6f29b40692617d2ee8e64afb9ec88374fca77a0b96',
+        '532a89e41afc1695b0819e34eae0a4065872329f181b929c4c122ceb13a83e32',
+    ),
+    'wm_basic': (
+        '7ef3a5af30f705501c641c089512cc51dcccd32aaf505eb8f858f1374bf574ac',
+        '1ac1ef4c964c4cca8d619bf1c1dab4408a0f7cf543be44c1508475d0572ada52',
+    ),
+    'dv_core': (
+        '1d1ff75a6041cd066e2033e06543752340f551185a94f526d2e8347d46bb2dd8',
+        '44521d1b9b0b9cffd2339a26205759e8a44da9464a109706b9869360d7a765b2',
+    ),
+    'dv_pro': (
+        '771bda110a41dad7c4d5c145a71fc7ff247ca814990c7c2db2269812e272e0c6',
+        'c9b49c350345dc359ded709777d87f3f1e2ed6069565d033dab510ba5c451084',
+    ),
 }
 
 
@@ -83,8 +114,8 @@ def digest(raw):
 
 def prepare(folder):
     result = {}
-    require(len(CHANGES) == len({(r[0], r[2]) for r in CHANGES}) == 22, "목록 오류")
-    require(set(HASHES) == {r[0] for r in CHANGES}, "책 목록 오류")
+    require(len(CHANGES) == len({(r[0], r[2]) for r in CHANGES}) == 37, "목록 오류")
+    require(len(HASHES) == 12 and set(HASHES) == {r[0] for r in CHANGES}, "책 목록 오류")
     for book, (before, after) in HASHES.items():
         name = book + ".json"
         raw = (folder / name).read_bytes()
@@ -104,7 +135,11 @@ def prepare(folder):
             wr[wr.index(old)] = new
             if book == "wm_sn" and number == 3521:
                 require("결과" in meanings and "결과" not in wr, "3521 정답과 오답 구분 실패")
-        target = json.dumps(cards, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            if book == "wm_basic" and number == 2612:
+                require("부피" in meanings and "부피" not in wr, "2612 정답과 오답 구분 실패")
+        # 원본 JSON에서 쓰던 쉼표와 콜론 뒤의 공백을 그대로 둡니다.
+        separators = None if book in ("dv_core", "dv_pro") else (",", ":")
+        target = json.dumps(cards, ensure_ascii=False, separators=separators).encode("utf-8")
         require(digest(target) == after, f"{name} 예상하지 못한 변경")
         result[name] = target
     return result
@@ -127,7 +162,7 @@ def main():
     if verify:
         for name, target in result.items():
             require((verify / name).read_bytes() == target, f"{name} 결과 파일 불일치")
-    print("8권 22장 확인 완료" if verify else "8권의 기준 원본 확인 완료. 파일 변경 없음.")
+    print("12권 37장 확인 완료" if verify else "12권의 기준 원본 확인 완료. 파일 변경 없음.")
 
 
 if __name__ == "__main__":
