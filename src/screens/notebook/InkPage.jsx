@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { createPenFilter, pointerSamples } from "./penStroke.mjs";
 import { segmentsTouch, drawSmoothStroke } from "./geometry.mjs";
 import {attachContext} from "./contextMeaning.mjs";
-import { wordAt, wordBoxesFromTextItems } from "./wordSpeech.mjs";
+import { wordBoxesFromTextItems } from "./wordSpeech.mjs";
+import { isPalm, readingTool, tappedWord, withinTap } from "./readerTouch.mjs";
 
 import {defaultPen, validPen} from "./readerTools.mjs";
 
@@ -37,8 +38,7 @@ export function paint(ctx, item, w, h) {
 }
 
 // [194차수] 손바닥처럼 넓게 닿은 터치는 두 손가락 이동으로 치지 않는다.
-const PALM_SIZE = 60, PAIR_GAP_MS = 350, PEN_QUIET_MS = 500;
-function isPalm(e) { return Math.max(e.width || 0, e.height || 0) > PALM_SIZE; }
+const PAIR_GAP_MS = 350, PEN_QUIET_MS = 500;
 
 export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, setZoom, scrollRef, onTurn, onError, onWord, selectedBox, penAt, pen=defaultPen, direction="horizontal", embedded, writing }) {
   const paper = useRef(null), layer = useRef(null), pdf = useRef(null);
@@ -154,9 +154,10 @@ export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, se
     }
   }
   function down(e) {
-    if (!ready || e.button !== 0) return;
+    // 그리는 중에도 손가락으로 쪽을 밀 수 있다. 필기와 낱말 선택은 쪽이 보일 때만 받는다.
+    if (e.button !== 0 || (!ready && !(e.pointerType === "touch" && readingTool(tool)))) return;
     // Reject touch before collecting gesture points, including between pen strokes.
-    if (e.pointerType === "touch" && (session.current?.type === "pen" || isPalm(e))) return;
+    if (e.pointerType === "touch" && (session.current?.type === "pen" || isPalm(e, tool))) return;
     if (e.pointerType === "touch" && locked) {
       // [194차수] 펜 잠금 중: 손가락 두 개가 거의 동시에 닿았을 때만 화면 이동·확대를 연다.
       const pr = pair.current;
@@ -168,7 +169,7 @@ export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, se
       return;
     }
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (e.pointerType === "touch" || tool === "move" || tool === "word") {
+    if (e.pointerType === "touch" || readingTool(tool)) {
       touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if (touches.current.size > 1) {
         tap.current=null; swipe.current=null;
@@ -176,10 +177,10 @@ export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, se
       }
       const stopped=motion?.start(e,page);
       if(stopped)return;
-      if (direction==="horizontal" && zoom <= 100 && (tool === "move" || tool === "word")) {
+      if (direction==="horizontal" && zoom <= 100 && readingTool(tool)) {
         swipe.current = {id:e.pointerId, x:e.clientX, y:e.clientY};
       }
-      if (tool === "move") return;
+      if (tool === "move" || !ready) return;
     } else if (e.pointerType === "pen") {
       touches.current.clear(); session.current = null; tap.current=null; swipe.current=null;
       pair.current = {touches:new Map(), on:false};
@@ -195,7 +196,10 @@ export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, se
   }
   function move(e) {
     if (swipe.current?.id === e.pointerId && Math.abs(e.clientY-swipe.current.y)>32) swipe.current=null;
-    if (tap.current?.id === e.pointerId && Math.hypot(e.clientX-tap.current.x,e.clientY-tap.current.y)>7) tap.current=null;
+    if (tap.current?.id === e.pointerId) {
+      if (!withinTap(tap.current,e)) tap.current=null;
+      else if (e.pointerType === "touch") return; // 흔들림만으로 종이나 낱말이 움직이지 않게 한다.
+    }
     const active = session.current;
     if (active?.id === e.pointerId) {
       for (const event of pointerSamples(e)) sample(active,event);
@@ -240,9 +244,9 @@ export function InkPage({ motion, doc, page, ink, tool, locked, append, zoom, se
     }
     if (tap.current?.id === e.pointerId) {
       const start=tap.current; tap.current=null;
-      if (!cancelled && e.timeStamp-start.time<650 && Math.hypot(e.clientX-start.x,e.clientY-start.y)<=7) {
+      if (!cancelled && e.timeStamp-start.time<650 && withinTap(start,e)) {
         const box=layer.current.getBoundingClientRect();
-        const hit=wordAt(boxes.current,(e.clientX-box.left)/box.width,(e.clientY-box.top)/box.height,1/box.width,1/box.height);
+        const hit=tappedWord(boxes.current,box,start,e);
         if (hit) onWord(hit);
         else if (tool==="word" && !boxes.current?.length) onWord(null, boxes.current ? "이 쪽에 읽을 영어 글자가 없어요." : "낱말 위치를 읽고 있어요. 잠시 후 다시 눌러 주세요.");
       }

@@ -8,7 +8,7 @@ const button = {minHeight:TAP,border:0,borderRadius:12,padding:"8px 14px",cursor
 const primary = {...button,width:"100%",background:UI.navy,color:"#fff"};
 
 
-export function TabletLink({id, token, compact = false, staff = false}) {
+export function TabletLink({id, token, compact = false, staff = false, renderTrigger}) {
   const cancel = ticket => tabletPost(staff?"staff-cancel":"cancel",{ticket});
   const [panel,setPanel] = useState(null);
   const trigger = useRef(null), dialog = useRef(null), current = useRef(null);
@@ -67,13 +67,17 @@ export function TabletLink({id, token, compact = false, staff = false}) {
   },[panel?.until]);
   useEffect(() => { if (panel && !dialog.current.open) dialog.current.showModal(); },[!!panel]);
   const busy = panel?.state === "cancelling";
-  return <>
+  const launcher = (
     <div style={compact ? {display:"contents"} : {padding:"0 16px 8px",textAlign:"center"}}>
       <button ref={trigger} type="button" onClick={issue} style={compact ? undefined : {...button,fontSize:14,color:UI.navy,background:"#e8f1fc",display:"inline-flex",gap:9,alignItems:"center"}}>
         <svg width="18" height="21" viewBox="0 0 18 21" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="2" y="1.5" width="14" height="18" rx="2.5"/><path d="M7 16.5h4"/></svg>
         태블릿에서 열기
       </button>
     </div>
+  );
+  return <>
+    {/* 출석 창에서 열면 발급·오류·취소 중에도 출석 QR을 함께 보여 주지 않는다. */}
+    {renderTrigger ? (!panel && renderTrigger(launcher)) : launcher}
     {panel && createPortal(<dialog ref={dialog} aria-labelledby="tablet-title" onCancel={e=>{e.preventDefault(); if(!busy) dismiss();}}
       style={{margin:"auto",width:"min(350px,92vw)",padding:"24px 18px 18px",border:0,borderRadius:22,color:UI.navy,textAlign:"center",lineHeight:1.55}}>
       <style>{"dialog[aria-labelledby=tablet-title]::backdrop{background:#0c1c35aa}"}</style>

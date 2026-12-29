@@ -317,6 +317,14 @@ export default function App() {
   ];
 
   const F = "'Pretendard Variable', -apple-system, sans-serif";
+  const renderAttQr = tabletLink => (
+    <AttQrModal
+      value={`maple-att:${student.id}:${attToken}`}
+      studentName={student.name}
+      tabletLink={tabletLink}
+      onClose={() => setShowAttQr(false)}
+    />
+  );
 
   // [119차수] 탭별 그리기 함수(screens/…)에 넘겨줄 값 묶음. 그리기 함수는 여기서 필요한 것만 꺼내 쓴다.
   const notebookToken = params.get("t");
@@ -377,13 +385,9 @@ export default function App() {
         refreshing={refreshing} onRefresh={() => { try { window.dispatchEvent(new Event("maple:check-update")); } catch (e) {} loadData({ manual: true }); }} lastLoadedAt={lastLoadedAt} syncSource={syncSource}
         updateReady={showUpdate && (swUpdate.state === "found" || swUpdate.state === "swapped")} onUpdate={applyAppUpdate} />
 
-      {showAttQr && student && attToken && (
-        <AttQrModal
-          value={`maple-att:${student.id}:${attToken}`}
-          studentName={student.name}
-          onClose={() => setShowAttQr(false)}
-        />
-      )}
+      {showAttQr && student && attToken && (personal
+        ? <TabletLink key={studentId} id={studentId} token={attToken} renderTrigger={renderAttQr} />
+        : renderAttQr(null))}
 
       {videoStatsUnavailable && <div role="status" style={{ padding: "10px 24px", background: "#eef6ff", color: "#24567d", fontSize: 12 }}>
         시청 기록을 확인하지 못했어요. 표시된 시청 시간은 최신이 아닐 수 있어요. 숙제와 강의는 계속 이용할 수 있어요.
@@ -435,7 +439,7 @@ export default function App() {
         <div style={{ maxWidth: MAX_W, margin: "0 auto" }}>
         {/* 221차수 · 태블릿 연결은 기존 본인 휴대폰 조건을 유지한다. */}
         {tab === "home" && renderHomeTab({ ...C, vocabWrongWords, vocaSource,
-          tabletLink: !isTablet() && !IS_STAFF_VIEW && student && attToken && String(student.id) === studentId && <TabletLink compact key={studentId} id={studentId} token={attToken} />
+          tabletLink: personal && attToken && <TabletLink compact key={studentId} id={studentId} token={attToken} />
         })}
         {tab === "chat" && <RoomBoundary><Suspense fallback={<p>대화를 여는 중이에요.</p>}>
           <ChatRoom id={studentId} token={chatAllowed ? attToken : ""} onChange={onChatChange}

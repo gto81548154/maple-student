@@ -1,4 +1,5 @@
 import {readerMotion} from "./scrollMotion.mjs";
+import {readingTool} from "./readerTouch.mjs";
 import {useMemo, useLayoutEffect, useRef, useState, forwardRef, useImperativeHandle} from "react";
 import {flushSync} from "react-dom";
 import {InkPage} from "./InkPage.jsx";
@@ -11,7 +12,7 @@ export const Pages=forwardRef(function Pages({doc,layout,events,page,direction,z
   const [near,setNear]=useState(new Set());
   const vertical=direction==="vertical";
   const motion=useMemo(()=>readerMotion(scroll),[]);
-  const pan=vertical&&(props.tool==="word"||props.tool==="move");
+  const pan=vertical&&readingTool(props.tool);
   useLayoutEffect(()=>{
     if(!pan)return;
     const el=scroll.current;

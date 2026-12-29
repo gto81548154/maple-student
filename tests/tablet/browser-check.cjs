@@ -96,6 +96,19 @@ async function student(){
  check((await body(p)).includes(a.name)&&await width(p),"휴대폰 본인 홈·360 폭");
  await named(p,"출석 QR 열기").click();
  check(await readQR(p)==='maple-att:'+a.id+':'+a.appToken,"기존 출석 QR 실제 그림 판독");
+ const attendance=p.getByRole("dialog",{name:"출석 전용 QR"});
+ check(await attendance.isVisible()&&issues.length===0,"출석 QR을 열기만 해서는 태블릿 QR 발급 안 함");
+ await named(attendance,"태블릿에서 열기").click();
+ const device=p.getByRole("dialog",{name:"태블릿에서 열기"});
+ await device.locator('img[alt="QR"]').waitFor();
+ const tabletUrl=new URL(await readQR(device));
+ check(issues.length===1&&tabletUrl.origin===new URL(base).origin&&tabletUrl.searchParams.has("tablet")&&
+   /^#[a-f0-9]{64}$/.test(tabletUrl.hash)&&!tabletUrl.href.includes(a.appToken),"출석 창에서 일회용 태블릿 주소 발급");
+ check(await p.locator('img[alt="QR"]').count()===1&&!await attendance.count(),"QR 두 개 동시 표시 방지");
+ await named(device,"닫기 · 미사용 QR 취소").click();
+ await attendance.locator('img[alt="QR"]').waitFor();
+ check(!(await exchange(tabletUrl.hash.slice(1))).success&&await readQR(attendance)==='maple-att:'+a.id+':'+a.appToken,
+   "태블릿 QR 취소 후 원래 출석 QR만 복귀");
  await named(p,"닫기").click();
  stage="cancel";
  await named(p,"태블릿에서 열기").click();
