@@ -141,7 +141,7 @@ export function ScriptStudy({ studentId, examId, query, onBack, backLabel = "‹
     return () => { current = false; };
   }, [examId, attempt]);
   if (examRunning) return <div style={card} role="status">{back}<p style={{ margin: 0, lineHeight: 1.6 }}>시험을 보는 중이에요. 시험이 끝나고 답을 내면 스크립트를 볼 수 있어요.</p></div>;
-  if (exam) return <Practice key={query} studentId={studentId} examId={examId} exam={exam} query={query} back={back} />;
+  if (exam) return <Practice key={progressKey(studentId, examId) + ":" + query} studentId={studentId} examId={examId} exam={exam} query={query} back={back} />;
   if (status === "missing") return <div style={card}>{back}<p style={{ margin: 0 }}>이 회차는 스크립트 자료가 아직 없어요</p></div>;
   if (status === "error") return <div style={card}>{back}<br />듣기 자료를 열 수 없어요. <button style={button} onClick={() => setAttempt(n => n + 1)}>다시 시도</button></div>;
   return <p role="status" style={card}>듣기 자료를 여는 중이에요…</p>;
