@@ -1,3 +1,4 @@
+import {sheetState} from "./roundStudy.mjs";
 import {RoundStudy} from "./RoundStudy.jsx";
 import {MotherReview} from "./MotherReview.jsx";
 import {Ask,MotherResult,dayName} from "./MotherResult.jsx";
@@ -120,13 +121,23 @@ export function MotherSheet({studentId,book,busyRef,onBack,cover,drafts,tasks=[]
       task={view.task} moved={view.moved} order={view.base+1} onSend={()=>show(v=>({...v,done:true}))} onResult={()=>openResult(slot)}
       onReading={slot.first===1&&count===45&&!slot.homeworkId?()=>{store.toReading(slot);openSheet({...slot,first:18},true);}:null}/>;
   }
-  if(chosenRound&&book.exam)return <RoundStudy key={JSON.stringify(chosenRound)} {...{studentId,book,cover,auth,store}}
-    slot={chosenRound} onRounds={()=>{chooseRound(null);top();}} onBooks={onBack}
-    onSheet={()=>{
-      if(writing(chosenRound)||!store.tries(chosenRound).length)openSheet(chosenRound);
-      else {show({kind:"result",...chosenRound,showMine:true});top();}
-    }}
-    onResult={()=>openResult(chosenRound)}/>;
+  if(chosenRound&&book.exam){
+    // 회차를 누른 뒤에야 지난 숙제 기록이 도착한 경우에도 같은 범위의 제출본을 연다.
+    const {round,first,homeworkId}=chosenRound;
+    const past=!practice&&!homeworkId&&!writing(chosenRound)&&!store.tries(chosenRound).length
+      &&store.box.attempts.filter(a=>a.round===round&&a.first===first).at(-1);
+    const slot=past?{...chosenRound,homeworkId:past.homeworkId}:chosenRound;
+    const task=mine.find(t=>t.id===slot.homeworkId&&t.round===round&&t.first===first);
+    const sheet=()=>sheetState(store.box,store.tries(slot).length,writing(slot),!!slot.homeworkId&&(!task||task.submitted));
+    return <RoundStudy key={JSON.stringify(slot)} {...{studentId,book,cover,auth,store,slot}}
+      sheet={sheet()} onRounds={()=>{chooseRound(null);top();}} onBooks={onBack}
+      onSheet={()=>{
+        const {action}=sheet();
+        if(action==="write")openSheet(slot);
+        if(action==="result"){show({kind:"result",...slot,showMine:true});top();}
+      }}
+      onResult={()=>openResult(slot)}/>;
+  }
   return <section className="ms-books">
     <div className="ms-line">
       <button className="ms-link" onClick={onBack}>‹ 내 교재</button>

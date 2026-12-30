@@ -108,12 +108,13 @@ function StudentHome({C}) {
     window.scrollTo({top:Math.max(0,top-header-8),behavior:"auto"});
     calendar.current.focus({preventScroll:true});
   }
+  const wordLabel=vocabWarn.hasClassroom?"복습 단어":"오답 단어";
   const due = vocabWarn.overdue>0 ?
     <><strong>기한 지남{vocabWarn.overdue<wrongCount?" "+vocabWarn.overdue+"개":""}</strong> · {vocabWarn.multipleDeadlines ? "첫 마감 "+vocabWarn.overdueSundayLabel : vocabWarn.overdueSundayLabel+"까지"}</> :
-    vocabWarn.dueThisWeek>0 ? `이번 주 ${vocabWarn.dueThisWeek}개 · ${vocabWarn.sundayLabel}까지 (${vocabWarn.ddayLabel})` : "틀린 단어 복습";
+    vocabWarn.dueThisWeek>0 ? `이번 주 ${vocabWarn.dueThisWeek}개 · ${vocabWarn.sundayLabel}까지 (${vocabWarn.ddayLabel})` : vocabWarn.hasClassroom?"수업 중 체크한 단어 포함":"틀린 단어 복습";
   const wrongRow = <div className="mh-lead mh-task-card">
-    <div><b>오답 단어 {wrongCount}개</b><small>{due}</small></div>
-    <button type="button" aria-label={`오답 단어 ${wrongCount}개 연습하기`} className="mh-primary" onClick={openPractice}>연습하기</button>
+    <div><b>{wordLabel} {wrongCount}개</b><small>{due}</small></div>
+    <button type="button" aria-label={`${wordLabel} ${wrongCount}개 연습하기`} className="mh-primary" onClick={openPractice}>연습하기</button>
   </div>;
   const videoRow = ({video,n,pct,complete}) => <Row key={video.id} data-task-video={n}
     title={complete?"숙제 강의 다시 보기":pct?"숙제 강의 이어 보기":"숙제 강의 보기"}
@@ -195,8 +196,8 @@ function StudentHome({C}) {
     {!IS_STAFF_VIEW && <DusikWelcome studentName={student.name} noticeCount={pinnedMessages.length}
       unansweredCount={unansweredSurveys.length} onOpen={goTab}/>}
     <button type="button" className="mh-top" onClick={()=>window.scrollTo(0,0)}>↑ 할 일로 돌아가기</button>
-    {panel && <HomeDialog close={close} title={panel.kind==="practice"?"오답 단어 연습":"마더텅 틀린 문제 다시 보기"}>
-      {panel.kind==="practice" && <HomePractice words={panel.words} openTest={openTest}/>}
+    {panel && <HomeDialog close={close} title={panel.kind==="practice"?wordLabel+" 연습":"마더텅 틀린 문제 다시 보기"}>
+      {panel.kind==="practice" && <HomePractice label={wordLabel} words={panel.words} openTest={openTest}/>}
       {panel.kind==="mother" && <HomeMother studentId={studentId} books={books}/>}
     </HomeDialog>}
   </div>;

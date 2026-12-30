@@ -19,14 +19,14 @@ export function HomeDialog({ title, close, children }) {
 }
 
 // 연습은 화면 안에서만 진행한다. 월별 시험 및 통과 기록은 기존 오답 탭에서 처리한다.
-export function HomePractice({ words, openTest }) {
+export function HomePractice({ words, openTest, label="오답 단어" }) {
   const [index, move] = useState(0);
   const [shown, reveal] = useState(false);
   const word = words[index];
   return <>
     <div aria-live="polite" className="mh-example">
       {word ? <>
-        <small>오답 단어 연습 · {index+1} / {words.length}</small>
+        <small>{label} 연습 · {index+1} / {words.length}</small>
         <strong>{word.word || word.wordKey}</strong>
         <p>{shown ? buildVocabAnswerDisplay(word.correctAnswers) : "우리말 뜻을 떠올려 보세요."}</p>
       </> : <strong>{words.length ? "연습을 마쳤어요!" : "복습할 단어가 없어요."}</strong>}

@@ -1,10 +1,10 @@
-import { isReviewWord } from "./vocabReview.mjs";
+import { isReviewWord, isWeeklyReviewWord } from "./vocabReview.mjs";
 import { getSelfAccessToken } from "../core/bundle.jsx";
 import { VIDEO_WATCH_API_KEY, VIDEO_WATCH_API_URL } from "../core/config.jsx";
 
 // ─── 주간 오답 복습 규칙 ───
 // "그 주(월~일)에 틀린 단어는 → 다음 주 일요일까지 끝낸다"
-// 데이터 변경 없이 firstWrongAt + status(active)만으로 계산한다.
+// 실제 오답인 복습 대상의 첫 오답 날짜로 계산한다.
 const startOfWeekMon = (d) => {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
@@ -18,6 +18,7 @@ export const computeVocabReviewWarning = (vocabWrongWords = {}) => {
   const thisWeekEnd = new Date(thisWeekStart);
   thisWeekEnd.setDate(thisWeekEnd.getDate() + 7); // 이번 주 일요일 자정(=다음 월요일 00:00, 미포함)
 
+  let hasClassroom = false;
   let overdue = 0;       // 기한 지남
   let dueThisWeek = 0;   // 이번 주 안에 끝내야 함
   let oldestOverdueDeadline = null;
@@ -25,7 +26,10 @@ export const computeVocabReviewWarning = (vocabWrongWords = {}) => {
 
   Object.values(vocabWrongWords || {}).forEach((month) => {
     Object.values(month?.words || {}).forEach((w) => {
-      if (!isReviewWord(w)) return;
+      if (!isWeeklyReviewWord(w)) {
+        if (isReviewWord(w)) hasClassroom = true;
+        return;
+      }
       const wrongAt = w.firstWrongAt || w.lastWrongAt;
       if (!wrongAt) return;
       const d = new Date(wrongAt);
@@ -58,6 +62,7 @@ export const computeVocabReviewWarning = (vocabWrongWords = {}) => {
   return {
     overdue,
     dueThisWeek,
+    hasClassroom,
     hasWarning: overdue > 0 || dueThisWeek > 0,
     sundayLabel: `${sunday.getMonth() + 1}/${sunday.getDate()}(일)`,
     overdueSundayLabel,

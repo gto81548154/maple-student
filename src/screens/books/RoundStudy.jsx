@@ -7,7 +7,7 @@ import {ScriptStudy} from "../../rooms/listen/ListenEntry.jsx";
 import {motherFeedback} from "../../domain/motherFeedback.mjs";
 import {reviewState} from "./roundStudy.mjs";
 
-export function RoundStudy({book,studentId,cover,auth,slot,store,onRounds,onBooks,onSheet,onResult}){
+export function RoundStudy({book,studentId,cover,auth,slot,store,sheet,onRounds,onBooks,onSheet,onResult}){
   const [page,set]=useState("menu");
   const move=next=>{set(next);window.scrollTo(0,0);};
   const {round,first,homeworkId}=slot;
@@ -25,7 +25,7 @@ export function RoundStudy({book,studentId,cover,auth,slot,store,onRounds,onBook
   },[code,round,first,mapped,auth?.student,auth?.token]);
   const examId=mapped||linked;
   const state=reviewState(slot,store.box,store.list(),examId);
-  const {attempt,locked,writing}=state;
+  const {attempt,locked}=state;
   const wrong=attempt?wrongQuery(attempt.wrong):"";
   const score=attempt?motherFeedback({...attempt,code,count:attempt.answers.length}).shown:null;
   const back=()=>move("menu");
@@ -52,11 +52,11 @@ export function RoundStudy({book,studentId,cover,auth,slot,store,onRounds,onBook
     <h3>학습 선택</h3>
     <div className="round-grid">
       <Action icon="book" title="본문노트 + TEST" detail="지문별 학습" go={()=>move("notes")}/>
-      <Action icon="sheet" title="OMR 답안지" detail={writing?"이어서 작성":attempt?"제출한 답 보기":"답안 작성"} go={onSheet}/>
+      <Action icon="sheet" title="OMR 답안지" detail={sheet.detail} go={onSheet} disabled={!sheet.action}/>
       <Action icon="sound" title="듣기 복습" detail={locked||(wrong?"스크립트 · 오답 "+wrong.split(",").length+"문제":"전체 스크립트")} go={()=>move("listen")} disabled={!!locked}/>
       <Action icon="result" title="채점 결과" detail={attempt?"점수와 틀린 번호":"제출 후 확인"} go={onResult} disabled={!attempt}/>
     </div>
-    {store.box.failed&&<p role="alert">제출 기록을 확인하지 못했어요. <button className="ms-link" onClick={()=>store.load(true)}>다시 불러오기</button></p>}
+    {sheet.message&&<p role="alert">{sheet.message} {sheet.retry&&<button className="ms-link" onClick={()=>store.load(true)}>다시 불러오기</button>}</p>}
   </section>;
 }
 function Action({icon,title,detail,go,disabled}){

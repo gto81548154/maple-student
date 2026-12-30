@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { planHome, practiceList } from "../src/screens/home/homePlan.mjs";
-import { isReviewWord } from "../src/domain/vocabReview.mjs";
+import { isReviewWord, isWeeklyReviewWord } from "../src/domain/vocabReview.mjs";
 
 const line = Object.freeze({text:"단어-워마-수능 DAY 12 앱 단어 통과"});
 const plan = opts => planHome({
@@ -77,4 +77,13 @@ test("교재 이름만 쓴 줄이 있어도 지정한 강의가 첫 화면과 �
   }
   assert.deepEqual(pick(vague,"문법기초 7강 수강",exact).tasks.map(v=>v.id),[4,7]);
   assert.equal(pick(vague).main.video.id,1);
+});
+
+test("월별 TEST에는 수업실과 채점 단어가 함께 보이고 주간 경고에는 실제 오답만 센다",()=>{
+  const graded={status:"active",correctAnswers:["생각하다"]};
+  const checked={...graded,saveSource:"classroom",wrongCount:0};
+  const words=[checked,graded,{...checked,status:"passed"},{...graded,status:"archived"},{...graded,correctAnswers:[]}];
+  assert.deepEqual(words.filter(isReviewWord),[checked,graded]);
+  assert.deepEqual(words.filter(isWeeklyReviewWord),[graded]);
+  assert.equal(isWeeklyReviewWord({...checked,saveSource:"auto_wrong",wrongCount:1}),true);
 });

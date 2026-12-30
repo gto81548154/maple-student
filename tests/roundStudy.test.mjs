@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reviewState} from "../src/screens/books/roundStudy.mjs";
+import {reviewState,sheetState} from "../src/screens/books/roundStudy.mjs";
 import {wrongQuery,selectItems} from "../src/rooms/listen/logic.mjs";
 const slot={round:1,first:1,homeworkId:null};
 const good={...slot,wrong:[22]},missed={...slot,wrong:[1,7,22]};
@@ -30,4 +30,21 @@ test("선택한 응시의 최종 오답부터 복습하고 전부 맞아도 번�
   const items=[{no:"1"},{no:"7"},{no:"16~17"}];
   assert.deepEqual(selectItems(items,wrongQuery(perfect.attempt.wrong)||null),items);
   assert.equal(selectItems(items,"17")[0].no,"16~17");
+});
+
+test("제출 확인 전·갱신 중·조회 실패에는 빈 답안지와 옛 초안 진입을 막는다",()=>{
+  for(const box of [{phase:"wait"},{phase:"off"},{phase:"error"},{phase:"ready",failed:true},{phase:"ready",checking:true}]){
+    for(const writing of [0,1])assert.equal(sheetState(box,0,writing,true).action,undefined);
+  }
+});
+test("제출 표시만 있고 같은 숙제 답안이 없으면 다시 조회한다",()=>{
+  const box={phase:"ready"};
+  for(const other of [good,{...task,homeworkId:"other"},{...task,first:18},{...task,round:2}]){
+    const target=state([other],[],task);
+    const sheet=sheetState(box,target.attempt,target.writing,true);
+    assert.equal(sheet.retry,true);assert.equal(sheet.action,undefined);
+  }
+  assert.equal(sheetState(box,1,0,true).action,"result");
+  assert.equal(sheetState(box,1,2,true).action,"write");
+  assert.equal(sheetState(box,0,0,false).action,"write");
 });

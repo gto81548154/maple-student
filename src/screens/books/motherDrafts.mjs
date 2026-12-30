@@ -94,7 +94,7 @@ export function draftStore({studentId,book,memory,storage=null,old=null,post=nul
       return whole(round,1)&&round<=rounds&&(first===1||(first===18&&total===45))?{round,first,homeworkId}:null;
     }catch{return null;}
   };
-  const box={phase:post?"wait":"off",attempts:[],failed:false,why:"",kept:!!storage,version:0};
+  const box={phase:post?"wait":"off",checking:false,attempts:[],failed:false,why:"",kept:!!storage,version:0};
   const listeners=new Set(),running=new Map(),notes=new Map(),stamps=new Map();
   let loading=null,loadedAt=0,seq=0,finished=0;
   const changed=()=>{box.version++;listeners.forEach(fn=>fn());};
@@ -200,6 +200,7 @@ export function draftStore({studentId,book,memory,storage=null,old=null,post=nul
     if(loading)return loading;
     if(!force&&now()-loadedAt<30000)return Promise.resolve();
     const at=seq,done=finished;
+    box.checking=true;changed();
     loading=(async()=>{
       try{
         const {status,data}=await ask("/mother/state",common());
@@ -224,7 +225,7 @@ export function draftStore({studentId,book,memory,storage=null,old=null,post=nul
         }
       }catch{
         if(box.phase!=="off"){box.failed=true;if(box.phase!=="ready")box.phase="error";}
-      }finally{loading=null;changed();}
+      }finally{loading=null;box.checking=false;changed();}
     })();
     return loading.then(()=>done!==finished?load(true):box.phase==="ready"?flush():undefined);
   }
