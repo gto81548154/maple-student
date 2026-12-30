@@ -76,10 +76,21 @@ async function run(browser) {
   await button.waitFor();
   const mode = value => page.evaluate(v => { window.mode = sessionStorage.mode = v; }, value);
   const reload = async () => { await page.reload(); await button.waitFor(); };
-  const reset = async () => {
-    await press("공부한 기록 지우기");
-    await page.getByText(/듣기 · 2회/).waitFor();
+  // The student cannot reset real records. Isolate browser storage fixtures between cases.
+  const clearFixture = async () => {
+    await mode("ok");
+    await page.goto(site + "/peer");
+    await page.evaluate(async k=>{
+      localStorage.removeItem(k);
+      await new Promise((resolve,reject)=>{
+        const del=indexedDB.deleteDatabase("maple_listen");
+        del.onsuccess=resolve; del.onerror=reject;
+      });
+    },key);
+    await page.goto(url);
+    await button.waitFor();
   };
+  assert.equal(await page.getByText(/기록 지우기|초기화/).count(),0);
   const warning = page.locator(".ml-dict [role=alert]");
   const stored = () => page.evaluate(k => localStorage.getItem(k), key);
   await finished("1회");
@@ -91,11 +102,12 @@ async function run(browser) {
   await peer.goto(site + "/peer");
   await peer.evaluate(k => localStorage.setItem(k, JSON.stringify({ other: { plays: 1 }, "6-1": { plays: 0 } })), key);
   await peer.close();
-  await finished("듣기 완료");
-  assert(await button.isDisabled());
+  await finished("2회");
+  assert(await button.isEnabled());
+  await finished("3회");
   await press("정답 보기");
   await press("정답 숨기기");
-  await finished("다시 듣기");
+  await finished("4회");
   await reload();
   assert.match(await page.locator(".ld-desk h3").innerText(), /14번/);
   await page.locator(".ld-missed button").first().click();
@@ -105,37 +117,38 @@ async function run(browser) {
   await finished("1회");
   assert.equal(await warning.count(), 0);
   const restored = JSON.parse(await stored());
-  assert.deepEqual(restored["6-1"], { plays: 2, seen: true, done: true });
+  assert.equal(restored["6-1"].plays,4);
+  assert.ok(restored["6-1"].seen && restored["6-1"].done);
   assert.equal(restored.other.plays, 1);
   assert.equal(restored["14-1"].plays, 1);
   for (const failure of ["lock", "blocked", "damaged", "noDB"]) {
-    await reset();
+    await clearFixture();
     await mode(failure);
     if (failure === "damaged") await page.evaluate(k => localStorage.setItem(k, "{bad"), key);
     await reload();
-    assert.match(await button.innerText(), /2회/);
+    assert.match(await button.innerText(), /▶ 듣기/);
     await finished("1회");
     await reload();
     assert.match(await button.innerText(), /1회/);
-    await finished("듣기 완료");
-    assert(await button.isDisabled());
+    await finished("2회");
+    assert(await button.isEnabled());
     assert.equal(await warning.count(), 0);
     await mode("ok");
     if (failure === "damaged") assert.equal(await stored(), "{bad");
   }
-  await reset();
+  await clearFixture();
   await mode("both");
   await finished("1회");
   assert.match(await warning.innerText(), /공간이 부족/);
   await mode("ok");
-  await finished("듣기 완료");
+  await finished("2회");
   await reload();
-  assert(await button.isDisabled());
-  await reset();
+  assert(await button.isEnabled());
+  await clearFixture();
   await reload();
-  assert.match(await button.innerText(), /2회/);
+  assert.match(await button.innerText(), /▶ 듣기/);
   assert.deepEqual(errors, []);
-  console.log("PASS 새로고침 뒤 횟수와 완료, 이어 듣기, 정답 후 반복, 용량 부족, 다른 탭 병합, 잠금 거절, 읽기 차단, 손상 원본 보존, 저장소별 차단과 복구, 초기화");
+  console.log("PASS 새로고침 뒤 횟수와 완료, 이어 듣기, 정답 후 반복, 용량 부족, 다른 탭 병합, 잠금 거절, 읽기 차단, 손상 원본 보존, 저장소별 차단과 복구, 4회 누적, 학생 초기화 없음");
 }
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });

@@ -14,26 +14,26 @@ const messages = {
   blocked: "브라우저에서 기록을 저장할 수 없어요.",
 };
 
-async function requestProgress(studentId, examId, exam, state, reset) {
+async function requestProgress(studentId, examId, exam, state) {
   const t = getSelfAccessToken();
   if (!t) throw new Error("로그인 확인 필요");
   const records = {};
   for (const item of exam.items) for (const { id } of item.sentences) {
     const r = state.records[id];
-    if (r) records[id] = { plays: r.plays, seen: !!r.seen, done: !!r.done, ...(r.first && { first: r.first }) };
+    if (r) records[id] = { plays:r.plays, seen:!!r.seen, done:!!r.done, ...(r.first && { first:r.first }), ...(r.by && { by:r.by }) };
   }
-  const progress = { epoch: state.epoch, rev: state.rev, cursor: state.cursor, records };
-  const action = reset ? "reset" : state.pending ? "update" : "sync";
+  const progress = { epoch: state.epoch, rev: state.rev, cursor: state.cursor, at: state.at || 0, records };
+  const action = state.pending ? "update" : "sync";
   const { resp, text } = await fetchTextWithTimeout(WORKER_ORIGIN + "/listen/progress", {
     method: "POST", headers: { "Content-Type": "application/json" },
     credentials: "omit", cache: "no-store", referrerPolicy: "no-referrer", redirect: "error", keepalive: true,
-    body: JSON.stringify({ studentId, t, examId, action, progress }),
+    body: JSON.stringify({ studentId, t, examId, action, progress, format:2 }),
   }, 5000, "듣기 기록");
   const data = JSON.parse(text);
   const remote = listenState(data.progress);
-  if (!remote || (!(resp.ok && data.success) && !(reset && resp.status === 409)))
+  if (!remote || !resp.ok || !data.success)
     throw new Error("저장 확인 실패");
-  return { remote, conflict: resp.status === 409 };
+  return remote;
 }
 
 export function useProgress(studentId, examId, exam) {
@@ -77,11 +77,11 @@ export function useProgress(studentId, examId, exam) {
       if (!sent) return;
       setStatus("saving");
       try {
-        const { remote, conflict } = await requestProgress(studentId, examId, exam, sent, reset);
-        await local({ remote, ack: sent.pending, action: reset && !conflict ? "reset" : "sync" });
-        setStatus(conflict ? "conflict" : "saved");
+        const remote = await requestProgress(studentId, examId, exam, sent);
+        await local({ remote, ack: sent.pending, action: "sync" });
+        setStatus("saved");
       } catch {
-        setStatus(reset ? "resetFailed" : "offline");
+        setStatus("offline");
       }
     };
     network.current = network.current.then(send, send);
@@ -127,10 +127,9 @@ export function useProgress(studentId, examId, exam) {
     return accepted;
   }
   async function reset() {
-    if (resetting.current || !window.confirm(IS_STAFF_VIEW ? "미리보기 기록을 지울까요?" :
-        "모든 기기에서 이 회차의 듣기 횟수와 완료 기록을 지울까요?")) return;
+    if (!IS_STAFF_VIEW || resetting.current || !window.confirm("미리보기 기록을 지울까요?")) return;
     resetting.current = true;
     try { await sync(true); } finally { resetting.current = false; }
   }
-  return { ...state, record, reset, storageError, status, shared, retry: () => sync() };
+  return { ...state, record, reset: IS_STAFF_VIEW ? reset : null, storageError, status, shared, retry: () => sync() };
 }

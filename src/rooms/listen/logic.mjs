@@ -65,7 +65,7 @@ export const emptyRecord = { plays: 0, seen: false, done: false };
 
 export function updateRecord(record = emptyRecord, action) {
   switch (action) {
-    case "play": return record.plays >= 2 ? record : { ...record, plays: record.plays + 1 };
+    case "play": return { ...record, plays: record.plays + 1 };
     case "reveal": return { ...record, seen: true, done: true };
     default: throw new Error("알 수 없는 기록이에요");
   }

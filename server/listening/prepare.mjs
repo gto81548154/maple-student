@@ -1,19 +1,16 @@
-// 원문은 파일로 남기지 않고 최신 활성판과 대조한 뒤 메모리에서만 조립한다.
+// Apply only to the reviewed server. Keep all non-listening code byte-identical.
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-
-export const label = "마플싱커 1230 듣기 복습 기록 동기화";
-export const baseline = "72192a0a81ce8d57a552a5e5d5a9cbc2b614b3aee6bcabeb6fe9704b62a0ace9";
-export function addListening(source) {
-  const marker = '      if (request.method === "POST" && path === "/mock/rounds") {';
-  const current = "마플싱커 1229 설문 팝업과 홈 띠 짧은 글";
-  if (createHash("sha256").update(source).digest("hex") !== baseline ||
-      source.split(marker).length !== 2 || source.split(current).length !== 2 ||
-      /\/listen\/progress|listenProgress3_|function (?:listenState|mergeListening|listenProgress1230)\b/.test(source))
-    throw new Error("서버 기준판 변경 또는 경로 중복");
+export const label = "마플싱커 1230 무제한 듣기와 문장별 누적 횟수";
+export const baseline = "a3d4dfd4c8876c04674a8c8312d9236b40911676f54f5acb3c230e847c912c83";
+export function apply(source) {
+  const old="마플싱커 1230 단어 채점 검수와 묶음 이름 연동";
+  const start=source.indexOf("// 기기와 서버에서 같은 규칙");
+  const end=source.indexOf("// Only the vocabulary OCR",start);
+  if (createHash("sha256").update(source).digest("hex")!==baseline || source.split(old).length!==2 ||
+      start<0 || end<0 || !source.slice(start,end).includes("async function listenProgress1230"))
+    throw Error("186판과 다릅니다. 듣기와 채점 코드를 다시 대조하세요.");
   const load = path => readFileSync(new URL(path, import.meta.url), "utf8").replaceAll("\r\n", "\n").replace(/^export /gm, "");
-  const route = '      if (request.method === "POST" && path === "/listen/progress") {\n' +
-    '        return await listenProgress1230(request, env, corsHeaders);\n      }\n';
-  return source.replace(current, label).replace(marker, route + marker) +
-    "\n" + load("../../src/rooms/listen/progressSync.mjs") + "\n" + load("./worker.mjs") + "\n";
+  return source.slice(0,start).replace(old,label) + load("../../src/rooms/listen/progressSync.mjs") +
+    "\n" + load("./worker.mjs") + "\n" + source.slice(end);
 }

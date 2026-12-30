@@ -36,9 +36,10 @@ test("두 번째 방송 시각은 쓰지 않는다", () => {
   assert.throws(() => readExam(data, "other"));
 });
 
-test("두 번 듣고 잠기며 정답을 보면 완료가 남는다", () => {
+test("정답 전후 무제한 듣기와 완료", () => {
   const twice = updateRecord(updateRecord(emptyRecord, "play"), "play");
-  assert.equal(updateRecord(twice, "play"), twice);
+  assert.equal(updateRecord(twice, "play").plays, 3);
+  assert.equal(updateRecord(updateRecord(twice, "reveal"), "play").plays, 3);
   assert.deepEqual(updateRecord(twice, "reveal"), { plays: 2, seen: true, done: true });
 });
 
@@ -74,4 +75,18 @@ test("빈칸 문장만 모은 소리 파일을 쓰고, 이름이 이상하면 �
   assert.throws(() => readExam(data({ audio: "../other" }), "2025-03-g1"));
   assert.deepEqual(readExam(data(), "2025-03-g1").items[0].sentences[0].parts, ["It's $", ["15"], " for ", ["adults"], ", ", ["10%"], " off."]);
   assert.equal(fileUrl("https://x.invalid", "2025-03-g1-clips", ".mp3"), "https://x.invalid/files/mock-audio/2025-03-g1-clips.mp3");
+});
+
+import { listenState, mergeListening } from "../src/rooms/listen/progressSync.mjs";
+test("기기별 누적·재전송·기존 2회와 늦은 재생 위치",()=>{
+  const old={epoch:0,rev:8,cursor:"6-1",records:{"6-1":{plays:2,seen:true,done:true}}};
+  const on=(id,n,at,cursor)=>({...old,at,cursor,records:{"6-1":{plays:n+2,seen:true,done:true,by:{[id.repeat(24)]:n}}}});
+  const a=on("a",15,5,"6-1"), b=on("b",7,9,"14-2");
+  for(const pair of [[a,b],[b,a]]) {
+    const merged=mergeListening(...pair);
+    assert.equal(merged.records["6-1"].plays,24);
+    for(const stale of [a,b,old]) assert.deepEqual(mergeListening(merged,stale),merged);
+    assert.equal(merged.cursor,"14-2");
+    assert.deepEqual(listenState(merged),merged);
+  }
 });

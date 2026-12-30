@@ -1,10 +1,23 @@
 import { emptyRecord, updateRecord } from "./logic.mjs";
-import { mergeListening } from "./progressSync.mjs";
+import { mergeListening, listenState } from "./progressSync.mjs";
 
 const dbName = "maple_listen", storeName = "progress";
 const blank = () => ({ epoch: 0, rev: 0, cursor: "", records: {} });
 const nonce = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
   b => b.toString(16).padStart(2, "0")).join("");
+
+// This random counter key is scoped to listening. It carries no student identity.
+let fallback;
+function playbackDevice() {
+  const key="maple_listen_counter";
+  try {
+    const saved=localStorage.getItem(key);
+    if (/^[a-f0-9]{24}$/.test(saved)) return saved;
+    fallback ||= nonce().slice(0,24);
+    localStorage.setItem(key,fallback);
+  } catch { fallback ||= nonce().slice(0,24); }
+  return fallback;
+}
 
 // 278차수까지의 문장별 기록은 그대로 읽는다. 위치와 초기화 번호는 같은 쓰기로 보관한다.
 function readLocal(key) {
@@ -13,7 +26,7 @@ function readLocal(key) {
     if (!data || typeof data !== "object" || Array.isArray(data)) return { error: "damaged" };
     const { $sync = {}, ...records } = data;
     if (!Number.isSafeInteger($sync.epoch ?? 0) || !Number.isSafeInteger($sync.rev ?? 0) ||
-        !Object.values(records).every(r => r && Number.isInteger(r.plays) && r.plays >= 0 && r.plays <= 2))
+        !Object.values(records).every(r => r && Number.isInteger(r.plays) && r.plays >= 0 && (r.by ? !!listenState({ ...blank(), records: { "1-1":r } }) : r.plays<=2)))
       return { error: "damaged" };
     return { state: { ...blank(), ...$sync, records } };
   } catch (e) {
@@ -67,7 +80,7 @@ export async function progressStep(key, op, shared, previous) {
       const { remote, ack } = op;
       const keepPosition = state.pending && state.pending !== ack && state.epoch === remote.epoch;
       const combined = mergeListening(state, remote);
-      state = keepPosition ? { ...combined, cursor: state.cursor, pending: state.pending } : combined;
+      state = keepPosition ? { ...combined, cursor: state.cursor, at:state.at, pending: state.pending } : combined;
     } else if (op?.action === "reset") {
       state = { ...blank(), epoch: state.epoch + 1 };
     } else if (op) {
@@ -76,12 +89,12 @@ export async function progressStep(key, op, shared, previous) {
       const after = updateRecord(prior, action);
       accepted = after !== prior || prior.seen;
       if (accepted) {
-        const entry = { plays: after.plays, seen: !!after.seen, done: !!after.done };
-        if (after.plays === 1) {
-          if (action === "play") entry.first = nonce();
-          else if (prior.first) entry.first = prior.first;
+        const entry = { ...prior, plays: after.plays, seen: !!after.seen, done: !!after.done };
+        if (action === "play") {
+          const id = playbackDevice();
+          entry.by = { ...prior.by, [id]:(prior.by?.[id] || 0) + 1 };
         }
-        state = { ...state, cursor, pending: nonce(), records: { ...state.records, [id]: entry } };
+        state = { ...state, cursor, at:Date.now(), pending: nonce(), records: { ...state.records, [id]: entry } };
       }
     }
     result = { state, accepted, ignoreLocal: !!saved?.ignoreLocal, error: local.error };

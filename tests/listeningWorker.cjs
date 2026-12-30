@@ -67,13 +67,26 @@ async function check(source) {
   assert.ok(session.session);
   assert.deepEqual(await post({t:session.session}),merged);
   await post({t:session.session,studentId:b.id},403);
-  assert.deepEqual(await post({action:"reset",progress:saved},409),merged);
-  const reset = await post({action:"reset",progress:merged});
-  assert.equal(reset.epoch,1);
-  assert.deepEqual(await edit(one),reset);
-  assert.deepEqual(reset.records,{});
+  await post({action:"reset",progress:saved},403);
+  await post({action:"reset",progress:merged,format:2},403);
+  assert.deepEqual(await post({}),merged);
+  const keyA="a".repeat(24),keyB="b".repeat(24);
+  const add=(key,n,at,cursor)=>post({action:"update",format:2,progress:{
+    ...merged,at,cursor,records:{"6-1":{plays:n+2,by:{[key]:n},seen:false,done:false}}}});
+  const newer=await add(keyB,3,20,"6-2");
+  const both=await add(keyA,5,10,"6-1");
+  assert.equal(newer.records["6-1"].plays,5);
+  assert.equal(both.records["6-1"].plays,10);
+  assert.equal(both.cursor,"6-2");
+  assert.deepEqual(await add(keyA,5,10,"6-1"),both);
+  const later=await add(keyA,6,30,"14-1");
+  assert.equal(later.cursor,"14-1");
+  assert.equal(later.records["6-1"].plays,11);
+  assert.equal((await post({})).records["6-1"].plays,2);
+  assert.deepEqual(await post({format:2}),later);
+  await post({format:2,progress:{...one,records:{"6-1":{...first,by:{[keyB]:4}}}}},400);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM kv_store WHERE key LIKE 'listenProgress3_%'").get().n,1);
-  console.log("PASS 본인·태블릿·정지 계정, 학생·회차 분리, 중복·동시 저장, 오래된 초기화 거절과 삭제 후 재유입 방지");
+  console.log("PASS 본인·태블릿·정지 계정, 회차 분리, 이전 2회 보존, 두 기기 11회, 지연 위치, 구버전 호환, 학생 초기화 거절");
 }
 module.exports = {setup,check};
 if (require.main === module) check(require("node:fs").readFileSync(0,"utf8")).catch(e => {

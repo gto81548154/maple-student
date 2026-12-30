@@ -38,11 +38,10 @@ export function useClip(record) {
     setError("소리를 재생할 수 없어요. 연결을 확인하고 다시 들어 주세요.");
   }
 
-  // free = 정답을 본 뒤라 횟수를 세지 않는다
-  function play(sentence, { plays, free, rate }, current) {
+  function play(sentence, { rate }, current) {
     const audio = audioRef.current;
     const now = performance.now();
-    if (!audio || !current() || (!free && plays >= 2) || now - lastPress.current < 350 || active.current?.pending) return;
+    if (!audio || !current() || now - lastPress.current < 350 || active.current?.pending) return;
     lastPress.current = now;
     stop();
     setError("");
@@ -67,7 +66,7 @@ export function useClip(record) {
         if (active.current !== clip) return;
         if (!current() || audio.paused || audio.error) return stop();
         checkEnd();
-        const counted = free || await record(sentence.id, "play");
+        const counted = await record(sentence.id, "play");
         if (active.current !== clip) return;
         clip.pending = false;
         if (counted) setPhase("playing");

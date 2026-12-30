@@ -64,8 +64,7 @@ function PracticeDesk({ studentId, exam, query, back, records, record, reset, st
   }
   const step = steps[position];
   const entry = records[step?.sentence.id] || emptyRecord;
-  // [258차수] 정답을 한 번이라도 봤으면, 다시 가리거나 다른 문장에 다녀와도 횟수를 세지 않는다.
-  const free = shown || entry.seen, remaining = 2 - entry.plays, how = { plays: entry.plays, free, rate: speed };
+  const how = { rate: speed };
   const { item, sentence, i } = step;
   const complete = q => q.sentences.every(s => records[s.id]?.done);
   const numberCount = qs => qs.reduce((n,q) => {
@@ -87,11 +86,9 @@ function PracticeDesk({ studentId, exam, query, back, records, record, reset, st
     {status && <div role="status" style={{ fontSize: 13, color: status === "saved" ? green : UI.text, marginBottom: 8 }}>
       {status === "saving" ? "기록 저장 중…" : status === "saved" ?
         (Object.keys(records).length ? "✓ 서버에 저장됨" : "✓ 서버 연결됨") :
-        status === "conflict" ? "다른 기기에서 공부한 기록이 있어요. 최신 기록을 불러왔어요." :
-        status === "resetFailed" ? "기록 삭제를 확인하지 못했어요." :
         storageError || !Object.keys(records).length ? "서버 연결을 확인해 주세요." :
         shared ? "임시 기록이에요. 자리를 떠나기 전에 다시 연결해 주세요." : "이 기기에 저장했어요. 연결되면 다시 보낼게요."}
-      {(status === "offline" || status === "resetFailed") &&
+      {status === "offline" &&
         <button type="button" style={link} onClick={retry}>다시 연결</button>}
     </div>}
     {missed.length>0 && <div className="ld-missed" aria-label="틀린 듣기 문제">
@@ -109,21 +106,20 @@ function PracticeDesk({ studentId, exam, query, back, records, record, reset, st
       <SentenceText parts={sentence.parts} shown={shown} />
       {shown && sentence.say && <div className="ld-tip">
         {sentence.say.split(" & ").map((part,j)=><b key={j}>[{part}]</b>)}{sentence.why}</div>}
-      <div className="ld-hint">{free?"정답을 확인한 문장은 횟수 제한 없이 들을 수 있어요.":
-        (exam.page || "책이나 종이")+"에 받아쓰세요. 정답을 보기 전에는 두 번까지 들을 수 있어요."}</div>
+      <div className="ld-hint">{exam.page || "책이나 종이"}에 받아쓰세요. 원하는 만큼 들을 수 있어요.</div>
       <AudioStatus source={source} />
       <div className="ld-player">
         {source.status === "ready" && (clip.phase !== "idle" ?
           <button className="ld-play" onClick={clip.stop}>{clip.phase==="starting"?"재생 준비 중 · 취소":"■ 멈춤"}</button> :
-          <button className="ld-play" disabled={!free && !remaining} onClick={()=>clip.play(sentence,how,source.current)}>
-            {free?"▶ 다시 듣기":remaining?"▶ 듣기 · "+remaining+"회 남음":"듣기 완료"}</button>)}
+          <button className="ld-play" onClick={()=>clip.play(sentence,how,source.current)}>
+            {entry.plays ? "▶ 다시 듣기 · 누적 "+entry.plays+"회" : "▶ 듣기"}</button>)}
         <div role="group" className="ld-speed" aria-label="빠르기">{SPEEDS.map(([v,label]) =>
           <button key={v} type="button" aria-pressed={speed===v} onClick={()=>{
             setSpeed(v);saveSpeed(v);if(clip.audioRef.current)clip.audioRef.current.playbackRate=v;
           }}>{label}</button>)}</div>
       </div>
-      {clip.phase==="playing" && (free||remaining>0) &&
-        <button className="ld-replay" onClick={()=>clip.play(sentence,how,source.current)}>처음부터 다시 듣기{free?"":" (남은 "+remaining+"번)"}</button>}
+      {clip.phase==="playing" &&
+        <button className="ld-replay" onClick={()=>clip.play(sentence,how,source.current)}>처음부터 다시 듣기</button>}
       {source.status==="ready" && clip.error && <p role="alert">{clip.error}</p>}
       <div className="ld-controls">
         <button disabled={!position} onClick={()=>move(position-1)}>‹ 이전</button>
@@ -138,7 +134,7 @@ function PracticeDesk({ studentId, exam, query, back, records, record, reset, st
           aria-label={[name(q.no),missed.includes(q)?"오답":"",complete(q)?"완료":""].join(" ").trim()}
           onClick={()=>choose(q,true)}>{name(q.no).slice(0,-1)}{complete(q)?" ✓":""}</button>)}</div>
       <div className="ld-foot"><span>{missed.length>0 && <em>오답</em>}✓ 완료</span>
-        <button onClick={()=>{clip.leaveSentence();setShown(false);reset();}}>공부한 기록 지우기</button></div>
+        {reset && <button onClick={()=>{clip.leaveSentence();setShown(false);reset();}}>미리보기 기록 지우기</button>}</div>
     </div>
   </section>;
 }
