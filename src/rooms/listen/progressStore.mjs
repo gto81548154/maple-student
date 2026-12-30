@@ -1,25 +1,23 @@
 import { emptyRecord, updateRecord } from "./logic.mjs";
+import { mergeListening } from "./progressSync.mjs";
 
 const dbName = "maple_listen", storeName = "progress";
+const blank = () => ({ epoch: 0, rev: 0, cursor: "", records: {} });
+const nonce = () => Array.from(crypto.getRandomValues(new Uint8Array(16)),
+  b => b.toString(16).padStart(2, "0")).join("");
 
-// 이전 판의 기기 기록도 읽는다. 해석할 수 없는 원본은 임의로 교체하지 않는다.
+// 278차수까지의 문장별 기록은 그대로 읽는다. 위치와 초기화 번호는 같은 쓰기로 보관한다.
 function readLocal(key) {
   try {
     const data = JSON.parse(localStorage.getItem(key) ?? "{}");
-    if (data && typeof data === "object" && !Array.isArray(data) &&
-        Object.values(data).every(r => r && Number.isInteger(r.plays) && r.plays >= 0 && r.plays <= 2))
-      return { data };
-    return { error: "damaged" };
+    if (!data || typeof data !== "object" || Array.isArray(data)) return { error: "damaged" };
+    const { $sync = {}, ...records } = data;
+    if (!Number.isSafeInteger($sync.epoch ?? 0) || !Number.isSafeInteger($sync.rev ?? 0) ||
+        !Object.values(records).every(r => r && Number.isInteger(r.plays) && r.plays >= 0 && r.plays <= 2))
+      return { error: "damaged" };
+    return { state: { ...blank(), ...$sync, records } };
   } catch (e) {
     return { error: e.name === "SyntaxError" ? "damaged" : "blocked" };
-  }
-}
-
-function merge(records, source) {
-  for (const [id, entry] of Object.entries(source || {})) {
-    const prior = records[id] || emptyRecord;
-    records[id] = { plays: Math.max(prior.plays, entry.plays),
-      seen: !!(prior.seen || entry.seen), done: !!(prior.done || entry.done) };
   }
 }
 
@@ -44,8 +42,7 @@ function transact(key, write, apply) {
         get.onsuccess = () => {
           const next = apply(get.result);
           if (!write) return;
-          if (next.reset && !next.ignoreLocal) store.delete(key);
-          else store.put({ records: next.records, ignoreLocal: next.ignoreLocal }, key);
+          store.put({ ...next.state, ignoreLocal: next.ignoreLocal }, key);
         };
       } catch (e) { reject(e); }
       finally { db.close(); }
@@ -53,36 +50,50 @@ function transact(key, write, apply) {
   });
 }
 
-// 같은 기기의 학생·회차 하나. 공용 태블릿은 기존의 격리된 임시 저장소만 사용한다.
-export async function progressStep(key, pending, action, id, shared, previous) {
-  const reset = action === "reset", write = !!action;
+// 이전 기기, 다른 탭, 저장소가 막혔을 때 화면에 남긴 기록, 서버 응답을 한 순서로 처리한다.
+export async function progressStep(key, op, shared, previous) {
+  const write = !!op;
   let result;
   function apply(saved) {
     const local = readLocal(key);
-    const records = {};
-    if (!reset) {
-      if (!saved?.ignoreLocal) merge(records, local.data);
-      merge(records, saved?.records);
-      if (!saved && !local.data) merge(records, previous);
-      merge(records, pending);
+    let state = previous || blank();
+    if (!saved?.ignoreLocal && local.state) state = mergeListening(state, local.state);
+    if (saved) {
+      const { ignoreLocal, ...db } = saved;
+      state = mergeListening(state, { ...blank(), ...db });
     }
     let accepted = true;
-    if (write && !reset) {
-      const prior = records[id] || emptyRecord;
+    if (op?.remote) {
+      const { remote, ack } = op;
+      const keepPosition = state.pending && state.pending !== ack && state.epoch === remote.epoch;
+      const combined = mergeListening(state, remote);
+      state = keepPosition ? { ...combined, cursor: state.cursor, pending: state.pending } : combined;
+    } else if (op?.action === "reset") {
+      state = { ...blank(), epoch: state.epoch + 1 };
+    } else if (op) {
+      const { id, action, cursor } = op;
+      const prior = state.records[id] || emptyRecord;
       const after = updateRecord(prior, action);
       accepted = after !== prior || prior.seen;
-      records[id] = after;
+      if (accepted) {
+        const entry = { plays: after.plays, seen: !!after.seen, done: !!after.done };
+        if (after.plays === 1) {
+          if (action === "play") entry.first = nonce();
+          else if (prior.first) entry.first = prior.first;
+        }
+        state = { ...state, cursor, pending: nonce(), records: { ...state.records, [id]: entry } };
+      }
     }
-    result = { records, accepted, reset, ignoreLocal: !!saved?.ignoreLocal, error: local.error };
-    if (write && (local.data || reset)) {
+    result = { state, accepted, ignoreLocal: !!saved?.ignoreLocal, error: local.error };
+    if (write && (local.state || op.action === "reset")) {
       try {
-        if (reset) localStorage.removeItem(key);
-        else localStorage.setItem(key, JSON.stringify(records));
+        const { records, ...$sync } = state;
+        localStorage.setItem(key, JSON.stringify({ ...records, $sync }));
         result.ignoreLocal = false;
         result.error = null;
       } catch (e) {
         result.error = e.name === "QuotaExceededError" ? "quota" : "blocked";
-        if (reset) result.ignoreLocal = true;
+        if (op.action === "reset") result.ignoreLocal = true;
       }
     }
     return result;

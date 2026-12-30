@@ -32,19 +32,22 @@ function SentenceText({ parts, shown }) {
 }
 
 function Practice(props) {
-  const progress = useProgress(progressKey(props.studentId, props.examId));
+  const progress = useProgress(props.studentId, props.examId, props.exam);
   if (!progress.records) return <p role="status">듣기 기록을 불러오고 있어요…</p>;
-  return <PracticeDesk {...props} {...progress} />;
+  return <PracticeDesk key={progress.epoch} {...props} {...progress} />;
 }
 
-function PracticeDesk({ studentId, exam, query, back, records, record, reset, storageError }) {
+function PracticeDesk({ studentId, exam, query, back, records, record, reset, storageError, cursor, status, shared, retry }) {
   const clip = useClip(record);
   const source = useExamAudio(clip.audioRef, studentId, exam.audio);
   const missed = query ? selectItems(exam.items, query) : [];
   const [all, setAll] = useState(!missed.length), [speed, setSpeed] = useState(loadSpeed);
   const items = all ? exam.items : missed;
   const steps = items.flatMap(item => item.sentences.map((sentence, i) => ({ item, sentence, i })));
-  const [position, setPosition] = useState(() => Math.max(0, steps.findIndex(s => !records[s.sentence.id]?.done)));
+  const [position, setPosition] = useState(() => {
+    const resume = steps.findIndex(s => s.sentence.id === cursor && !records[cursor]?.done);
+    return resume >= 0 ? resume : Math.max(0, steps.findIndex(s => !records[s.sentence.id]?.done));
+  });
   const [shown, setShown] = useState(false);
   function move(next) {
     clip.leaveSentence();
@@ -72,7 +75,7 @@ function PracticeDesk({ studentId, exam, query, back, records, record, reset, st
   const last = position === steps.length - 1;
   function reveal() {
     if (shown) setShown(false);
-    else { setShown(true); record(step.sentence.id, "reveal"); }
+    else { setShown(true); record(step.sentence.id, "reveal", steps[position + 1]?.sentence.id || ""); }
   }
   return <section className="ml-dict" aria-label="듣기 스크립트 공부">
     <audio ref={clip.audioRef} preload="metadata"
@@ -80,7 +83,17 @@ function PracticeDesk({ studentId, exam, query, back, records, record, reset, st
     {back}
     <div className="ld-heading"><h2>듣기 복습</h2><span>{exam.title}</span></div>
     {!exam.checked && <p role="note">원장님 확인 전 자료예요. 학생에게는 안 보여요.</p>}
-    {storageError && <p role="alert">{storageError}</p>}
+    {storageError && <p role="alert">{storageError}{status === "offline" && " 지금은 이 화면에서만 기록돼요."}</p>}
+    {status && <div role="status" style={{ fontSize: 13, color: status === "saved" ? green : UI.text, marginBottom: 8 }}>
+      {status === "saving" ? "기록 저장 중…" : status === "saved" ?
+        (Object.keys(records).length ? "✓ 서버에 저장됨" : "✓ 서버 연결됨") :
+        status === "conflict" ? "다른 기기에서 공부한 기록이 있어요. 최신 기록을 불러왔어요." :
+        status === "resetFailed" ? "기록 삭제를 확인하지 못했어요." :
+        storageError || !Object.keys(records).length ? "서버 연결을 확인해 주세요." :
+        shared ? "임시 기록이에요. 자리를 떠나기 전에 다시 연결해 주세요." : "이 기기에 저장했어요. 연결되면 다시 보낼게요."}
+      {(status === "offline" || status === "resetFailed") &&
+        <button type="button" style={link} onClick={retry}>다시 연결</button>}
+    </div>}
     {missed.length>0 && <div className="ld-missed" aria-label="틀린 듣기 문제">
       <b>오답 먼저</b>
       {missed.map(q => <button key={q.no} aria-pressed={!all && item===q} onClick={()=>choose(q,false)}>

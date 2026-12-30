@@ -16,6 +16,7 @@ async function run(browser) {
   page.setDefaultTimeout(6000);
   page.on("pageerror", e => errors.push(e.message));
   page.on("dialog", d => d.accept());
+  // 저장소별 복구 검사는 서버가 문장별 기록을 돌려주지 않아도 기기에서 복구돼야 한다.
   await context.route("**/*", route => {
     const url = new URL(route.request().url()), name = url.pathname;
     if (url.origin === site) {
@@ -28,6 +29,11 @@ async function run(browser) {
     const json = obj => route.fulfill({ headers, json: { success: true, ...obj } });
     if (name === "/student-bundle") return json({ student: { id: "sample", name: "가상" },
       records: {}, todos: {}, checklistData: {}, videos: [], vocabWrongWords: {} });
+    if (name === "/listen/progress") {
+      const { action, progress } = route.request().postDataJSON();
+      return json({ progress: { ...progress, records: {}, rev: progress.rev + 1,
+        epoch: progress.epoch + Number(action === "reset"), cursor: action === "reset" ? "" : progress.cursor } });
+    }
     if (name === "/mock/rounds") return json({ rounds: [{ id: round, myAttempts: [{ score: 80 }] }] });
     if (name.endsWith("-clips.json")) return json(data);
     if (name.endsWith("-clips.mp3")) return route.fulfill({ headers, contentType: "audio/mpeg", body: mp3 });
