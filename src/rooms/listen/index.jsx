@@ -31,8 +31,13 @@ function SentenceText({ parts, shown }) {
   </p>;
 }
 
-function Practice({ studentId, examId, exam, query, back }) {
-  const { records, record, reset, storageError } = useProgress(progressKey(studentId, examId));
+function Practice(props) {
+  const progress = useProgress(progressKey(props.studentId, props.examId));
+  if (!progress.records) return <p role="status">듣기 기록을 불러오고 있어요…</p>;
+  return <PracticeDesk {...props} {...progress} />;
+}
+
+function PracticeDesk({ studentId, exam, query, back, records, record, reset, storageError }) {
   const clip = useClip(record);
   const source = useExamAudio(clip.audioRef, studentId, exam.audio);
   const missed = query ? selectItems(exam.items, query) : [];

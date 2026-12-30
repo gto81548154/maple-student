@@ -33,7 +33,7 @@ async function run(browser) {
     if (name.endsWith("-clips.mp3")) return route.fulfill({ headers, contentType: "audio/mpeg", body: mp3 });
     return json({});
   });
-  await page.goto(site + "/?id=sample&t=" + "a".repeat(64) + "#listen?e=" + round + "&q=6,14");
+  const url = site + "/?id=sample&t=" + "a".repeat(64) + "#listen?e=" + round + "&q=6,14";
   const button = page.locator(".ld-play");
   const press = label => page.getByRole("button", { name: label, exact: true }).click();
   const finished = async label => {
@@ -46,13 +46,17 @@ async function run(browser) {
     const at = await page.locator(".ml-dict audio").evaluate(a => a.currentTime);
     assert(at >= 1.1 && at < 1.5, "저장 실패로 문장이 끊김 " + at);
   };
-  await button.waitFor();
-  await page.evaluate(k => {
+  await page.addInitScript(k => {
     const set = Storage.prototype.setItem, get = Storage.prototype.getItem;
     const locks = navigator.locks, request = locks.request.bind(locks);
-    window.mode = "quota";
+    const open = indexedDB.open.bind(indexedDB);
+    window.mode = sessionStorage.mode || "quota";
+    indexedDB.open = (...args) => {
+      if (["both", "noDB"].includes(window.mode)) throw new DOMException("blocked", "SecurityError");
+      return open(...args);
+    };
     Storage.prototype.setItem = function(name, value) {
-      if (name === k && window.mode === "quota") throw new DOMException("quota", "QuotaExceededError");
+      if (name === k && ["quota", "both"].includes(window.mode)) throw new DOMException("quota", "QuotaExceededError");
       return set.call(this, name, value);
     };
     Storage.prototype.getItem = function(name) {
@@ -62,9 +66,21 @@ async function run(browser) {
     locks.request = (name, ...args) => name === k && window.mode === "lock"
       ? Promise.reject(new DOMException("blocked", "SecurityError")) : request(name, ...args);
   }, key);
+  await page.goto(url);
+  await button.waitFor();
+  const mode = value => page.evaluate(v => { window.mode = sessionStorage.mode = v; }, value);
+  const reload = async () => { await page.reload(); await button.waitFor(); };
+  const reset = async () => {
+    await press("공부한 기록 지우기");
+    await page.getByText(/듣기 · 2회/).waitFor();
+  };
   const warning = page.locator(".ml-dict [role=alert]");
+  const stored = () => page.evaluate(k => localStorage.getItem(k), key);
   await finished("1회");
-  assert.match(await warning.innerText(), /이 화면에서만/);
+  assert.equal(await warning.count(), 0);
+  assert.equal(await stored(), null);
+  await reload();
+  assert.match(await button.innerText(), /1회/);
   const peer = await context.newPage();
   await peer.goto(site + "/peer");
   await peer.evaluate(k => localStorage.setItem(k, JSON.stringify({ other: { plays: 1 }, "6-1": { plays: 0 } })), key);
@@ -74,31 +90,46 @@ async function run(browser) {
   await press("정답 보기");
   await press("정답 숨기기");
   await finished("다시 듣기");
-  await page.evaluate(() => { window.mode = "ok"; });
+  await reload();
+  assert.match(await page.locator(".ld-desk h3").innerText(), /14번/);
+  await page.locator(".ld-missed button").first().click();
+  assert.match(await button.innerText(), /다시 듣기/);
+  await mode("ok");
   await page.locator(".ld-missed button").nth(1).click();
   await finished("1회");
   assert.equal(await warning.count(), 0);
-  const stored = () => page.evaluate(k => localStorage.getItem(k), key);
   const restored = JSON.parse(await stored());
   assert.deepEqual(restored["6-1"], { plays: 2, seen: true, done: true });
   assert.equal(restored.other.plays, 1);
   assert.equal(restored["14-1"].plays, 1);
-  for (const mode of ["lock", "blocked", "damaged"]) {
-    await press("공부한 기록 지우기");
-    await page.getByText(/듣기 · 2회/).waitFor();
-    await page.evaluate(([m, k]) => {
-      window.mode = m;
-      if (m === "damaged") localStorage.setItem(k, "{bad");
-    }, [mode, key]);
+  for (const failure of ["lock", "blocked", "damaged", "noDB"]) {
+    await reset();
+    await mode(failure);
+    if (failure === "damaged") await page.evaluate(k => localStorage.setItem(k, "{bad"), key);
+    await reload();
+    assert.match(await button.innerText(), /2회/);
     await finished("1회");
+    await reload();
+    assert.match(await button.innerText(), /1회/);
     await finished("듣기 완료");
     assert(await button.isDisabled());
-    assert.match(await warning.innerText(), /이 화면에서만/);
-    await page.evaluate(() => { window.mode = "ok"; });
-    assert.equal(await stored(), mode === "damaged" ? "{bad" : null);
+    assert.equal(await warning.count(), 0);
+    await mode("ok");
+    if (failure === "damaged") assert.equal(await stored(), "{bad");
   }
+  await reset();
+  await mode("both");
+  await finished("1회");
+  assert.match(await warning.innerText(), /공간이 부족/);
+  await mode("ok");
+  await finished("듣기 완료");
+  await reload();
+  assert(await button.isDisabled());
+  await reset();
+  await reload();
+  assert.match(await button.innerText(), /2회/);
   assert.deepEqual(errors, []);
-  console.log("PASS 듣기 완료, 2회 제한, 정답 후 반복, 저장 공간 부족, 다른 탭 병합, 복구, 잠금 거절, 읽기 차단, 손상 기록 보존");
+  console.log("PASS 새로고침 뒤 횟수와 완료, 이어 듣기, 정답 후 반복, 용량 부족, 다른 탭 병합, 잠금 거절, 읽기 차단, 손상 원본 보존, 저장소별 차단과 복구, 초기화");
 }
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
