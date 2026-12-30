@@ -14,7 +14,7 @@ export const examLesson=(shelf,{round,exam},num,kind)=>({
   title:round+"회 "+examQuestion(num)+" "+(kind==="note"?"본문노트":"TEST")+" · "+examDate(exam)
 });
 
-export function ReadingContents({book,auth,onBooks}){
+export function ReadingContents({book,auth,onBooks,selectedRound}){
   const shelf="shelf-"+(book.exam?book.omr.code:book.notebookShelf);
   const [rows,setRows]=useState([]),[error,setError]=useState(""),[attempt,retry]=useState(0);
   const [opened,open]=useState(null);
@@ -30,7 +30,7 @@ export function ReadingContents({book,auth,onBooks}){
   if(error)return <p role="alert">{error} <button onClick={()=>retry(n=>n+1)}>다시 시도</button></p>;
   if(!rows.length)return <p role="status">목차를 불러오고 있어요…</p>;
   return <div className="ms-toc">
-    {book.textbook?<TextbookRows {...{rows,shelf,open,book}}/>:book.exam?<ExamRows {...{rows,shelf,open}}/>:<ReadingRows {...{rows,shelf,open}}/>}
+    {book.textbook?<TextbookRows {...{rows,shelf,open,book}}/>:book.exam?<ExamRows {...{rows,shelf,open,selectedRound}}/>:<ReadingRows {...{rows,shelf,open}}/>}
     {opened&&<Suspense fallback={<p role="status">본문노트를 열고 있어요…</p>}>
       <Notebook onBooks={onBooks} assignment={opened} auth={auth} close={()=>open(null)}/>
     </Suspense>}
@@ -63,10 +63,11 @@ function TextbookRows({rows,shelf,open,book}){
   </>;
 }
 
-function ExamRows({rows,shelf,open}){
-  const [round,choose]=useState(null);
+function ExamRows({rows,shelf,open,selectedRound}){
+  const [round,choose]=useState(selectedRound??null);
   const paper=rows.find(row=>row.round===round);
   const select=n=>{choose(n);window.scrollTo(0,0);};
+  if(!paper&&selectedRound)return <p role="status">{round}회 본문노트가 아직 준비되지 않았어요.</p>;
   if(!paper)return <>
     <div className="ms-line"><h3>본문노트 + TEST</h3><small>회차 선택</small></div>
     <div className="ms-exams">
@@ -80,7 +81,7 @@ function ExamRows({rows,shelf,open}){
   return <>
     <div className="ms-line">
       <h3>{heading}</h3>
-      <button type="button" className="ms-link" onClick={()=>select(null)}>회차 변경</button>
+      {!selectedRound&&<button type="button" className="ms-link" onClick={()=>select(null)}>회차 변경</button>}
     </div>
     <div className="ms-exam-list">
       {paper.numbers.map(num=>{

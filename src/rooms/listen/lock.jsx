@@ -21,7 +21,11 @@ export const useExamRunning = studentId => useSyncExternalStore(watch, () => !IS
 // 답을 낸 회차. 모의고사 메뉴가 받아 온 기록을 그대로 쓰고, 주소로 바로 들어왔을 때만 서버에 묻는다.
 const solved = new Set(), key = (studentId, examId) => studentId + ":" + examId;
 export function keepSolved(studentId, rounds) {
-  for (const r of rounds) if (Array.isArray(r.myAttempts) && r.myAttempts.length) solved.add(key(studentId, r.id));
+  for (const r of rounds) {
+    const k = key(studentId, r.id);
+    if (Array.isArray(r.myAttempts) && r.myAttempts.some(a => a && !a.noListening)) solved.add(k);
+    else solved.delete(k);
+  }
 }
 export async function checkSolved(studentId, examId) {
   if (IS_STAFF_VIEW || solved.has(key(studentId, examId))) return true;

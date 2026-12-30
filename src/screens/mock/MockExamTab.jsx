@@ -279,7 +279,7 @@ export function MockExamTab({ studentId, onBusy, onListen }) {
             </button>
           )}
           {/* [254차수] 스크립트에는 답이 다 나오므로 답을 낸 뒤에만. 틀린 번호를 알면 그 번호만 연다 */}
-          {solved && !runningExam && <ListenEntry key={r.id} examId={r.id} wrong={wrongQuery(loadWrong(studentId, r.id)) ? loadWrong(studentId, r.id) : undefined} onOpen={onListen} style={menuBtn(true)} />}
+          {(IS_STAFF_VIEW || attempts.some(a => a && !a.noListening)) && !runningExam && <ListenEntry key={r.id} examId={r.id} wrong={wrongQuery(loadWrong(studentId, r.id)) ? loadWrong(studentId, r.id) : undefined} onOpen={onListen} style={menuBtn(true)} />}
           {attempts.length > 0 && (
             <div style={{ marginTop: 14, borderTop: "1px solid #f0f0f0", paddingTop: 12 }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: "#2A2A28", marginBottom: 8 }}>지난 기록</div>

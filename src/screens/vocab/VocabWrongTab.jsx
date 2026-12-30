@@ -7,7 +7,7 @@ import { buildVocabAcceptList, buildVocabAnswerDisplay, isVocabAnswerClose } fro
 import { judgeVocabTest, makeVocabAttemptId, postVocabTestResult } from "../../domain/vocabTest.jsx";
 import { IS_STAFF_VIEW } from "../../core/auth.jsx";
 
-// ─── VocabWrongTab: 월별 오답 단어 TEST ───
+// ─── VocabWrongTab: 월별 월말 단어 TEST ───
 // 숙제/과제의 "2. 단어 TEST"와 섞지 않고 상단 별도 탭에서만 보여준다.
 // 2차: 완료 결과를 Worker로 보내고, 통과한 단어는 다음 풀에서 제외되도록 한다.
 export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
@@ -164,11 +164,11 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
   if (mode === "list") {
     return (
       <div>
-        <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 6, color: "#2A2A28" }}>오답 단어 TEST</div>
-        <div style={{ fontSize: 13, color: "#777", marginBottom: 16 }}>원장앱 채점에서 틀린 단어만 월별로 복습합니다.</div>
+        <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 6, color: "#2A2A28" }}>월말 단어 TEST</div>
+        <div style={{ fontSize: 14, color: "#526680", lineHeight: 1.55, marginBottom: 16 }}>시험에서 틀린 단어와 수업 중 선생님이 체크한 단어를 월별로 복습해요.</div>
         {months.length === 0 ? (
           <div style={{ padding: 24, textAlign: "center", color: "#999", fontSize: 14, background: "#fff", borderRadius: 14 }}>
-            아직 오답 단어가 없습니다.
+            아직 이번 달에 복습할 단어가 없어요.
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -181,7 +181,7 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
                       테스트할 단어 <b style={{ color: "#2A6FDB" }}>{m.count}</b>개
                       {m.starredCount > 0 && <span style={{ color: "#E8890C", marginLeft: 8 }}>★ 어려운 단어 {m.starredCount}개</span>}
                     </div>
-                    {m.lastWrongAt && <div style={{ fontSize: 12, color: "#aaa", marginTop: 2 }}>최근 오답: {fmtWrongDate(m.lastWrongAt)}</div>}
+                    {m.lastWrongAt && <div style={{ fontSize: 12, color: "#aaa", marginTop: 2 }}>최근 등록 · {fmtWrongDate(m.lastWrongAt)}</div>}
                   </div>
                   <button onClick={() => startTest(m)} disabled={m.count === 0} style={{ minHeight: TAP, padding: "11px 17px", borderRadius: 10, border: "none", background: m.count === 0 ? "#f2f3f6" : "#182848", color: m.count === 0 ? "#9aa0ab" : "#fff", fontWeight: 800, fontSize: 13, cursor: m.count === 0 ? "default" : "pointer", flexShrink: 0 }}>
                     {m.count === 0 ? "모두 통과" : "TEST 시작"}
@@ -209,7 +209,7 @@ export function VocabWrongTab({ vocabWrongWords = {}, studentId, onProgress }) {
             <div style={{ fontSize: 34, marginBottom: 10 }}>⭐</div>
           )}
           <div style={{ fontSize: 20, fontWeight: 900, color: practice ? "#182848" : pass ? "#0b7a5c" : "#c0392b", marginBottom: 6 }}>{practice ? (summary.wrong ? "연습을 마쳤어요" : "모두 맞혔어요!") : pass ? "통과!" : "재시험 필요"}</div>
-          <div style={{ fontSize: 13, color: "#647084", marginBottom: 18 }}>{practice ? "연습은 성적과 통과 기록에 반영되지 않아요." : monthLabel(active?.monthKey)+" 오답 단어 TEST 결과입니다."}</div>
+          <div style={{ fontSize: 13, color: "#647084", marginBottom: 18 }}>{practice ? "연습은 성적과 통과 기록에 반영되지 않아요." : monthLabel(active?.monthKey)+" 월말 단어 TEST 결과입니다."}</div>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 16 }}>
             <div style={{ padding: 12, borderRadius: 12, background: "#f2f3f6" }}><b>{summary.total}</b><br/><span style={{ fontSize: 12, color: "#777" }}>전체</span></div>
             <div style={{ padding: 12, borderRadius: 12, background: "#eefaf3", color: "#0b7a5c" }}><b>{summary.correct}</b><br/><span style={{ fontSize: 12 }}>정답</span></div>

@@ -1,3 +1,4 @@
+import {RoundStudy} from "./RoundStudy.jsx";
 import {MotherReview} from "./MotherReview.jsx";
 import {Ask,MotherResult,dayName} from "./MotherResult.jsx";
 import {spans} from "./motherReview.mjs";
@@ -33,7 +34,7 @@ function openStore(studentId,book,memory){
       return {status:resp.status,data};
     }});
 }
-export function MotherSheet({studentId,book,busyRef,onBack,onMenu,drafts,tasks=[],lookupFailed,onSaved,auth}){
+export function MotherSheet({studentId,book,busyRef,onBack,cover,drafts,tasks=[],lookupFailed,onSaved,auth}){
   const {rounds,count}=book.omr;
   const [store]=useState(()=>openStore(studentId,book,drafts));
   useSyncExternalStore(store.subscribe,store.version);
@@ -53,6 +54,7 @@ export function MotherSheet({studentId,book,busyRef,onBack,onMenu,drafts,tasks=[
     };
   },[store]);
   // 지금 연 것. sheet = 답안지, result = 낸 회차의 결과표. base = 답안지를 열 때까지 낸 횟수.
+  const [chosenRound,chooseRound]=useState(null);
   const [view,show]=useState(null);
   const slotOf=(n,first,t)=>({round:n,first,homeworkId:t?t.id:null});
   const mine=tasks.filter(t=>t.code===book.omr.code&&t.bookId===String(book.bookId))
@@ -66,18 +68,23 @@ export function MotherSheet({studentId,book,busyRef,onBack,onMenu,drafts,tasks=[
   const writing=slot=>filled(store.get(slot)),writingTask=t=>writing(slotOf(t.round,t.first,t));
   const homework=n=>practice?[]:mine.filter(t=>t.first===scope&&t.round===n);
   // 숙제는 여는 순간의 것을 붙들어 둔다. 푸는 사이에 숙제 목록이 바뀌어도 연습으로 잘못 내지 않게.
+  function pickRound(slot){
+    setChoice(null);setReading(slot.first===18);chooseRound(slot);show(null);top();
+  }
   function openSheet(slot,moved){
+    if(book.exam)chooseRound(slot);
     setChoice(null);setReading(slot.first===18);
     show({kind:"sheet",...slot,moved,base:store.tries(slot).length,task:slot.homeworkId?mine.find(t=>t.id===slot.homeworkId):null});top();
   }
   function openResult(slot,done){
+    if(book.exam)chooseRound(slot);
     setChoice(null);show({kind:"result",...slot,done:!!done});top();
   }
   // 쓰던 답이 있거나 아직 안 낸 것은 답안지로, 이미 낸 것은 결과표로 연다.
   function open(n,t,first=scope){
     const slot=slotOf(n,first,t);
     const go=writing(slot)||!(t?t.submitted:store.tries(slot).length)?openSheet:openResult;
-    go(slot);
+    if(book.exam)pickRound(slot);else go(slot);
   }
   const taken=n=>store.box.attempts.filter(a=>a.round===n&&a.first===scope);
   function select(n){
@@ -86,7 +93,7 @@ export function MotherSheet({studentId,book,busyRef,onBack,onMenu,drafts,tasks=[
     if(matches.length===1){open(n,matches[0]);return;}
     // 지난 숙제로만 낸 회차는 연습 답안이 없어도 그 결과를 보여 준다.
     const slot=slotOf(n,scope),past=taken(n);
-    if(!practice&&past.length&&!writing(slot)&&!store.tries(slot).length){openResult({...slot,homeworkId:past.at(-1).homeworkId});return;}
+    if(!practice&&past.length&&!writing(slot)&&!store.tries(slot).length){(book.exam?pickRound:openResult)({...slot,homeworkId:past.at(-1).homeworkId});return;}
     open(n,null);
   }
   const {phase,failed,why}=store.box;
@@ -106,17 +113,23 @@ export function MotherSheet({studentId,book,busyRef,onBack,onMenu,drafts,tasks=[
     const slot={round:view.round,first:view.first,homeworkId:view.homeworkId};
     // 답안지를 연 뒤에 낸 것이 늘었고 쓰던 답이 없으면 = 방금 냈거나, 다른 기기에서 냈거나, 냈는데 답장만 못 받은 것이다.
     const sent=view.kind==="sheet"&&!store.get(slot)&&store.tries(slot).length>view.base;
-    if(view.kind==="result"||sent)return <MotherResult key={JSON.stringify(slot)} {...{studentId,book,store,auth,openSheet,onBack:back,onBooks:onBack}}
+    if(view.kind==="result"||sent)return <MotherResult showAnswers={view.showMine} key={JSON.stringify(slot)} {...{studentId,book,store,auth,openSheet,onBack:back,onBooks:onBack}}
       round={view.round} first={view.first} start={view.homeworkId} done={view.kind==="result"?view.done:!!view.done}
       tasks={mine.filter(t=>t.round===view.round&&t.first===view.first)}/>;
     return <Answers key={JSON.stringify(slot)} {...{studentId,book,slot,busyRef,store,onSaved,back}}
       task={view.task} moved={view.moved} order={view.base+1} onSend={()=>show(v=>({...v,done:true}))} onResult={()=>openResult(slot)}
       onReading={slot.first===1&&count===45&&!slot.homeworkId?()=>{store.toReading(slot);openSheet({...slot,first:18},true);}:null}/>;
   }
+  if(chosenRound&&book.exam)return <RoundStudy key={JSON.stringify(chosenRound)} {...{studentId,book,cover,auth,store}}
+    slot={chosenRound} onRounds={()=>{chooseRound(null);top();}} onBooks={onBack}
+    onSheet={()=>{
+      if(writing(chosenRound)||!store.tries(chosenRound).length)openSheet(chosenRound);
+      else {show({kind:"result",...chosenRound,showMine:true});top();}
+    }}
+    onResult={()=>openResult(chosenRound)}/>;
   return <section className="ms-books">
     <div className="ms-line">
       <button className="ms-link" onClick={onBack}>‹ 내 교재</button>
-      {onMenu&&<button className="ms-link" onClick={onMenu}>‹ 학습 선택</button>}
     </div>
     <h2>{book.name}</h2>
     {lookupFailed&&<p role="alert">숙제 연결을 확인하지 못했어요. 새로고침 후 다시 열어 주세요.</p>}
@@ -125,7 +138,7 @@ export function MotherSheet({studentId,book,busyRef,onBack,onMenu,drafts,tasks=[
       {mine.filter(t=>choice?(t.round===choice&&t.first===(reading?18:1)):(!t.submitted||expanded)).map(t=>
         <button key={t.id} onClick={()=>open(t.round,t,t.first)}><span>{due(t)} · {t.round}회
           <small>{t.first===18?"독해 18~45번":"듣기 포함 1~45번"}{writingTask(t)>0&&<b className="ms-going"> · {writingTask(t)}개 씀</b>}</small></span>
-          <b>{writingTask(t)?"이어 쓰기":t.submitted?"결과 보기":"숙제 풀기"} ›</b></button>)}
+          <b>{book.exam?"학습 선택":writingTask(t)?"이어 쓰기":t.submitted?"결과 보기":"숙제 풀기"} ›</b></button>)}
       {!choice&&mine.length>outstanding.length&&<button className="ms-link" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
         {expanded?"제출 기록 접기":"제출한 숙제 "+(mine.length-outstanding.length)+"개 보기"}</button>}
       {choice&&<><button onClick={()=>open(choice,null)}>연습으로 풀기 · 숙제에 반영 안 됨</button>
@@ -246,7 +259,7 @@ function Answers({studentId,book,slot:opened,busyRef,store,back,task,moved,onSav
     <div className="ms-actions"><button onClick={()=>setWiping(false)}>그대로 두기</button><button className="ms-erase" onClick={wipe}>모두 지우기</button></div></div>;
   return <section className="ms-books ms-answer" data-update-hold="" ref={sheet}>
     <div className="ms-title">
-      <button className="ms-link" disabled={busy} onClick={back}>‹ 회차 선택</button>
+      <button className="ms-link" disabled={busy} onClick={back}>‹ {book.exam?"학습 선택":"회차 선택"}</button>
       <small>{title}</small>
     </div>
     <div className="ms-submission">{task?due(task)+" 숙제 · "+round+"회":"연습 · 숙제에 반영 안 됨"}{order>1&&" · "+order+"번째 응시"}</div>

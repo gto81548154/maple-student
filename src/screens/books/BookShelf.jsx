@@ -5,6 +5,8 @@ import {vocaBookForTitle} from "../../domain/voca.jsx";
 import {MotherSheet} from "./MotherSheet.jsx";
 import {ReadingContents,ChapterContents} from "./ReadingContents.jsx";
 import "./books.css";
+import "./study.css";
+import {StudyIcon} from "./StudyIcon.jsx";
 
 const labels=Object.fromEntries(shelves);
 function mine(C){
@@ -26,7 +28,7 @@ function mine(C){
     const chapters=(areaId==="grammar"&&name==="문법-천일문-고등그래머")||(areaId==="syntax"&&name==="구문-천일문-기본");
     const choice=exam||!!(videoKey&&(contents||chapters));
     const textbook=contents&&areaId==="naesin_textbook"&&row.notebookShelf?.startsWith("tx");
-    const action=paused?"일시정지":hw?"숙제 TEST":vocab?"단어 TEST":exam?"목차 보기":row.omr?"OMR 답안지":textbook?(choice?"본문노트 · TEST · 강의":"본문노트 · TEST"):choice?(contents?"본문노트 · 강의":"목차 · 강의"):contents||chapters?"목차 보기":videoKey?"강의 보기":"교재 정보";
+    const action=paused?"일시정지":hw?"숙제 TEST":vocab?"단어 TEST":exam?"회차 선택":row.omr?"OMR 답안지":textbook?(choice?"본문노트 · TEST · 강의":"본문노트 · TEST"):choice?(contents?"본문노트 · 강의":"목차 · 강의"):contents||chapters?"목차 보기":videoKey?"강의 보기":"교재 정보";
     rows.push({...row,key,shelf,vocab,exam,textbook,contents,chapters,choice,videoKey,hw,paused,action,urls:pictures(name,areaId,row)});
   }
   const order=shelves.map(([key])=>key);
@@ -54,9 +56,9 @@ export function BookShelf({C,busyRef,drafts}){
   }
   const back=()=>{choose("");window.scrollTo(0,0);};
   const menu=()=>switchMode("");
-  if(selected?.omr&&(!selected.exam||mode==="omr"))return <MotherSheet key={JSON.stringify([C.studentId,selected.key,selected.omr.code])} studentId={C.studentId}
+  if(selected?.omr)return <MotherSheet key={JSON.stringify([C.studentId,selected.key,selected.omr.code])} studentId={C.studentId}
     tasks={C.motherTasks} lookupFailed={C.motherLookupFailed} onSaved={C.onMotherSaved}
-    book={selected} drafts={drafts} busyRef={busyRef} auth={selected.exam?C.notebookAuth:null} onBack={back} onMenu={selected.exam?menu:null}/>;
+    book={selected} drafts={drafts} busyRef={busyRef} auth={selected.exam?C.notebookAuth:null} onBack={back} cover={<Cover book={selected}/>}/>;
   if(selected?.choice&&!mode)return <section className="ms-books">
     <button className="ms-link" onClick={back}>‹ 내 교재</button>
     <div className="ms-panel ms-choice">
@@ -66,25 +68,21 @@ export function BookShelf({C,busyRef,drafts}){
       <div className="ms-modes">
         <button type="button" onClick={()=>switchMode("reading")}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
-          {selected.exam||selected.textbook?"본문노트 + TEST":selected.contents?"본문노트":"목차 보기"}
+          {selected.textbook?"본문노트 + TEST":selected.contents?"본문노트":"목차 보기"}
         </button>
-        {selected.exam?<button type="button" className="ms-main" onClick={()=>switchMode("omr")}>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3.5" y="2" width="17" height="20" rx="2"/><path d="m7 8 1.5 1.5L11 6.5M14 8h3m-10 7 1.5 1.5L11 13.5M14 15h3" strokeLinecap="round"/></svg>
-          OMR 답안지
-        </button>:<button type="button" className="ms-main" onClick={()=>C.goTab("videos",{videoBook:selected.videoKey})}>
+        <button type="button" className="ms-main" onClick={()=>C.goTab("videos",{videoBook:selected.videoKey})}>
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM10 8l6 4-6 4Z"/></svg>
           강의 보기
-        </button>}
+        </button>
       </div>
     </div>
   </section>;
   if(selected)return <section className="ms-books">
     <div className="ms-line">
       <button className="ms-link" onClick={back}>‹ 내 교재</button>
-      {selected.exam&&<button className="ms-link" onClick={menu}>‹ 학습 선택</button>}
     </div>
     <div className="ms-panel"><small>{labels[selected.shelf]}</small><h2>{selected.name.replace(/^(단어|독해|문법|구문|듣기|모의고사)-/,"").replace(/-/g," ")}</h2>
-      {selected.choice&&!selected.exam&&<button className="ms-link" onClick={menu}>‹ 학습 선택</button>}
+      {selected.choice&&<button className="ms-link" onClick={menu}>‹ 학습 선택</button>}
       {selected.contents?<ReadingContents onBooks={back} key={JSON.stringify([C.studentId,selected.key,selected.notebookShelf])} book={selected} auth={C.notebookAuth}/>:
         selected.chapters?<ChapterContents area={selected.areaId}/>:<p>이 교재의 공부 범위는 숙제에서 확인하세요.</p>}
       <div className="ms-actions">
@@ -99,13 +97,25 @@ export function BookShelf({C,busyRef,drafts}){
         {C.studentVideos.length>0&&<button className="ms-link" onClick={()=>C.goTab("videos")}>전체 강의 ›</button>}
       </div>
     </div>
+    <button type="button" className="ms-mock-entry" onClick={()=>C.goTab("mock")}>
+      <span className="study-symbol"><StudyIcon name="paper"/></span>
+      <span><b>일반 모의고사</b><small>시험 응시 · 채점 결과 · 듣기 복습</small></span>
+      <StudyIcon name="next"/>
+    </button>
     {C.vocaHwDue&&!books.some(b=>b.hw&&!b.paused)&&<button className="ms-main" onClick={()=>C.goTab("voca")}>오늘의 단어 숙제 TEST</button>}
     {key&&<p role="status">교재 배정이 바뀌었어요. 목록에서 다시 골라 주세요.</p>}
     {!books.length&&<div className="ms-panel">표시할 교재가 없어요. 배정받은 교재가 있다면 새로고침해 주세요.</div>}
-    <div className="ms-grid">{books.map(b=><button className="ms-book" key={b.key} disabled={b.paused} onClick={()=>select(b)}>
+    {[["regular","정규 교재"],["school","내신 교재"]].map(([id,title])=>{
+      const list=books.filter(b=>(b.shelf==="nae")===(id==="school"));
+      if(!list.length)return null;
+      return <section className="ms-collection" key={id} aria-label={title}>
+        <h3>{title} <span>{list.length}권</span></h3>
+        <div className="ms-grid">{list.map(b=><button className="ms-book" key={b.key} disabled={b.paused} onClick={()=>select(b)}>
       <Cover book={b}/><small>{labels[b.shelf]}</small>
       <strong>{b.name.replace(/^(단어|독해|문법|구문|듣기|모의고사)-/,"").replace(/-/g," ")}</strong>
       <span className={b.hw?"ms-due":"ms-do"}>{b.action}{!b.paused&&" ›"}</span>
     </button>)}</div>
+      </section>;
+    })}
   </section>;
 }

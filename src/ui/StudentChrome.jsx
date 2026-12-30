@@ -142,11 +142,11 @@ export function MoreMenu({ chatEntry, groups, onPick }) {
   );
 }
 // 더보기 하위 화면의 공용 틀 — 위에 "‹ 더보기" 되돌아가기 + 제목. 안에는 기존 화면(달력·오답·모의고사·진도 등)을 그대로 넣는다.
-export function MoreSubFrame({ title, onBack, children }) {
+export function MoreSubFrame({ title, onBack, children, backLabel="더보기" }) {
   return (
     <div>
       <button type="button" onClick={onBack} style={{ display: "inline-flex", alignItems: "center", gap: 3, border: "none", background: "transparent", padding: "4px 6px 4px 2px", minHeight: TAP, fontSize: 14, fontWeight: 700, color: UI.blue, cursor: "pointer", fontFamily: "inherit" }}>
-        <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>‹</span> 더보기
+        <span aria-hidden="true" style={{ fontSize: 17, lineHeight: 1 }}>‹</span> {backLabel}
       </button>
       {title && <div style={{ fontSize: 20, fontWeight: 800, color: UI.text, margin: "2px 0 12px" }}>{title}</div>}
       {children}

@@ -1,3 +1,4 @@
+import "./dictation.css";
 import { Fragment, useEffect, useState, useSyncExternalStore } from "react";
 import { TAP, UI } from "../../theme/tokens.jsx";
 import { loadExam } from "./exam.mjs";
@@ -8,19 +9,17 @@ import { SPEEDS, loadSpeed, saveSpeed } from "./speed.mjs";
 import { AudioStatus, useExamAudio } from "./useExamAudio.jsx";
 import { checkSolved, useExamRunning } from "./lock.jsx";
 
-const green = "#14783f", purple = "#6933ba";
+const green = "#007b70", blue = "#1c59cf";
 const card = { background: UI.card, border: "1px solid " + UI.line, borderRadius: 16, padding: 16, color: UI.text };
-const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 };
 const button = { minHeight: TAP, borderRadius: 10, border: "1px solid " + UI.line, background: UI.card,
   color: UI.text, font: "inherit", fontWeight: 700, cursor: "pointer", padding: "8px 12px" };
-const primary = { ...button, background: green, color: "#fff", width: "100%" };
-const link = { ...button, border: 0, color: purple, background: "transparent" };
+const link = { ...button, border: 0, color: blue, background: "transparent" };
 
 const name = no => (/^\d+$/.test(no) ? Number(no) : no) + "번";
 const who = speaker => /남자|여자/.exec(speaker || "")?.[0] || speaker;
 
 function SentenceText({ parts, shown }) {
-  return <p lang="en" style={{ fontSize: 21, lineHeight: 1.95, overflowWrap: "anywhere" }}>
+  return <p lang="en" style={{  overflowWrap: "anywhere" }}>
     {gluedParts(parts).map((part, i) => typeof part === "string" ? part : <Fragment key={i}>
       {part.words.map((word, j) => <Fragment key={j}>{j > 0 && " "}
         <span style={{ whiteSpace: "nowrap" }}>{j === 0 && part.before}
@@ -36,79 +35,93 @@ function Practice({ studentId, examId, exam, query, back }) {
   const { records, record, reset, storageError } = useProgress(progressKey(studentId, examId));
   const clip = useClip(record);
   const source = useExamAudio(clip.audioRef, studentId, exam.audio);
-  // [254차수] 틀린 번호를 받아 오면 그 번호만 보여 준다. 원하면 전체로 바꿀 수 있다.
-  const [whole, setWhole] = useState(false), [speed, setSpeed] = useState(loadSpeed);
-  const items = selectItems(exam.items, whole ? null : query);
+  const missed = query ? selectItems(exam.items, query) : [];
+  const [all, setAll] = useState(!missed.length), [speed, setSpeed] = useState(loadSpeed);
+  const items = all ? exam.items : missed;
   const steps = items.flatMap(item => item.sentences.map((sentence, i) => ({ item, sentence, i })));
-  const [position, setPosition] = useState(null);
+  const [position, setPosition] = useState(() => Math.max(0, steps.findIndex(s => !records[s.sentence.id]?.done)));
   const [shown, setShown] = useState(false);
-  function move(next) { clip.leaveSentence(); setShown(false); setPosition(next); }
+  function move(next) {
+    clip.leaveSentence();
+    setShown(false);
+    setPosition(next);
+  }
+  function choose(item, full) {
+    const pool = full ? exam.items : missed;
+    const start = pool.slice(0, pool.indexOf(item)).reduce((n, q) => n + q.sentences.length, 0);
+    const unfinished = item.sentences.findIndex(s => !records[s.id]?.done);
+    setAll(full);
+    move(start + Math.max(0, unfinished));
+    window.scrollTo(0, 0);
+  }
   const step = steps[position];
   const entry = records[step?.sentence.id] || emptyRecord;
   // [258차수] 정답을 한 번이라도 봤으면, 다시 가리거나 다른 문장에 다녀와도 횟수를 세지 않는다.
   const free = shown || entry.seen, remaining = 2 - entry.plays, how = { plays: entry.plays, free, rate: speed };
-  const speeds = <div role="group" aria-label="빠르기" style={{ display: "flex", gap: 8 }}>{SPEEDS.map(([v, label]) =>
-    <button key={v} type="button" aria-pressed={speed === v} style={{ ...button, flex: 1, ...(speed === v ? { background: UI.navy, color: "#fff" } : {}) }}
-      onClick={() => { setSpeed(v); saveSpeed(v); if (clip.audioRef.current) clip.audioRef.current.playbackRate = v; }}>{label}</button>)}</div>;
+  const { item, sentence, i } = step;
+  const complete = q => q.sentences.every(s => records[s.id]?.done);
+  const numberCount = qs => qs.reduce((n,q) => {
+    const [lo, hi = lo] = String(q.no).split("~").map(Number);
+    return n + (hi - lo + 1);
+  }, 0);
+  const last = position === steps.length - 1;
   function reveal() {
     if (shown) setShown(false);
     else { setShown(true); record(step.sentence.id, "reveal"); }
   }
-  return <section style={card} aria-label="듣기 스크립트 공부">
+  return <section className="ml-dict" aria-label="듣기 스크립트 공부">
     <audio ref={clip.audioRef} preload="metadata"
       onLoadedMetadata={clip.onMetadata} onEnded={clip.stop} onPause={event => { if (event.currentTarget.paused) clip.stop(); }} onError={clip.fail} />
-    <AudioStatus source={source} />
+    {back}
+    <div className="ld-heading"><h2>듣기 복습</h2><span>{exam.title}</span></div>
+    {!exam.checked && <p role="note">원장님 확인 전 자료예요. 학생에게는 안 보여요.</p>}
     {storageError && <p role="alert">{storageError}</p>}
-    {!step ? <>
-      {back}
-      <h2 style={{ fontSize: 20, margin: "0 0 4px" }}>{query && !whole ? "틀린 듣기 스크립트" : "듣기 스크립트"}</h2>
-      <div style={{ color: UI.sub, fontSize: 14, marginBottom: 12 }}>{exam.title}</div>
-      {!exam.checked && <p role="note" style={{ color: purple, fontWeight: 700 }}>원장님 확인 전 자료예요. 학생에게는 안 보여요.</p>}
-      <div style={{ ...card, marginBottom: 12, lineHeight: 1.6 }}>
-        <b>듣고 적은 뒤에 정답을 봐요</b>
-        <div style={{ marginTop: 6 }}>{exam.page ? `마더텅 책 ${exam.page}이나 종이에 적어요. ` : "책이나 종이에 적어요. "}정답을 보기 전에는 두 번까지 듣고, 정답을 본 뒤에는 몇 번이든 들어요.</div>
+    {missed.length>0 && <div className="ld-missed" aria-label="틀린 듣기 문제">
+      <b>오답 먼저</b>
+      {missed.map(q => <button key={q.no} aria-pressed={!all && item===q} onClick={()=>choose(q,false)}>
+        {name(q.no)}{complete(q)?" ✓":""}</button>)}
+    </div>}
+    <div className="ld-desk">
+      <div className="ld-line">
+        <h3 aria-live="polite">{name(item.no)} <span>{who(sentence.speaker)}</span></h3>
+        <span>문장 <b>{i+1}</b> / {item.sentences.length}</span>
       </div>
-      {query && <button type="button" style={{ ...button, marginBottom: 8 }} onClick={() => setWhole(!whole)}>{whole ? "틀린 번호만 보기" : "전체 문제 보기"}</button>}
-      {items.map(item => {
-        const count = item.sentences.length;
-        const done = item.sentences.filter(s => records[s.id]?.done).length;
-        const first = item.sentences.find(s => !records[s.id]?.done) || item.sentences[0];
-        return <button key={item.no} type="button" style={{ ...button, ...row, width: "100%", border: 0,
-          borderRadius: 0, borderBottom: "1px solid " + UI.line }} onClick={() => move(steps.findIndex(s => s.sentence === first))}>
-          <span>{name(item.no)}</span><span style={{ color: done === count ? green : purple }}>{done} / {count}문장 끝</span>
-        </button>;
-      })}
-      {items.length ? <button style={{ ...primary, marginTop: 16 }} onClick={() => move(0)}>처음부터 하기</button>
-        : <p>선택한 번호에는 빈칸 문장이 없어요.</p>}
-      <button style={{ ...link, fontSize: 14 }} onClick={reset}>공부한 기록 지우기</button>
-    </> : <>
-      <div style={row}><h2 style={{ margin: 0, fontSize: 22 }}>{name(step.item.no).slice(0, -1)}-{step.i + 1} <span style={{ fontSize: 14, fontWeight: 500, color: UI.sub, whiteSpace: "nowrap" }}>문장 {step.i + 1}/{step.item.sentences.length}</span></h2>
-        <button style={{ ...link, whiteSpace: "nowrap", flexShrink: 0 }} onClick={() => move(null)}>닫기</button></div>
-      <progress aria-label={`전체 ${steps.length}문장 중 ${position + 1}`} value={position + 1} max={steps.length}
-        style={{ width: "100%", accentColor: purple, height: 10 }} />
-      <p style={{ color: UI.sub }}>{who(step.sentence.speaker)}</p>
-      <SentenceText parts={step.sentence.parts} shown={shown} />
-      <div style={{ display: "grid", gap: 8 }}>
-        {shown && step.sentence.say && <div style={{ background: "#f5f1fb", borderRadius: 12, padding: "12px 14px", lineHeight: 1.6 }}>
-          {step.sentence.say.split(" & ").map((part, i) => <b key={i} style={{ display: "block", fontSize: 18, color: purple }}>[{part}]</b>)}{step.sentence.why}</div>}
-        {source.status !== "ready" ? null : clip.phase !== "idle" ? <>
-          <button style={primary} onClick={clip.stop}>{clip.phase === "starting" ? "재생 준비 중 · 취소" : "■ 멈춤"}</button>
-          {clip.phase === "playing" && (free || remaining > 0) && <button style={button} onClick={() => clip.play(step.sentence, how, source.current)}>처음부터 다시 듣기{free ? "" : ` (남은 ${remaining}번)`}</button>}
-        </> : <button style={{ ...primary, ...(free || remaining ? {} : { background: "#e4e6e9", color: "#565b63", cursor: "default" }) }}
-          disabled={!free && !remaining} onClick={() => clip.play(step.sentence, how, source.current)}>
-          {free ? "▶ 다시 듣기" : remaining ? "▶ 듣기 (남은 " + remaining + "번)" : "▶ 듣기 (다 들었어요)"}</button>}
-        {speeds}
-        {source.status === "ready" && clip.error && <p role="alert">{clip.error}</p>}
-        <button style={{ ...button, ...(shown ? { background: purple, color: "#fff" } : {}) }}
-          aria-pressed={shown} onClick={reveal}>{shown ? "정답 숨기기" : "정답 보기"}</button>
-        {shown && !step.sentence.say && <p style={{ color: UI.sub, margin: 0 }}>적은 답과 맞춰 보세요.</p>}
-        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-          <button style={{ ...button, flex: 1, opacity: position ? 1 : 0.5 }} disabled={!position} onClick={() => move(position - 1)}>‹ 이전</button>
-          <button style={{ ...primary, flex: 1 }} onClick={() => move(position + 1 < steps.length ? position + 1 : null)}>
-            {position + 1 < steps.length ? "다음 ›" : "목록으로"}</button>
-        </div>
+      <div className="ld-track" aria-hidden="true">{item.sentences.map((s,j)=>
+        <span key={s.id} className={i===j?"now":records[s.id]?.done?"done":""}/>)}</div>
+      <SentenceText parts={sentence.parts} shown={shown} />
+      {shown && sentence.say && <div className="ld-tip">
+        {sentence.say.split(" & ").map((part,j)=><b key={j}>[{part}]</b>)}{sentence.why}</div>}
+      <div className="ld-hint">{free?"정답을 확인한 문장은 횟수 제한 없이 들을 수 있어요.":
+        (exam.page || "책이나 종이")+"에 받아쓰세요. 정답을 보기 전에는 두 번까지 들을 수 있어요."}</div>
+      <AudioStatus source={source} />
+      <div className="ld-player">
+        {source.status === "ready" && (clip.phase !== "idle" ?
+          <button className="ld-play" onClick={clip.stop}>{clip.phase==="starting"?"재생 준비 중 · 취소":"■ 멈춤"}</button> :
+          <button className="ld-play" disabled={!free && !remaining} onClick={()=>clip.play(sentence,how,source.current)}>
+            {free?"▶ 다시 듣기":remaining?"▶ 듣기 · "+remaining+"회 남음":"듣기 완료"}</button>)}
+        <div role="group" className="ld-speed" aria-label="빠르기">{SPEEDS.map(([v,label]) =>
+          <button key={v} type="button" aria-pressed={speed===v} onClick={()=>{
+            setSpeed(v);saveSpeed(v);if(clip.audioRef.current)clip.audioRef.current.playbackRate=v;
+          }}>{label}</button>)}</div>
       </div>
-    </>}
+      {clip.phase==="playing" && (free||remaining>0) &&
+        <button className="ld-replay" onClick={()=>clip.play(sentence,how,source.current)}>처음부터 다시 듣기{free?"":" (남은 "+remaining+"번)"}</button>}
+      {source.status==="ready" && clip.error && <p role="alert">{clip.error}</p>}
+      <div className="ld-controls">
+        <button disabled={!position} onClick={()=>move(position-1)}>‹ 이전</button>
+        <button className="ld-reveal" aria-pressed={shown} onClick={reveal}>{shown?"정답 숨기기":"정답 보기"}</button>
+        <button onClick={()=>move(last?0:position+1)}>{last?"처음으로":steps[position+1].item===item?"다음 ›":name(steps[position+1].item.no)+" ›"}</button>
+      </div>
+    </div>
+    <div className="ld-numbers">
+      <div className="ld-line"><h3>전체 듣기 문제</h3><span>{numberCount(exam.items.filter(complete))} / {numberCount(exam.items)}문제 완료</span></div>
+      <div className="ld-grid">{exam.items.map(q=>
+        <button key={q.no} aria-pressed={q===item} className={missed.includes(q)?"missed":""}
+          aria-label={[name(q.no),missed.includes(q)?"오답":"",complete(q)?"완료":""].join(" ").trim()}
+          onClick={()=>choose(q,true)}>{name(q.no).slice(0,-1)}{complete(q)?" ✓":""}</button>)}</div>
+      <div className="ld-foot"><span>{missed.length>0 && <em>오답</em>}✓ 완료</span>
+        <button onClick={()=>{clip.leaveSentence();setShown(false);reset();}}>공부한 기록 지우기</button></div>
+    </div>
   </section>;
 }
 

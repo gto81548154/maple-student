@@ -130,6 +130,7 @@ export default function App() {
   const confirmLeaveRef = useRef(null); confirmLeaveRef.current = confirmLeaveTab;
   const applyRouteRef = useRef(null);
   const sameRouteRef = useRef(null);
+  const mockFromBooks = useRef(false);
   const cameFromRef = useRef(null);   // 지금 화면에 "어느 화면에서 왔는지"(‹ 더보기 가 뒤로가기로 돌아갈지 정할 때)
   const { go: pushTabRoute, stay: stayTabRoute } = useBackNav({ enabled: routeOn, ids: STUDENT_ROUTE_IDS, currentRef: tabRef, canLeaveRef: confirmLeaveRef, applyRef: applyRouteRef, sameRef: sameRouteRef });
   // 지난 투두를 둘러본 뒤 홈으로 돌아오면 현재 공개된 수업일을 보여 준다. 기기 뒤로가기도 동일하다.
@@ -145,7 +146,10 @@ export default function App() {
   // 뒤로가기·새로고침으로 강의 탭에 오면 goTab 을 안 거치므로 대표 강의가 비어 있다 → 그때의 시작 강의(picker)로 채운다
   const pickerRef = useRef(null);
   useEffect(() => { if (tab === "videos" && videosFeaturedId == null && pickerRef.current && pickerRef.current.main) setVideosFeaturedId(pickerRef.current.main.video.id); }, [tab]);
-  const setTab = (k, extra) => { cameFromRef.current = tabRef.current; pushTabRoute(k, extra); showTab(k); };
+  const setTab = (k, extra) => {
+    if(k==="mock") mockFromBooks.current = tabRef.current==="books";
+    cameFromRef.current = tabRef.current; pushTabRoute(k, extra); showTab(k);
+  };
   const openListen = (examId, q) => {
     stayTabRoute("mock", { listenFrom: examId });
     setTab("listen", { e: examId, ...(q ? { q } : {}) });
@@ -432,7 +436,7 @@ export default function App() {
 
       {/* [103차수] 진행 중 설문 카드는 탭 줄 위에서 더보기 → 공지·설문으로 이사. 홈에는 요약 줄(응답할 설문 n개)만 둔다 */}
       {/* [103차수 → 141차수] 탭 5개 — 홈·숙제·교재·단어장·더보기. 이제 화면 아래 붙박이(StudentTabBar). 더보기 하위 화면에서는 "더보기"가 켜져 보인다(topTabOf). 이동은 goTab 하나로 */}
-      <StudentTabBar tabs={topTabs} activeKey={tab==="voca" || tab==="videos"?"books":topTabOf(tab)} onPick={(k) => goTab(k)} />
+      <StudentTabBar tabs={topTabs} activeKey={tab==="voca" || tab==="videos" || ((tab==="mock"||tab==="listen")&&mockFromBooks.current)?"books":topTabOf(tab)} onPick={(k) => goTab(k)} />
 
       {/* [141차수] 본문 아래 여백 = 원래 100px + 아래 탭 줄 높이 + 아이폰 홈바 여백 — 맨 아래 내용이 탭 줄에 가리지 않게 */}
       <div style={{ paddingTop: homeStyle ? 0 : 16, paddingLeft: 16, paddingRight: 16, paddingBottom: `calc(${100 + TAB_BAR_H}px + env(safe-area-inset-bottom))` }}>
@@ -474,7 +478,8 @@ export default function App() {
         )}
 
         {tab === "mock" && (
-          <MoreSubFrame title="모의고사" onBack={backToMore}>
+          <MoreSubFrame title="모의고사" backLabel={mockFromBooks.current?"내 교재":"더보기"}
+            onBack={mockFromBooks.current?()=>readHistIdx()>0?goBackRoute():goTab("books"):backToMore}>
             <MockExamTab studentId={studentId} onListen={openListen} onBusy={(b, timed) => { mockBusyRef.current = !!b; mockTimedRef.current = !!timed; }} />
           </MoreSubFrame>
         )}
